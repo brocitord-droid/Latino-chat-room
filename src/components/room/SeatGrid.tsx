@@ -35,10 +35,12 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
   const positions = useRef<Record<number, Point>>({});
   const gridY = useRef(0);
   const [, force] = useState(0);
-  const columns = 5;
-  const seatWidth = (width - 24) / columns;
+  // 5 asientos por fila siempre. Se usa un porcentaje (no píxeles calculados) porque en
+  // Android el redondeo hacía que el 5.º asiento saltara de fila y quedaran 4 + un hueco.
+  const seatWidth = '20%' as const;
+  const cell = (width - 24) / 5;
   // El anfitrión ocupa un asiento más de la cuadrícula, con el mismo tamaño que los demás.
-  const avatarSize = compact ? 42 : seats.length > 15 ? 40 : seats.length > 10 ? 44 : 50;
+  const avatarSize = Math.min(compact ? 42 : seats.length > 15 ? 40 : seats.length > 10 ? 44 : 50, Math.floor(cell - 22));
 
   const register = (index: number) => (e: LayoutChangeEvent) => {
     const { x, y, width: w, height: h } = e.nativeEvent.layout;

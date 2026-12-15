@@ -33,7 +33,7 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
   const layout = cameraLayout(allSeats.length);
   const columns = compact ? 4 : layout.cols;
   const gap = layout.cols >= 5 ? 4 : 6;
-  const tileWidth = (width - 16 - gap * (columns - 1)) / columns;
+  const tileWidth = Math.floor((width - 16 - gap * (columns - 1)) / columns) - 1;
   // Más filas → mosaicos un poco más bajos para que quepa el chat.
   const tileHeight = compact ? tileWidth * 1.15 : tileWidth * (layout.rows === 1 ? 1.45 : layout.rows === 2 ? 1.25 : 1.12);
 
