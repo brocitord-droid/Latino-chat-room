@@ -53,6 +53,8 @@ export interface RoomViewState {
   invites: SeatInvite[];
   interactions: SeatInteraction[];
   entrance: EntranceBanner | null;
+  /** Última tirada de dados recibida (la sala la anima y luego avisa en el chat). */
+  lastDice: { id: string; seatIndex: number; userName: string; values: [number, number] } | null;
 }
 
 export const initialPk: PkState = {
@@ -77,6 +79,7 @@ export const initialDj: DjState = {
 };
 
 export const initialRoomState: RoomViewState = {
+  lastDice: null,
   status: 'loading',
   error: null,
   room: null,
@@ -392,6 +395,12 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
             : `🖼️ ${event.by.displayName} quitó el fondo de la sala`;
       return { ...state, room, messages: pushMessage(state, system(roomId, note)) };
     }
+
+    case 'dice':
+      return { ...state, lastDice: { id: event.id, seatIndex: event.seatIndex, userName: event.userName, values: event.values } };
+
+    case 'local_note':
+      return { ...state, messages: pushMessage(state, system(roomId, event.text)) };
 
     case 'announcement':
       return {

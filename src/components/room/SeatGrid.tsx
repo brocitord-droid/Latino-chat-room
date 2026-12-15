@@ -5,6 +5,7 @@ import { Animated, Image, StyleSheet, Text, View, useWindowDimensions, type Layo
 import { Avatar, PressableScale } from '@/components/ui';
 import { SEAT_STICKERS } from '@/constants/catalog';
 import { AnimatedSticker } from './AnimatedSticker';
+import { SeatAnchor } from './dice/SeatAnchor';
 import { activeSeatTheme, type SeatTheme } from '@/constants/seatImages';
 import type { SeatInteraction } from '@/hooks/roomReducer';
 import { useApp } from '@/store/appStore';
@@ -63,7 +64,7 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
         }}
       >
         {seats.map((seat) => (
-          <View key={seat.index} style={{ width: seatWidth, alignItems: 'center', zIndex: seat.stickerId ? 20 : 0, elevation: seat.stickerId ? 20 : 0 }} onLayout={register(seat.index)}>
+          <SeatAnchor key={seat.index} index={seat.index} style={{ width: seatWidth, alignItems: 'center', zIndex: seat.stickerId ? 20 : 0, elevation: seat.stickerId ? 20 : 0 }} onLayout={register(seat.index)}>
             <SeatItem
               seat={seat}
               volume={seat.user ? volumes[seat.user.id] ?? 0 : 0}
@@ -74,7 +75,7 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
               onPress={() => onSeatPress(seat)}
               onLongPress={onSeatLongPress ? () => onSeatLongPress(seat) : undefined}
             />
-          </View>
+          </SeatAnchor>
         ))}
       </View>
       {compact && allSeats.length > 5 ? (

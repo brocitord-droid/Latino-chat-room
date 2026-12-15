@@ -6,6 +6,7 @@ import { activeSeatTheme } from '@/constants/seatImages';
 import { useApp } from '@/store/appStore';
 import { colors, radius } from '@/theme';
 import { SEAT_STICKERS } from '@/constants/catalog';
+import { SeatAnchor } from './dice/SeatAnchor';
 import { AnimatedSticker } from './AnimatedSticker';
 import { cameraFrameImage } from '@/constants/cameraFrames';
 import { HIDDEN_AVATAR } from '@/utils';
@@ -50,8 +51,8 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
         const hidden = !!user && (hiddenIds.includes(user.id) || blockedIds.includes(user.id));
         const speaking = !!user && seat.micOn && !seat.isMuted && (volumes[user.id] ?? 0) > 0.12;
         return (
+          <SeatAnchor key={seat.index} index={seat.index}>
           <Pressable
-            key={seat.index}
             onPress={() => onSeatPress(seat)}
             onLongPress={onSeatLongPress ? () => onSeatLongPress(seat) : undefined}
             delayLongPress={450}
@@ -91,6 +92,7 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
               </View>
             ) : null}
           </Pressable>
+          </SeatAnchor>
         );
       })}
     </View>

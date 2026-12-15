@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { rollPair } from '@/components/room/dice/diceRandom';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { isFreeSeatTheme } from '@/constants/seatImages';
@@ -502,6 +503,20 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         }
         await broadcast({ type: 'seat_sticker', seatIndex: seat.index, stickerId });
         return { ok: true, error: null };
+      },
+
+      /** Tira 2 dados desde un asiento; todos en la sala los ven caer con los mismos valores. */
+      rollDice: async (seatIndex: number) => {
+        const { me } = ctx();
+        const roll = rollPair();
+        await broadcast({ type: 'dice', id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, seatIndex, userName: me.displayName, values: roll.values });
+        return { ok: true, error: null };
+      },
+
+      /** Aviso del sistema solo en este teléfono (p. ej. el resultado de los dados al terminar de girar). */
+      localNote: (text: string) => {
+        const me = meRef.current;
+        dispatch({ type: 'event', event: { type: 'local_note', text }, meId: me?.id ?? '' });
       },
 
       sendReaction: async (emoji: string) => {

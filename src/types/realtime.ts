@@ -33,6 +33,9 @@ export type RoomEvent =
   | { type: 'game_join'; sessionId: string; user: PublicUser }
   | { type: 'game_leave'; sessionId: string; userId: string }
   | { type: 'game_mp'; sessionId: string; kind: 'commit' | 'intent'; seq?: number; action: unknown; from: string }
+  | { type: 'dice'; id: string; seatIndex: number; userName: string; values: [number, number] }
+  /** Solo local (no viaja por el canal): aviso del sistema en el chat. */
+  | { type: 'local_note'; text: string }
   | { type: 'room_style'; backgroundUrl?: string | null; allowPhotos?: boolean; by: PublicUser };
 
 export type RoomEventHandler = (event: RoomEvent) => void;
