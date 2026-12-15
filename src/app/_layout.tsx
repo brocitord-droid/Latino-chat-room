@@ -8,7 +8,10 @@ import { AuthScreen } from '@/components/auth/AuthScreen';
 import { SuperChatBanner } from '@/components/SuperChatBanner';
 import { loadRemoteCatalog } from '@/services/remoteCatalog';
 import { Button, ToastHost } from '@/components/ui';
-import { ensureSession } from '@/services/authService';
+import * as Linking from 'expo-linking';
+
+import { showToast } from '@/components/ui';
+import { completeOAuthFromUrl, ensureSession, isOAuthCallbackUrl } from '@/services/authService';
 import { listenNotificationTaps, setupNotifications } from '@/services/deviceService';
 import { hydrateAppStore, useApp } from '@/store/appStore';
 import { colors } from '@/theme';
@@ -55,6 +58,21 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready && user) void loadRemoteCatalog().catch(() => undefined);
   }, [ready, user?.id]);
+
+  // Vuelta del inicio con Google (Android a veces abre la app con el enlace en vez de devolverlo al navegador).
+  useEffect(() => {
+    if (!ready) return undefined;
+    const handle = (url: string | null) => {
+      if (!isOAuthCallbackUrl(url)) return;
+      void completeOAuthFromUrl(url).then((r) => {
+        if (r.ok) showToast(`¡Bienvenido, ${r.profile.displayName}! 💛`, 'success');
+        else if (!r.info) showToast(r.error, 'error');
+      });
+    };
+    void Linking.getInitialURL().then(handle);
+    const sub = Linking.addEventListener('url', (e) => handle(e.url));
+    return () => sub.remove();
+  }, [ready]);
 
   // Notificaciones push (p. ej. nuevo reporte para el equipo) → abrir su pantalla.
   useEffect(() => (ready ? listenNotificationTaps((url) => router.push(url as never)) : undefined), [ready]);

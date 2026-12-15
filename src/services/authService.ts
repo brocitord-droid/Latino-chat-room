@@ -220,6 +220,57 @@ export const verifyPhoneCode = async (rawPhone: string, code: string): Promise<A
   return { ok: true, profile: await loadOrCreateProfile(data.session.user.id) };
 };
 
+const handledOAuth = new Set<string>();
+let oauthInFlight: Promise<AuthResult> | null = null;
+
+/** ¿Es el enlace de vuelta del inicio con Google? */
+export const isOAuthCallbackUrl = (url: string | null | undefined): url is string =>
+  !!url && url.includes('auth-callback') && /[?#&](code|access_token)=/.test(url);
+
+/**
+ * Termina el inicio con Google a partir del enlace latinochatroom://auth-callback?code=…
+ * Sirve tanto si vuelve por openAuthSessionAsync como si Android abre la app con el enlace.
+ */
+export const completeOAuthFromUrl = async (rawUrl: string): Promise<AuthResult> => {
+  if (!supabase) return { ok: false, error: 'Sin conexión con el servidor.' };
+  const q = rawUrl.slice(rawUrl.search(/[?#]/) + 1).replace('#', '&');
+  const params = new URLSearchParams(q);
+  const code = params.get('code');
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  const key = code ?? accessToken ?? '';
+  if (!key) return { ok: false, error: 'No se pudo iniciar sesión con Google.' };
+  if (handledOAuth.has(key)) {
+    if (oauthInFlight) return oauthInFlight;
+    const { data } = await supabase.auth.getSession();
+    if (data.session) return { ok: true, profile: await loadOrCreateProfile(data.session.user.id) };
+    return { ok: false, info: true, error: 'Inicio con Google en curso…' };
+  }
+  handledOAuth.add(key);
+  oauthInFlight = (async (): Promise<AuthResult> => {
+    let sessionUserId: string | undefined;
+    let fullName: string | undefined;
+    if (code) {
+      const ex = await supabase!.auth.exchangeCodeForSession(code);
+      if (ex.error) return { ok: false, error: authError(ex.error.message) };
+      sessionUserId = ex.data.session?.user.id;
+      fullName = ex.data.session?.user.user_metadata?.full_name;
+    } else if (accessToken && refreshToken) {
+      const st = await supabase!.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+      if (st.error) return { ok: false, error: authError(st.error.message) };
+      sessionUserId = st.data.session?.user.id;
+      fullName = st.data.session?.user.user_metadata?.full_name;
+    }
+    if (!sessionUserId) return { ok: false, error: 'No se pudo iniciar sesión con Google.' };
+    return { ok: true, profile: await loadOrCreateProfile(sessionUserId, fullName) };
+  })();
+  try {
+    return await oauthInFlight;
+  } finally {
+    oauthInFlight = null;
+  }
+};
+
 /** Google: abre el navegador del sistema y vuelve a la app con latinochatroom://auth-callback. */
 export const signInWithGoogle = async (): Promise<AuthResult> => {
   if (!supabase) return mockLogin(null);
@@ -230,27 +281,17 @@ export const signInWithGoogle = async (): Promise<AuthResult> => {
   });
   if (error || !data.url) return { ok: false, error: authError(error?.message ?? '') };
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') return { ok: false, info: true, error: 'Inicio con Google cancelado.' };
-  const url = new URL(result.url.replace('#', '?'));
-  const code = url.searchParams.get('code');
-  const accessToken = url.searchParams.get('access_token');
-  const refreshToken = url.searchParams.get('refresh_token');
-  let sessionUserId: string | undefined;
-  let fullName: string | undefined;
-  if (code) {
-    const ex = await supabase.auth.exchangeCodeForSession(code);
-    if (ex.error) return { ok: false, error: authError(ex.error.message) };
-    sessionUserId = ex.data.session?.user.id;
-    fullName = ex.data.session?.user.user_metadata?.full_name;
-  } else if (accessToken && refreshToken) {
-    const st = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-    if (st.error) return { ok: false, error: authError(st.error.message) };
-    sessionUserId = st.data.session?.user.id;
-    fullName = st.data.session?.user.user_metadata?.full_name;
+  if (result.type !== 'success') {
+    // En Android el enlace de vuelta puede llegar por fuera (lo atiende el layout raíz): esperamos un momento.
+    await new Promise((r) => setTimeout(r, 1500));
+    if (oauthInFlight) return oauthInFlight;
+    const { data: s } = await supabase.auth.getSession();
+    if (s.session) return { ok: true, profile: await loadOrCreateProfile(s.session.user.id) };
+    return { ok: false, info: true, error: 'Inicio con Google cancelado.' };
   }
-  if (!sessionUserId) return { ok: false, error: 'No se pudo iniciar sesión con Google.' };
-  return { ok: true, profile: await loadOrCreateProfile(sessionUserId, fullName) };
+  return completeOAuthFromUrl(result.url);
 };
+
 
 export const saveProfile = async (patch: Partial<UserProfile>): Promise<void> => {
   const current = appStore.getState().user;
