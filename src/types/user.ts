@@ -38,6 +38,8 @@ export interface UserProfile {
   /** Insignia que pone el equipo: Oficial, Agencia o CS. */
   officialBadge?: 'oficial' | 'agencia' | 'cs' | null;
   agencyName?: string | null;
+  /** Hasta 3 fotos de portada del perfil. */
+  coverUrls?: string[];
 }
 
 export interface PublicUser {

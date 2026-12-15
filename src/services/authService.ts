@@ -31,6 +31,7 @@ interface ProfileRow {
   bubble_id?: string | null;
   badge?: UserProfile['officialBadge'];
   agency_name?: string | null;
+  cover_urls?: string[] | null;
   support_badge?: boolean;
 }
 
@@ -59,6 +60,7 @@ export const profileFromRow = (row: ProfileRow): UserProfile => ({
   bubbleId: row.bubble_id ?? null,
   officialBadge: row.badge ?? null,
   agencyName: row.agency_name ?? null,
+  coverUrls: row.cover_urls ?? [],
 });
 
 const profileToRow = (p: UserProfile): Partial<ProfileRow> => ({
@@ -72,6 +74,7 @@ const profileToRow = (p: UserProfile): Partial<ProfileRow> => ({
   gender: p.gender,
   frame_id: p.frameId,
   entrance_effect_id: p.entranceEffectId,
+  cover_urls: p.coverUrls ?? [],
 });
 
 export const toPublicUser = (p: UserProfile): PublicUser => ({
@@ -270,4 +273,11 @@ export const fetchProfile = async (userId: string): Promise<UserProfile | null> 
 
 export const signOut = async (): Promise<void> => {
   await supabase?.auth.signOut();
+};
+
+/** Portadas de otra persona (con Supabase). */
+export const fetchCoverUrls = async (userId: string): Promise<string[]> => {
+  if (!supabase) return [];
+  const { data } = await supabase.from('profiles').select('cover_urls').eq('id', userId).maybeSingle<{ cover_urls: string[] | null }>();
+  return data?.cover_urls ?? [];
 };

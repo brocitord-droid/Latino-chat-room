@@ -1,3 +1,5 @@
+import { ProfileCovers } from '@/components/profile/ProfileCovers';
+import { fetchCoverUrls } from '@/services/authService';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
@@ -20,6 +22,7 @@ export default function UserProfileScreen() {
   const hidden = useApp((s) => s.hiddenIds.includes(userId));
   const couple = useApp((s) => s.couple);
   const user = useAsync(() => fetchPublicUser(userId), [userId]);
+  const covers = useAsync(() => fetchCoverUrls(userId), [userId]);
   const [reporting, setReporting] = useState(false);
 
   if (user.loading) return <Screen back title="Perfil"><View /></Screen>;
@@ -35,6 +38,7 @@ export default function UserProfileScreen() {
 
   return (
     <Screen back title={u.displayName} scroll>
+      {!hidden && !blocked ? <ProfileCovers urls={isMe ? (me?.coverUrls ?? []) : (covers.data ?? [])} /> : null}
       <View style={styles.head}>
         <Avatar uri={hidden || blocked ? HIDDEN_AVATAR : u.avatarUrl} size={96} frameId={u.frameId} />
         <View style={styles.row}>

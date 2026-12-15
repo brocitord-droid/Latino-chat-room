@@ -1,6 +1,11 @@
 import { Image } from 'expo-image';
 import { useEffect, useState as useStateBadges } from 'react';
 import { fetchUserBadges } from '@/services/remoteCatalog';
+import { MAX_COVERS, ProfileCovers } from '@/components/profile/ProfileCovers';
+import { showToast } from '@/components/ui';
+import { saveProfile } from '@/services/authService';
+import { pickImage } from '@/services/deviceService';
+import { uploadImage } from '@/services/socialService';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +16,7 @@ import { colors, gradients, radius, typography } from '@/theme';
 
 export default function ProfileScreen() {
   const user = useApp((s) => s.user);
+  const [coverBusy, setCoverBusy] = useStateBadges(false);
   const [badges, setBadges] = useStateBadges<{ id: string; name: string; imageUrl: string }[]>([]);
   useEffect(() => {
     if (user?.id) void fetchUserBadges(user.id).then(setBadges);
@@ -23,6 +29,27 @@ export default function ProfileScreen() {
 
   return (
     <Screen scroll right={<IconButton icon="settings" size={36} label="Ajustes" onPress={() => router.push('/profile/settings')} />}>
+      <ProfileCovers
+        urls={user.coverUrls ?? []}
+        editable
+        busy={coverBusy}
+        onAdd={() =>
+          void pickImage().then(async (uri) => {
+            if (!uri) return;
+            setCoverBusy(true);
+            try {
+              const url = await uploadImage('avatars', uri, user.id);
+              await saveProfile({ coverUrls: [...(user.coverUrls ?? []), url].slice(0, MAX_COVERS) });
+              showToast('Foto de portada agregada', 'success');
+            } catch {
+              showToast('No se pudo subir la foto', 'error');
+            } finally {
+              setCoverBusy(false);
+            }
+          })
+        }
+        onRemove={(i) => void saveProfile({ coverUrls: (user.coverUrls ?? []).filter((_, k) => k !== i) })}
+      />
       <View style={styles.head}>
         <Avatar uri={user.avatarUrl} size={88} frameId={user.frameId} />
         <View style={styles.nameRow}>

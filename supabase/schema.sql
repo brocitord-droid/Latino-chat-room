@@ -2226,3 +2226,9 @@ begin
   values (v_user, 'store', -v_item.price_coins, 'coins', v_item.name);
   return v_expires;
 end $$;
+
+-- Perfil: hasta 3 fotos de portada
+alter table public.profiles add column if not exists cover_urls text[] not null default '{}';
+alter table public.profiles drop constraint if exists profiles_cover_urls_max3;
+alter table public.profiles add constraint profiles_cover_urls_max3 check (coalesce(array_length(cover_urls, 1), 0) <= 3);
+grant update (cover_urls) on public.profiles to authenticated;
