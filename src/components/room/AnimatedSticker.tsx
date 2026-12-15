@@ -21,11 +21,11 @@ export const AnimatedSticker = ({ sticker, size }: { sticker: Sticker; size: num
   if (!sticker.animation) {
     return <Animated.Text style={[styles.emoji, { transform: [{ scale }] }]}>{sticker.emoji}</Animated.Text>;
   }
-  // Figura completa (9:16): empieza en el asiento y baja, para no salirse por arriba de la pantalla.
-  const h = Math.round(size * 2.4);
+  // Figura completa (9:16), un poco más grande que el asiento y centrada sobre él.
+  const h = Math.round(size * 1.75);
   const w = Math.round((h * 9) / 16);
   return (
-    <Animated.View pointerEvents="none" style={[styles.wrap, { width: w, height: h, marginLeft: -w / 2, marginTop: -size * 0.62, transform: [{ scale }] }]}>
+    <Animated.View pointerEvents="none" style={[styles.wrap, { width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, transform: [{ scale }] }]}>
       <Image source={sticker.animation} style={{ width: w, height: h }} contentFit="contain" autoplay cachePolicy="memory" />
       {sticker.sound ? <StickerSound source={sticker.sound} /> : null}
     </Animated.View>
