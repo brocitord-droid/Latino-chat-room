@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar, Chip, CountryFlag, LevelBadge, ListRow, RoleBadge, Sheet, VipBadge, showToast } from '@/components/ui';
+import { Avatar, Chip, GlassView, CountryFlag, LevelBadge, ListRow, RoleBadge, Sheet, VipBadge, showToast } from '@/components/ui';
 import { SEAT_INTERACTIONS } from '@/constants/catalog';
 import { shownId } from '@/constants/profileId';
 import { useAsync } from '@/hooks/useAsync';
@@ -43,6 +44,7 @@ interface UserActionSheetProps {
 
 /** Tarjeta de usuario dentro de la sala con interacción, moderación, bloqueo y reporte. */
 export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myRole, targetRole, iAmSeated, actions }: UserActionSheetProps) => {
+  const insets = useSafeAreaInsets();
   const following = useApp((s) => (user ? s.followingIds.includes(user.id) : false));
   const card = useAsync(() => (user && visible ? fetchProfileCard(user.id) : Promise.resolve(null)), [user?.id, visible]);
   if (!user) return null;
@@ -63,28 +65,23 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
     ]);
 
   return (
-    <Sheet visible={visible} onClose={onClose} maxHeight="85%">
-      <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
+    <Sheet visible={visible} onClose={onClose} maxHeight="88%" bare>
+      <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
         {/* Cabecera: GIF/imagen de fondo que pone el equipo desde el panel (o el degradado de la app). */}
-        <View style={styles.cover}>
-          {c?.cardBgUrl ? (
-            <Image source={{ uri: c.cardBgUrl }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
-          ) : (
-            <LinearGradient colors={['#2A0F55', '#6D28D9', '#B45309']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          )}
-          <LinearGradient colors={['transparent', 'rgba(20,7,38,0.85)']} style={styles.coverFade} />
+        <Pressable style={styles.cover} onPress={onClose} accessible={false}>
+          {/* Sin GIF, esta franja es 100% transparente y se ve la sala detrás. */}
+          {c?.cardBgUrl ? <Image source={{ uri: c.cardBgUrl }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay /> : null}
           {!isMe ? (
             <Pressable onPress={run(() => actions.report(user))} style={styles.reportBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel="Reportar">
               <Ionicons name="flag" size={13} color="#fff" />
               <Text style={styles.reportTxt}>Reportar</Text>
             </Pressable>
           ) : null}
-        </View>
+        </Pressable>
 
+        <View>
+        <GlassView intensity={60} variant="purple" style={[styles.body, { paddingBottom: insets.bottom + spacing.md }]}>
         <View style={styles.head}>
-          <View style={styles.avatarWrap}>
-            <Avatar uri={user.avatarUrl} size={96} frameId={user.frameId} />
-          </View>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>
               {user.displayName}
@@ -209,19 +206,23 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
           </View>
         ) : null}
         <ListRow icon="person-circle" title="Ver perfil completo" onPress={run(() => router.push(`/user/${user.id}`))} />
+        </GlassView>
+        <View style={styles.avatarWrap} pointerEvents="none">
+          <Avatar uri={user.avatarUrl} size={96} frameId={user.frameId} />
+        </View>
+        </View>
       </ScrollView>
     </Sheet>
   );
 };
 
 const styles = StyleSheet.create({
-  scroll: { marginHorizontal: -spacing.lg, marginTop: -(spacing.sm * 2 + 5), borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
-  cover: { height: 130, marginHorizontal: -spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, overflow: 'hidden' },
-  coverFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
+  cover: { height: 110, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, overflow: 'hidden', marginBottom: -radius.xl },
+  body: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingHorizontal: spacing.lg, paddingTop: 58 },
   reportBtn: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.4)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   reportTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  head: { alignItems: 'center', gap: 5, marginTop: -54 },
-  avatarWrap: { borderRadius: 60, padding: 3, backgroundColor: 'rgba(20,7,38,0.6)' },
+  head: { alignItems: 'center', gap: 5 },
+  avatarWrap: { position: 'absolute', top: -51, alignSelf: 'center', borderRadius: 60, padding: 3, backgroundColor: 'rgba(20,7,38,0.6)' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '90%' },
   name: { color: colors.text, fontSize: 21, fontWeight: '900', flexShrink: 1 },
   idTxt: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
