@@ -26,11 +26,12 @@ import { RtcVideoView } from '@/components/room/RtcVideoView';
 import { ScreenSharePanel } from '@/components/room/ScreenShare';
 import { SeatGrid } from '@/components/room/SeatGrid';
 import { RoomVideoPlayer } from '@/components/room/RoomVideoPlayer';
+import { ScreenShareStage } from '@/components/room/ScreenShareStage';
 import { VideoPickerSheet } from '@/components/room/VideoPickerSheet';
 import { useRoomVideo } from '@/hooks/useRoomVideo';
 import { getMiniRoom, onLeaveMiniRoom, setMiniRoom } from '@/store/miniRoom';
 import { RoomPasswordSheet, RoomGate } from '@/components/room/RoomPrivate';
-import { ConfirmDialog } from '@/components/ui';
+import { ConfirmDialog, IconMenu } from '@/components/ui';
 import { rtcService } from '@/services/rtcService';
 import { updateSettings, useApp } from '@/store/appStore';
 import { enterPip, pipSupported, usePipMode } from '@/hooks/usePipMode';
@@ -308,7 +309,19 @@ function RoomScreen() {
           ) : null}
 
           {room.mode === 'multi_audio' && roomVideo ? <RoomVideoPlayer roomId={room.id} video={roomVideo} canControl={canModerate} /> : null}
-          {room.mode === 'multi_audio' && !(pip && roomVideo) ? (
+          {state.screenShare.status === 'active' && state.screenShare.userId && !isVertical ? (
+            <ScreenShareStage
+              state={state.screenShare}
+              meId={me.id}
+              isHost={isHost}
+              seats={seats}
+              volumes={volumes}
+              hostId={room.host.id}
+              onSeatPress={onSeatPress}
+              onSeatLongPress={onSeatLongPress}
+              onStop={() => void actions.stopScreenShare()}
+            />
+          ) : room.mode === 'multi_audio' && !(pip && roomVideo) ? (
             <SeatGrid compact={gameOpen} dense={!!roomVideo} seatTheme={room.seatTheme} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} onSeatLongPress={onSeatLongPress} />
           ) : room.mode === 'multi_camera' ? (
             <CameraGrid compact={gameOpen} seatTheme={room.seatTheme} roomId={room.id} seats={seats} meId={me.id} volumes={volumes} hostId={room.host.id} onSeatPress={onSeatPress} onSeatLongPress={onSeatLongPress} onFlipCamera={() => void actions.switchCamera()} />
@@ -660,18 +673,13 @@ function RoomScreen() {
         isPrivate={!!(privateOn ?? room.isLocked)}
         onChanged={(on) => setPrivateOn(on)}
       />
-      <ConfirmDialog
+      <IconMenu
         visible={dialog === 'exit'}
         onClose={() => setDialog(null)}
-        icon="exit-outline"
-        title="Salir de la sala"
-        message={isHost && !room.isHouse ? 'Puedes minimizarla y seguir escuchando, salir, o cerrarla para todos.' : 'Puedes minimizarla y seguir escuchando mientras navegas, o salir.'}
         actions={[
-          { label: 'Minimizar', icon: 'remove-circle', tone: 'gold', onPress: minimize },
-          { label: 'Salir', icon: 'log-out-outline', tone: 'plain', onPress: () => router.back() },
-          ...(isHost && !room.isHouse
-            ? [{ label: 'Cerrar sala para todos', icon: 'close-circle' as const, tone: 'danger' as const, onPress: () => void actions.closeRoom().then(() => router.back()) }]
-            : []),
+          { icon: 'contract', label: 'Minimizar la sala', onPress: minimize },
+          { icon: 'log-out-outline', label: 'Salir de la sala', onPress: () => router.back() },
+          ...(isHost && !room.isHouse ? [{ icon: 'power' as const, label: 'Cerrar la sala para todos', danger: true, onPress: () => void actions.closeRoom().then(() => router.back()) }] : []),
         ]}
       />
       <ConfirmDialog

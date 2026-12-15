@@ -41,6 +41,8 @@ export const ScreenSharePanel = ({ state, meId, isHost, onApprove, onDeny, onSto
     );
   }
 
+  // La pantalla activa se muestra en ScreenShareStage (pantalla grande + asientos al lado).
+  if (state.status === 'active') return null;
   const mine = state.userId === meId;
   return (
     <View style={styles.panel}>

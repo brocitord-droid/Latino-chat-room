@@ -9,3 +9,4 @@ export * from './Toast';
 export * from './Motion';
 export * from './GlassIcon';
 export * from './ConfirmDialog';
+export * from './IconMenu';
