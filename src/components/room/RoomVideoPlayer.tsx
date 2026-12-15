@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { createElement, useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { WebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 
 import { showToast } from '@/components/ui';
@@ -75,6 +76,18 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
   const videoRef = useRef(video);
   videoRef.current = video;
   const lastSeek = useRef(0);
+  // Controles sobre el video: aparecen al tocar y se ocultan solos a los 3 s sin tocar.
+  const [showUi, setShowUi] = useState(false);
+  const [barW, setBarW] = useState(1);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const poke = () => {
+    setShowUi(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setShowUi(false), 3000);
+  };
+  useEffect(() => () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+  }, []);
 
   // Nuevo video → volver a empezar.
   useEffect(() => {
@@ -176,7 +189,7 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
   const onBar = (e: GestureResponderEvent) => {
     if (!canControl || live || !duration) return;
     const x = e.nativeEvent.locationX;
-    void control(video.playing, (x / (playerWidth - 24)) * duration);
+    void control(video.playing, (x / Math.max(1, barW)) * duration);
   };
 
   const unmute = () => {
@@ -231,10 +244,20 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
     );
   };
 
+  const overlayOn = showUi && armed && !failed;
   return (
     <View style={[styles.wrap, { width: playerWidth }]}>
       <View style={[styles.screen, { height: playerHeight }]}>
         {renderPlayer()}
+        {/* Capa que recibe los toques: muestra u oculta los controles. */}
+        {armed && !failed ? (
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => (showUi ? setShowUi(false) : poke())}
+            accessibilityRole="button"
+            accessibilityLabel={showUi ? 'Ocultar controles del video' : 'Mostrar controles del video'}
+          />
+        ) : null}
         {armed && Platform.OS !== 'web' && !failed && !ps.ready ? (
           <View style={[styles.center, styles.dim]} pointerEvents="none">
             <ActivityIndicator color={colors.gold} />
@@ -255,74 +278,92 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
             </View>
           </View>
         ) : null}
-        {armed && Platform.OS !== 'web' && ps.ready && userMuted && !failed ? (
+
+        {overlayOn ? (
+          <>
+            <LinearGradient colors={['rgba(0,0,0,0.75)', 'transparent']} style={styles.topShade} pointerEvents="none" />
+            <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={styles.bottomShade} pointerEvents="none" />
+            <View style={styles.topRow} pointerEvents="none">
+              <View style={{ flex: 1 }}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {video.title}
+                </Text>
+                <Text style={styles.channel} numberOfLines={1}>
+                  {video.channel}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.middle} pointerEvents="box-none">
+              {canControl ? (
+                <>
+                  {!live ? <Ctl icon="play-back" label="Retroceder 15 segundos" text="15" onPress={() => { poke(); void control(video.playing, shownT - 15); }} /> : null}
+                  <Ctl big icon={video.playing ? 'pause' : 'play'} label={video.playing ? 'Pausar para todos' : 'Reproducir para todos'} onPress={() => { poke(); void control(!video.playing, shownT); }} />
+                  {!live ? <Ctl icon="play-forward" label="Avanzar 15 segundos" text="15" onPress={() => { poke(); void control(video.playing, shownT + 15); }} /> : null}
+                </>
+              ) : null}
+            </View>
+            <View style={styles.bottom} pointerEvents="box-none">
+              {!live ? (
+                <Pressable
+                  onPress={(e) => { poke(); onBar(e); }}
+                  disabled={!canControl}
+                  onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
+                  style={styles.barHit}
+                  accessibilityLabel="Barra de posición"
+                >
+                  <View style={styles.bar}>
+                    <View style={[styles.barFill, { width: `${duration ? Math.min(100, (shownT / duration) * 100) : 0}%` }]} />
+                  </View>
+                </Pressable>
+              ) : null}
+              <View style={styles.bottomRow}>
+                <Text style={styles.time}>{live ? '' : `${formatClock(shownT)} / ${duration ? formatClock(duration) : '--:--'}`}</Text>
+                {!canControl ? <Text style={styles.syncNote}>🔗 Sincronizado</Text> : null}
+                <View style={{ flex: 1 }} />
+                {live ? <Ctl icon="radio" label="Al día" text="Al día" onPress={() => { poke(); cmd({ t: 'live' }); }} /> : null}
+                <Ctl icon="remove" label="Bajar volumen" onPress={() => { poke(); setVolume((v) => Math.max(0, Math.round((v - 0.2) * 10) / 10)); }} />
+                <View style={styles.volBar} accessibilityLabel={`Volumen ${Math.round(volume * 100)}%`}>
+                  <View style={[styles.volFill, { width: `${volume * 100}%` }]} />
+                </View>
+                <Ctl icon="add" label="Subir volumen" onPress={() => { poke(); setVolume((v) => Math.min(1, Math.round((v + 0.2) * 10) / 10)); }} />
+                <Ctl
+                  icon={userMuted ? 'volume-mute' : 'volume-high'}
+                  label={userMuted ? 'Activar sonido' : 'Silenciar'}
+                  onPress={() => {
+                    poke();
+                    const next = !userMuted;
+                    setUserMuted(next);
+                    cmd({ t: 'mute', v: next });
+                  }}
+                />
+              </View>
+            </View>
+          </>
+        ) : null}
+
+        {armed && Platform.OS !== 'web' && ps.ready && userMuted && !failed && !overlayOn ? (
           <Pressable onPress={unmute} style={styles.unmute} accessibilityRole="button" accessibilityLabel="Activar sonido">
             <Ionicons name="volume-high" size={20} color="#2A1A00" />
             <Text style={styles.unmuteText}>Activar sonido</Text>
           </Pressable>
         ) : null}
-        {live ? (
-          <View style={styles.liveTag}>
+        {live && !overlayOn ? (
+          <View style={styles.liveTag} pointerEvents="none">
             <Text style={styles.liveText}>EN VIVO</Text>
           </View>
         ) : null}
-        {!video.playing ? (
+        {!video.playing && !overlayOn ? (
           <View style={styles.pausedTag} pointerEvents="none">
             <Ionicons name="pause" size={12} color="#fff" />
             <Text style={styles.liveText}>En pausa</Text>
           </View>
         ) : null}
-      </View>
-
-      <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={1}>
-          {video.title}
-        </Text>
-        <Text style={styles.channel} numberOfLines={1}>
-          {video.channel}
-        </Text>
-      </View>
-
-      {!live ? (
-        <Pressable onPress={onBar} disabled={!canControl} style={styles.barHit} accessibilityLabel="Barra de posición">
-          <View style={styles.bar}>
-            <View style={[styles.barFill, { width: `${duration ? Math.min(100, (shownT / duration) * 100) : 0}%` }]} />
+        {/* Barra fina de progreso cuando los controles están ocultos. */}
+        {!live && !overlayOn && duration ? (
+          <View style={styles.miniBar} pointerEvents="none">
+            <View style={[styles.barFill, { width: `${Math.min(100, (shownT / duration) * 100)}%` }]} />
           </View>
-          <View style={styles.times}>
-            <Text style={styles.time}>{formatClock(shownT)}</Text>
-            <Text style={styles.time}>{duration ? formatClock(duration) : '--:--'}</Text>
-          </View>
-        </Pressable>
-      ) : null}
-
-      <View style={styles.controls}>
-        {canControl ? (
-          <>
-            {!live ? (
-              <Ctl icon="play-back" label="Retroceder 15 segundos" text="15" onPress={() => void control(video.playing, shownT - 15)} />
-            ) : null}
-            <Ctl big icon={video.playing ? 'pause' : 'play'} label={video.playing ? 'Pausar para todos' : 'Reproducir para todos'} onPress={() => void control(!video.playing, shownT)} />
-            {!live ? <Ctl icon="play-forward" label="Avanzar 15 segundos" text="15" onPress={() => void control(video.playing, shownT + 15)} /> : null}
-          </>
-        ) : (
-          <Text style={styles.syncNote}>🔗 Sincronizado con la sala</Text>
-        )}
-        <View style={{ flex: 1 }} />
-        {live ? <Ctl icon="radio" label="Al día" text="Al día" onPress={() => cmd({ t: 'live' })} /> : null}
-        <Ctl icon="remove" label="Bajar volumen" onPress={() => setVolume((v) => Math.max(0, Math.round((v - 0.2) * 10) / 10))} />
-        <View style={styles.volBar} accessibilityLabel={`Volumen ${Math.round(volume * 100)}%`}>
-          <View style={[styles.volFill, { width: `${volume * 100}%` }]} />
-        </View>
-        <Ctl icon="add" label="Subir volumen" onPress={() => setVolume((v) => Math.min(1, Math.round((v + 0.2) * 10) / 10))} />
-        <Ctl
-          icon={userMuted ? 'volume-mute' : 'volume-high'}
-          label={userMuted ? 'Activar sonido' : 'Silenciar'}
-          onPress={() => {
-            const next = !userMuted;
-            setUserMuted(next);
-            cmd({ t: 'mute', v: next });
-          }}
-        />
+        ) : null}
       </View>
     </View>
   );
@@ -330,7 +371,7 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
 
 const Ctl = ({ icon, label, onPress, text, big }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void; text?: string; big?: boolean }) => (
   <Pressable onPress={onPress} hitSlop={6} style={[styles.ctl, big && styles.ctlBig]} accessibilityRole="button" accessibilityLabel={label}>
-    <Ionicons name={icon} size={big ? 22 : 16} color={big ? '#2A1A00' : '#fff'} />
+    <Ionicons name={icon} size={big ? 28 : 16} color={big ? '#2A1A00' : '#fff'} />
     {text ? <Text style={styles.ctlText}>{text}</Text> : null}
   </Pressable>
 );
@@ -354,17 +395,23 @@ const styles = StyleSheet.create({
   liveTag: { position: 'absolute', top: 8, left: 8, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, backgroundColor: '#E11D2E' },
   pausedTag: { position: 'absolute', top: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.65)' },
   liveText: { color: '#fff', fontWeight: '900', fontSize: 10.5, letterSpacing: 0.5 },
-  info: { paddingHorizontal: 12, paddingTop: 8 },
-  title: { color: colors.text, fontWeight: '800', fontSize: 13.5 },
-  channel: { color: colors.textSecondary, fontSize: 12 },
-  barHit: { paddingHorizontal: 12, paddingTop: 8 },
+  title: { color: '#fff', fontWeight: '800', fontSize: 13.5, textShadowColor: '#000', textShadowRadius: 3 },
+  channel: { color: 'rgba(255,255,255,0.75)', fontSize: 12 },
+  topShade: { position: 'absolute', left: 0, right: 0, top: 0, height: 70 },
+  bottomShade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 90 },
+  topRow: { position: 'absolute', left: 12, right: 12, top: 8, flexDirection: 'row' },
+  middle: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 28 },
+  bottom: { position: 'absolute', left: 10, right: 10, bottom: 6 },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  miniBar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.2)' },
+  barHit: { paddingVertical: 8 },
   bar: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: '#E11D2E' },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 3 },
-  time: { color: colors.textMuted, fontSize: 10.5, fontVariant: ['tabular-nums'] },
+  time: { color: '#fff', fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 8 },
-  ctl: { minWidth: 32, height: 32, paddingHorizontal: 8, borderRadius: 16, flexDirection: 'row', gap: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
-  ctlBig: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.gold },
+  ctl: { minWidth: 32, height: 32, paddingHorizontal: 8, borderRadius: 16, flexDirection: 'row', gap: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  ctlBig: { width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(245,197,66,0.92)' },
   ctlText: { color: '#fff', fontWeight: '800', fontSize: 11 },
   syncNote: { color: colors.textSecondary, fontSize: 11.5, fontWeight: '700' },
   volBar: { width: 44, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
