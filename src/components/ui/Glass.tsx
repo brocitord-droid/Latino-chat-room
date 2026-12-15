@@ -10,7 +10,7 @@ interface GlassViewProps {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   intensity?: number;
-  variant?: 'default' | 'gold' | 'purple';
+  variant?: 'default' | 'gold' | 'purple' | 'gray';
   padded?: boolean;
   /** Cristal más transparente (se ve el fondo detrás), también en Android. */
   translucent?: boolean;
@@ -21,6 +21,8 @@ export const GlassView = ({ children, style, intensity = 30, variant = 'default'
   const tint =
     variant === 'gold'
       ? (['rgba(245,197,66,0.16)', 'rgba(245,197,66,0.03)'] as const)
+      : variant === 'gray'
+        ? (['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.04)'] as const)
       : variant === 'purple'
         ? (['rgba(139,92,246,0.24)', 'rgba(139,92,246,0.05)'] as const)
         : (['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.03)'] as const);
@@ -37,7 +39,7 @@ export const GlassView = ({ children, style, intensity = 30, variant = 'default'
       {Platform.OS === 'ios' ? (
         <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
       ) : (
-        <View style={[StyleSheet.absoluteFill, translucent ? styles.androidSoft : styles.androidFallback]} />
+        <View style={[StyleSheet.absoluteFill, variant === 'gray' ? styles.androidGray : translucent ? styles.androidSoft : styles.androidFallback]} />
       )}
       <LinearGradient colors={tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {/* Textura: grano fino + brillo superior + filo de luz, como cristal real. */}
@@ -61,6 +63,7 @@ const styles = StyleSheet.create({
   grain: { opacity: 0.55, width: '100%', height: '100%' },
   sheen: { position: 'absolute', left: 0, right: 0, top: 0, height: '45%' },
   edge: { position: 'absolute', left: 12, right: 12, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.22)' },
+  androidGray: { backgroundColor: 'rgba(44,44,52,0.95)' },
   androidSoft: { backgroundColor: 'rgba(30,18,56,0.42)' },
   androidFallback: {
     backgroundColor: 'rgba(26,16,48,0.93)',

@@ -56,7 +56,7 @@ const StickerSound = ({ source }: { source: number }) => {
 /** Vista previa en el selector (imagen fija, fondo transparente). */
 export const StickerThumb = ({ sticker, size }: { sticker: Sticker; size: number }) =>
   sticker.poster ? (
-    <Image source={sticker.poster} style={{ width: ((size * 9) / 16) * 1.25, height: size * 1.25 }} contentFit="contain" />
+    <Image source={sticker.poster} recyclingKey={sticker.id} cachePolicy="memory" style={{ width: ((size * 9) / 16) * 1.25, height: size * 1.25 }} contentFit="contain" />
   ) : (
     <Text style={{ fontSize: size * 0.6 }}>{sticker.emoji}</Text>
   );

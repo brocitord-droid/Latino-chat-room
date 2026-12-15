@@ -140,7 +140,7 @@ export const ExpressionSheet = ({
 }) => {
   const vipTier = useApp((s) => s.user?.vipTier ?? 'none');
   return (
-    <Sheet visible={visible} onClose={onClose} title="Expresiones" scroll maxHeight="80%">
+    <Sheet visible={visible} onClose={onClose} title="Expresiones" scroll maxHeight="58%" gray>
       {!seated ? <Text style={styles.info}>Las pegatinas y reacciones son exclusivas para usuarios sentados. ¡Súbete a un asiento!</Text> : null}
       <Text style={styles.label}>Pegatinas animadas con sonido 🔊</Text>
       <View style={styles.grid}>
@@ -156,7 +156,7 @@ export const ExpressionSheet = ({
               }}
               style={[styles.sticker, (!seated || locked) && { opacity: 0.4 }]}
             >
-              <StickerThumb sticker={s} size={64} />
+              <StickerThumb sticker={s} size={54} />
               <Text style={styles.stickerLabel}>{locked ? '🔒 VIP' : s.label}</Text>
             </Pressable>
           );
@@ -331,8 +331,8 @@ const styles = StyleSheet.create({
   invite: { color: colors.gold, fontWeight: '800' },
   rank: { width: 22, textAlign: 'center', color: colors.textMuted, fontWeight: '900', fontSize: 16 },
   label: { color: colors.gold, fontWeight: '800', marginVertical: 6 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  sticker: { width: '30%', alignItems: 'center', gap: 4, padding: 8, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' },
+  sticker: { width: '23%', alignItems: 'center', gap: 2, paddingVertical: 6, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   stickerEmoji: { fontSize: 30 },
   stickerLabel: { color: colors.textSecondary, fontSize: 10 },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },

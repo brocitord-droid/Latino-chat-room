@@ -16,10 +16,12 @@ interface SheetProps {
   scroll?: boolean;
   /** Sin fondo ni relleno: el contenido dibuja su propia tarjeta (lo de arriba queda 100% transparente). */
   bare?: boolean;
+  /** Cristal gris en vez de morado. */
+  gray?: boolean;
 }
 
 /** Hoja inferior modal con efecto glass (tienda de regalos, acciones de asiento, etc.). */
-export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', scroll, bare }: SheetProps) => {
+export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', scroll, bare, gray }: SheetProps) => {
   const insets = useSafeAreaInsets();
   // Ancho explícito: en web el Modal se ajusta al contenido y un texto largo lo ensanchaba.
   const { width, height } = useWindowDimensions();
@@ -32,7 +34,7 @@ export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', sc
         {bare ? (
           <View style={{ width: '100%', maxHeight: sheetMax }}>{children}</View>
         ) : (
-        <GlassView intensity={60} variant="purple" style={[styles.sheet, { maxHeight: sheetMax, paddingBottom: insets.bottom + spacing.md }]}>
+        <GlassView intensity={60} variant={gray ? 'gray' : 'purple'} style={[styles.sheet, { maxHeight: sheetMax, paddingBottom: insets.bottom + spacing.md }]}>
           <View style={styles.handle} />
           {title ? <Text style={styles.title}>{title}</Text> : null}
           {scroll ? (
