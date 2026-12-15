@@ -52,19 +52,21 @@ export interface Sticker {
   emoji: string;
   label: string;
   vipOnly?: VipTier;
-  /** Pegatina animada con sonido (video corto). */
-  video?: number;
+  /** Pegatina animada con fondo transparente (WebP animado). */
+  animation?: number;
+  /** Sonido que suena al enviarla. */
+  sound?: number;
   /** Imagen fija para el selector. */
   poster?: number;
 }
 
 /** Pegatinas de asiento: dragones animados con sonido. Solo usuarios sentados pueden enviarlas sobre su asiento. */
 export const SEAT_STICKERS: Sticker[] = [
-  { id: 'dragon-hola', emoji: '👋', label: 'Hola', video: require('../../assets/stickers/hola.mp4'), poster: require('../../assets/stickers/hola.webp') },
-  { id: 'dragon-saludo', emoji: '🙌', label: 'Saludo', video: require('../../assets/stickers/saludo.mp4'), poster: require('../../assets/stickers/saludo.webp') },
-  { id: 'dragon-genial', emoji: '👍', label: 'Genial', video: require('../../assets/stickers/genial.mp4'), poster: require('../../assets/stickers/genial.webp') },
-  { id: 'dragon-beso', emoji: '😘', label: 'Beso', video: require('../../assets/stickers/beso.mp4'), poster: require('../../assets/stickers/beso.webp') },
-  { id: 'dragon-amor', emoji: '❤️', label: 'Amor', video: require('../../assets/stickers/amor.mp4'), poster: require('../../assets/stickers/amor.webp') },
+  { id: 'dragon-hola', emoji: '👋', label: 'Hola', animation: require('../../assets/stickers/hola.webp'), sound: require('../../assets/stickers/hola.m4a'), poster: require('../../assets/stickers/hola-poster.webp') },
+  { id: 'dragon-saludo', emoji: '🙌', label: 'Saludo', animation: require('../../assets/stickers/saludo.webp'), sound: require('../../assets/stickers/saludo.m4a'), poster: require('../../assets/stickers/saludo-poster.webp') },
+  { id: 'dragon-genial', emoji: '👍', label: 'Genial', animation: require('../../assets/stickers/genial.webp'), sound: require('../../assets/stickers/genial.m4a'), poster: require('../../assets/stickers/genial-poster.webp') },
+  { id: 'dragon-beso', emoji: '😘', label: 'Beso', animation: require('../../assets/stickers/beso.webp'), sound: require('../../assets/stickers/beso.m4a'), poster: require('../../assets/stickers/beso-poster.webp') },
+  { id: 'dragon-amor', emoji: '❤️', label: 'Amor', animation: require('../../assets/stickers/amor.webp'), sound: require('../../assets/stickers/amor.m4a'), poster: require('../../assets/stickers/amor-poster.webp') },
 ];
 
 export const REACTIONS = ['❤️', '😂', '👏', '🔥', '😮', '🎉', '💯', '🙌'] as const;
