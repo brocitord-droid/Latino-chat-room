@@ -75,18 +75,18 @@ jobs:
       - name: Compilar APK
         working-directory: android
         env:
-          LCR_UPLOAD_STORE_PASSWORD: ${{ secrets.LCR_UPLOAD_STORE_PASSWORD }}
-          LCR_UPLOAD_KEY_ALIAS: ${{ secrets.LCR_UPLOAD_KEY_ALIAS }}
-          LCR_UPLOAD_KEY_PASSWORD: ${{ secrets.LCR_UPLOAD_KEY_PASSWORD }}
+          LCR_UPLOAD_STORE_PASSWORD: ${{ secrets.LCR_UPLOAD_PASSWORD }}
+          LCR_UPLOAD_KEY_ALIAS: latino-upload
+          LCR_UPLOAD_KEY_PASSWORD: ${{ secrets.LCR_UPLOAD_PASSWORD }}
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Compilar .aab para Google Play (firmado con la clave de subida)
         if: env.HAS_UPLOAD_KEY == '1'
         working-directory: android
         env:
-          LCR_UPLOAD_STORE_PASSWORD: ${{ secrets.LCR_UPLOAD_STORE_PASSWORD }}
-          LCR_UPLOAD_KEY_ALIAS: ${{ secrets.LCR_UPLOAD_KEY_ALIAS }}
-          LCR_UPLOAD_KEY_PASSWORD: ${{ secrets.LCR_UPLOAD_KEY_PASSWORD }}
+          LCR_UPLOAD_STORE_PASSWORD: ${{ secrets.LCR_UPLOAD_PASSWORD }}
+          LCR_UPLOAD_KEY_ALIAS: latino-upload
+          LCR_UPLOAD_KEY_PASSWORD: ${{ secrets.LCR_UPLOAD_PASSWORD }}
         run: |
           ./gradlew bundleRelease --no-daemon
           cp app/build/outputs/bundle/release/app-release.aab ../LatinoChatRoom.aab
