@@ -29,10 +29,14 @@ Deno.serve(async (req: Request) => {
   const { data: banned } = await supabase.from('room_bans').select('user_id').eq('room_id', channel).eq('user_id', auth.user.id).maybeSingle();
   if (banned) return new Response(JSON.stringify({ error: 'vetado' }), { status: 403 });
 
+  if (!Deno.env.get('AGORA_APP_CERTIFICATE')) {
+    return new Response(JSON.stringify({ error: 'falta AGORA_APP_CERTIFICATE' }), { status: 500 });
+  }
+
   const expire = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
   const token = RtcTokenBuilder.buildTokenWithUid(
-    Deno.env.get('AGORA_APP_ID')!,
-    Deno.env.get('AGORA_APP_CERTIFICATE')!,
+    Deno.env.get('AGORA_APP_ID') || '5a6c4931f3704de89d7f37beb68452e6',
+    Deno.env.get('AGORA_APP_CERTIFICATE') as string,
     channel,
     uid,
     role,
