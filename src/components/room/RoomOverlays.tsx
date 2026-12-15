@@ -103,7 +103,11 @@ export const EntranceBanner = ({ entrance, onDone }: { entrance: EntranceBannerD
       style={[styles.entrance, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1, 2], outputRange: [width, 0, -width] }) }] }]}
     >
       <LinearGradient colors={['rgba(245,197,66,0.95)', 'rgba(217,70,239,0.85)', 'rgba(139,92,246,0.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.entranceInner}>
-        <Text style={styles.entranceEmoji}>{entrance.emoji}</Text>
+        {entrance.imageUrl ? (
+          <Image source={{ uri: entrance.imageUrl }} style={{ width: 54, height: 54 }} resizeMode="contain" />
+        ) : (
+          <Text style={styles.entranceEmoji}>{entrance.emoji}</Text>
+        )}
         <Image source={{ uri: entrance.user.avatarUrl }} style={styles.entranceAvatar} />
         <Text style={styles.entranceText} numberOfLines={1}>
           {entrance.user.displayName} {entrance.text}

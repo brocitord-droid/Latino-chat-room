@@ -28,6 +28,9 @@ interface ProfileRow {
   agency_id: string | null;
   created_at: string;
   team_role?: UserProfile['teamRole'];
+  bubble_id?: string | null;
+  badge?: UserProfile['officialBadge'];
+  agency_name?: string | null;
   support_badge?: boolean;
 }
 
@@ -53,6 +56,9 @@ export const profileFromRow = (row: ProfileRow): UserProfile => ({
   createdAt: row.created_at,
   teamRole: row.team_role ?? null,
   supportBadge: row.support_badge ?? false,
+  bubbleId: row.bubble_id ?? null,
+  officialBadge: row.badge ?? null,
+  agencyName: row.agency_name ?? null,
 });
 
 const profileToRow = (p: UserProfile): Partial<ProfileRow> => ({

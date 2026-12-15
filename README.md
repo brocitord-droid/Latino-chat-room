@@ -67,6 +67,13 @@ Parchís, Dominó, UNO y Ajedrez (carpeta `games/`) se juegan dentro de la sala:
 - Asientos de tema en 256 px y marcos de ranking re-renderizados desde los SVGA a 300 px y 20 fps.
 - Avatares, portadas y fotos con `expo-image`: caché en disco, transición suave y mejor nitidez.
 
+## Panel web del dueño (/admin)
+
+- Archivo: `docs/admin/index.html` (una sola página). Se publica con **GitHub Pages**: Settings → Pages → Branch `main`, carpeta `/docs`. Queda en `https://<usuario>.github.io/<repo>/admin/`.
+- Entra con correo y contraseña de una cuenta con rol (Dueño, Administración o Moderación). Sin rol: "Esta cuenta no tiene acceso". Cada acción la vuelve a comprobar el servidor (`admin_*`) y queda en la auditoría.
+- Pestañas: Resumen, Personas, Reportes (denuncias y **Reportes y ayuda**), Equipo, Auditoría, Salas, Tienda y regalos, Súper chat.
+- Suspender 1, 7, 30 días o para siempre; monedas; VIP/SVIP 30 días; insignias Oficial/Agencia/CS e insignias con imagen; regalos, marcos, entradas, burbujas y temas de asiento con imagen (bucket `catalog`). La app los descarga al entrar (`src/services/remoteCatalog.ts`).
+
 ## Juegos multijugador (mesas)
 
 - El anfitrión o un administrador abre una **mesa** (Más → Juegos): elige juego, **jugadores** (Parchís, Dominó y UNO de 2 a 4; Ajedrez 2) y **entrada**.

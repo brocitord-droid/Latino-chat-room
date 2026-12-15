@@ -66,6 +66,14 @@ export const Avatar = ({ uri, size = 48, frameId = 'none', speakingVolume = 0, s
           recyclingKey={uri}
         />
       </LinearGradient>
+      {frame.imageUrl ? (
+        <Image
+          source={{ uri: frame.imageUrl }}
+          style={{ position: 'absolute', width: size * 1.42, height: size * 1.42, left: (size + framePad * 2 - size * 1.42) / 2, top: (size + framePad * 2 - size * 1.42) / 2 }}
+          contentFit="contain"
+          pointerEvents="none"
+        />
+      ) : null}
       {showCrown || frame.crown ? (
         <Text style={[styles.crown, { fontSize: size * 0.34, top: -size * 0.08 }]}>👑</Text>
       ) : null}

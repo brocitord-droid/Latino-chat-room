@@ -1841,3 +1841,388 @@ end $$;
 revoke execute on function public._game_refund_all(public.game_sessions) from public, anon, authenticated;
 grant execute on function public.game_session_open(uuid, text, int, int), public.game_session_join(uuid), public.game_session_leave(uuid),
   public.game_session_start(uuid), public.game_session_cancel(uuid), public.game_session_report(uuid, uuid) to authenticated;
+-- =====================================================================
+-- Panel web del dueño: "El control de administración" (/admin)
+-- Todo pasa por funciones del servidor que vuelven a comprobar el rol y dejan registro (auditoría).
+-- =====================================================================
+alter table public.profiles add column if not exists badge text check (badge in ('oficial', 'agencia', 'cs'));
+alter table public.profiles add column if not exists agency_name text check (char_length(agency_name) <= 40);
+alter table public.profiles add column if not exists team_since timestamptz;
+alter table public.profiles add column if not exists bubble_id text;
+alter table public.profiles drop constraint if exists profiles_team_role_check;
+alter table public.profiles add constraint profiles_team_role_check check (team_role in ('owner', 'admin', 'moderator'));
+
+create table if not exists public.admin_audit (
+  id         bigint generated always as identity primary key,
+  actor      uuid references public.profiles (id) on delete set null,
+  action     text not null,
+  target     uuid,
+  detail     text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_audit_created_idx on public.admin_audit (created_at desc);
+alter table public.admin_audit enable row level security;
+revoke all on public.admin_audit from anon, authenticated;
+
+-- Catálogo editable desde el panel
+alter table public.gifts add column if not exists image_url text;
+alter table public.gifts add column if not exists created_at timestamptz not null default now();
+alter table public.store_items add column if not exists image_url text;
+alter table public.store_items add column if not exists image2_url text;
+alter table public.store_items add column if not exists color text;
+alter table public.store_items add column if not exists created_at timestamptz not null default now();
+alter table public.store_items drop constraint if exists store_items_kind_check;
+alter table public.store_items add constraint store_items_kind_check check (kind in ('frame', 'entrance', 'bubble', 'seat_theme'));
+create table if not exists public.badges (
+  id         text primary key,
+  name       text not null check (char_length(name) between 2 and 30),
+  image_url  text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.user_badges (
+  user_id  uuid not null references public.profiles (id) on delete cascade,
+  badge_id text not null references public.badges (id) on delete cascade,
+  given_at timestamptz not null default now(),
+  primary key (user_id, badge_id)
+);
+alter table public.badges enable row level security;
+alter table public.user_badges enable row level security;
+drop policy if exists "badges_select" on public.badges;
+create policy "badges_select" on public.badges for select to authenticated using (true);
+drop policy if exists "user_badges_select" on public.user_badges;
+create policy "user_badges_select" on public.user_badges for select to authenticated using (true);
+revoke insert, update, delete on public.badges, public.user_badges from anon, authenticated;
+
+-- Súper chat: aviso a todas las salas
+create table if not exists public.super_chats (
+  id         bigint generated always as identity primary key,
+  message    text not null check (char_length(message) between 2 and 200),
+  actor      uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.super_chats enable row level security;
+drop policy if exists "super_chats_select" on public.super_chats;
+create policy "super_chats_select" on public.super_chats for select to authenticated using (created_at > now() - interval '1 day');
+revoke insert, update, delete on public.super_chats from anon, authenticated;
+do $$ begin alter publication supabase_realtime add table public.super_chats; exception when duplicate_object then null; when undefined_object then null; end $$;
+
+-- Imágenes del catálogo: solo dueño/administración suben
+insert into storage.buckets (id, name, public) values ('catalog', 'catalog', true) on conflict (id) do nothing;
+drop policy if exists "catalog_read" on storage.objects;
+create policy "catalog_read" on storage.objects for select using (bucket_id = 'catalog');
+drop policy if exists "catalog_admin_upload" on storage.objects;
+create policy "catalog_admin_upload" on storage.objects for insert to authenticated with check (bucket_id = 'catalog' and public.is_platform_admin());
+
+-- ---------- ayudantes ----------
+create or replace function public._need_team(p_admin boolean default false) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare r text := public.my_team_role();
+begin
+  if r is null then raise exception 'no_access'; end if;
+  if p_admin and r not in ('owner', 'admin') then raise exception 'only_owner_or_admin'; end if;
+  return r;
+end $$;
+create or replace function public._audit(p_action text, p_target uuid, p_detail text) returns void
+language sql security definer set search_path = public as $$
+  insert into public.admin_audit (actor, action, target, detail) values (auth.uid(), p_action, p_target, left(coalesce(p_detail, ''), 300));
+$$;
+
+create or replace function public.admin_whoami() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare r text := public.my_team_role();
+begin
+  if r is null then raise exception 'no_access'; end if;
+  return (select json_build_object('id', id, 'name', display_name, 'role', team_role, 'avatar', avatar_url) from public.profiles where id = auth.uid());
+end $$;
+
+create or replace function public.admin_overview() returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  return json_build_object(
+    'accounts', (select count(*) from public.profiles),
+    'new_week', (select count(*) from public.profiles where created_at > now() - interval '7 days'),
+    'team', (select count(*) from public.profiles where team_role is not null),
+    'suspended', (select count(*) from public.profiles where suspended_until > now()),
+    'rooms_open', (select count(*) from public.rooms where not is_closed),
+    'rooms_private', (select count(*) from public.rooms where not is_closed and is_locked),
+    'seated', (select count(*) from public.room_seats where user_id is not null),
+    'messages_24h', (select count(*) from public.chat_messages where created_at > now() - interval '24 hours'),
+    'diamonds_24h', (select coalesce(sum(floor(total_coins * 0.7)), 0) from public.gift_transactions where created_at > now() - interval '24 hours'),
+    'signups', (select json_agg(json_build_object('day', d::date, 'count', (select count(*) from public.profiles p where p.created_at::date = d::date)) order by d)
+                from generate_series(current_date - 6, current_date, interval '1 day') d),
+    'top_rooms', (select coalesce(json_agg(x), '[]') from (
+        select r.id, r.title, (select count(*) from public.chat_messages m where m.room_id = r.id and m.created_at > now() - interval '24 hours') as messages,
+               (select coalesce(sum(g.total_coins), 0) from public.gift_transactions g where g.room_id = r.id and g.created_at > now() - interval '24 hours') as coins
+          from public.rooms r where not r.is_closed order by 4 desc, 3 desc limit 5) x),
+    'audit', (select coalesce(json_agg(x), '[]') from (
+        select a.action, a.detail, a.created_at, p.display_name as actor from public.admin_audit a left join public.profiles p on p.id = a.actor order by a.created_at desc limit 8) x)
+  );
+end $$;
+
+create or replace function public.admin_search_users(p_q text) returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  return (select coalesce(json_agg(x), '[]') from (
+    select p.id, p.display_name, p.avatar_url, p.team_role, p.level, p.badge, p.agency_name, p.suspended_until, p.vip_tier,
+           coalesce(w.diamonds, 0) as diamonds, coalesce(w.coins, 0) as coins, u.email, u.phone
+      from public.profiles p
+      left join public.wallets w on w.user_id = p.id
+      left join auth.users u on u.id = p.id
+     where coalesce(p_q, '') = ''
+        or p.display_name ilike '%' || p_q || '%'
+        or p.id::text ilike p_q || '%'
+        or right(replace(p.id::text, '-', ''), 8) ilike '%' || p_q || '%'
+        or u.email ilike '%' || p_q || '%'
+     order by p.created_at desc limit 50) x);
+end $$;
+
+create or replace function public.admin_user_detail(p_user uuid) returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  return json_build_object(
+    'messages', (select coalesce(json_agg(x), '[]') from (select m.text, m.created_at, r.title as room from public.chat_messages m left join public.rooms r on r.id = m.room_id
+                  where m.user_id = p_user and m.created_at > now() - interval '30 days' order by m.created_at desc limit 50) x),
+    'gifts', (select coalesce(json_agg(x), '[]') from (select g.gift_id, g.count, g.total_coins, g.created_at, case when g.sender_id = p_user then 'enviado' else 'recibido' end as dir
+                  from public.gift_transactions g where (g.sender_id = p_user or g.receiver_id = p_user) and g.created_at > now() - interval '30 days' order by g.created_at desc limit 50) x),
+    'open_reports', (select count(*) from public.reports where reported_id = p_user and status in ('open', 'reviewing')),
+    'badges', (select coalesce(json_agg(badge_id), '[]') from public.user_badges where user_id = p_user)
+  );
+end $$;
+
+create or replace function public.admin_set_role(p_user uuid, p_role text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me text := public._need_team(true); cur text;
+begin
+  select team_role into cur from public.profiles where id = p_user;
+  if p_role is not null and p_role not in ('owner', 'admin', 'moderator') then raise exception 'invalid_role'; end if;
+  if (p_role = 'owner' or cur = 'owner') and me <> 'owner' then raise exception 'only_owner'; end if;
+  if me = 'admin' and (p_role = 'admin' or cur = 'admin') then raise exception 'only_owner'; end if;
+  if p_user = auth.uid() then raise exception 'cannot_change_own_role'; end if;
+  update public.profiles set team_role = p_role, team_since = case when p_role is null then null else coalesce(team_since, now()) end where id = p_user;
+  perform public._audit('rol', p_user, coalesce(p_role, 'sin rol'));
+end $$;
+
+create or replace function public.admin_set_badge(p_user uuid, p_badge text, p_agency text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team(true);
+  update public.profiles set badge = nullif(p_badge, ''), agency_name = nullif(trim(coalesce(p_agency, '')), '') where id = p_user;
+  perform public._audit('insignia', p_user, coalesce(p_badge, 'ninguna') || coalesce(' · ' || p_agency, ''));
+end $$;
+
+create or replace function public.admin_suspend(p_user uuid, p_days int, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  if p_days is not null and p_days not in (0, 1, 7, 30) then raise exception 'invalid_duration'; end if;
+  if exists (select 1 from public.profiles where id = p_user and team_role is not null) then raise exception 'cannot_suspend_team'; end if;
+  if p_days = 0 then
+    update public.profiles set suspended_until = null, is_banned = false where id = p_user;
+    perform public._audit('quitar suspensión', p_user, p_reason);
+  else
+    update public.profiles set suspended_until = case when p_days is null then 'infinity'::timestamptz else now() + make_interval(days => p_days) end,
+           is_banned = (p_days is null) where id = p_user;
+    update public.reports set status = 'actioned' where reported_id = p_user and status in ('open', 'reviewing');
+    perform public._audit('suspender', p_user, coalesce(p_days::text || ' días', 'para siempre') || ' · ' || coalesce(p_reason, ''));
+  end if;
+end $$;
+
+create or replace function public.admin_reports(p_pending boolean) returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  return (select coalesce(json_agg(x), '[]') from (
+    select r.id, r.reason, r.detail, r.status, r.created_at, r.reported_id,
+           a.display_name as reporter, b.display_name as reported, b.avatar_url as reported_avatar,
+           (select count(*) from public.reports o where o.reported_id = r.reported_id and o.status in ('open', 'reviewing')) as open_count
+      from public.reports r join public.profiles a on a.id = r.reporter_id join public.profiles b on b.id = r.reported_id
+     where (p_pending and r.status in ('open', 'reviewing')) or (not p_pending and r.status in ('actioned', 'dismissed'))
+     order by r.created_at desc limit 200) x);
+end $$;
+
+create or replace function public.admin_review_report(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_target uuid;
+begin
+  perform public._need_team();
+  update public.reports set status = 'dismissed' where id = p_id and status in ('open', 'reviewing') returning reported_id into v_target;
+  perform public._audit('denuncia revisada', v_target, p_id::text);
+end $$;
+
+create or replace function public.admin_help_reports(p_pending boolean) returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  return (select coalesce(json_agg(x), '[]') from (
+    select h.id, h.category, h.description, h.reference, h.created_at, h.reviewed_at, a.display_name as author, rv.display_name as reviewer
+      from public.help_reports h join public.profiles a on a.id = h.author_id left join public.profiles rv on rv.id = h.reviewed_by
+     where (p_pending and h.reviewed_at is null) or (not p_pending and h.reviewed_at is not null)
+     order by h.created_at desc limit 200) x);
+end $$;
+
+create or replace function public.admin_team() returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  return (select coalesce(json_agg(x), '[]') from (
+    select id, display_name, avatar_url, team_role, coalesce(team_since, created_at) as since from public.profiles where team_role is not null
+     order by case team_role when 'owner' then 0 when 'admin' then 1 else 2 end, display_name) x);
+end $$;
+
+create or replace function public.admin_audit_list() returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  return (select coalesce(json_agg(x), '[]') from (
+    select a.created_at, a.action, a.detail, p.display_name as actor, t.display_name as target
+      from public.admin_audit a left join public.profiles p on p.id = a.actor left join public.profiles t on t.id = a.target
+     order by a.created_at desc limit 100) x);
+end $$;
+
+create or replace function public.admin_rooms() returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  return (select coalesce(json_agg(x), '[]') from (
+    select r.id, r.title, r.mode, r.is_locked, r.is_house, r.seat_count, coalesce(p.display_name, r.host_name) as host,
+           (select count(*) from public.room_seats s where s.room_id = r.id and s.user_id is not null) as seated
+      from public.rooms r left join public.profiles p on p.id = r.host_id
+     where not r.is_closed order by r.is_house desc, seated desc, r.created_at desc limit 200) x);
+end $$;
+
+create or replace function public.admin_close_room(p_room uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team();
+  if exists (select 1 from public.rooms where id = p_room and is_house) then raise exception 'house_room_always_open'; end if;
+  update public.rooms set is_closed = true where id = p_room;
+  perform public._audit('cerrar sala', null, (select title from public.rooms where id = p_room));
+end $$;
+
+create or replace function public.admin_grant_coins(p_user uuid, p_amount int, p_reason text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v bigint;
+begin
+  perform public._need_team(true);
+  if p_amount = 0 or abs(p_amount) > 10000000 then raise exception 'invalid_amount'; end if;
+  update public.wallets set coins = greatest(0, coins + p_amount), updated_at = now() where user_id = p_user returning coins into v;
+  if not found then raise exception 'user_not_found'; end if;
+  insert into public.transactions (user_id, type, amount, currency, description) values (p_user, 'recharge', p_amount, 'coins', 'Equipo: ' || coalesce(nullif(p_reason, ''), 'ajuste'));
+  perform public._audit('monedas', p_user, p_amount::text || ' · ' || coalesce(p_reason, ''));
+  return v;
+end $$;
+
+create or replace function public.admin_grant_vip(p_user uuid, p_tier vip_tier) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare v timestamptz;
+begin
+  perform public._need_team(true);
+  update public.profiles set vip_tier = p_tier, vip_expires_at = greatest(coalesce(vip_expires_at, now()), now()) + interval '30 days'
+   where id = p_user returning vip_expires_at into v;
+  perform public._audit('vip', p_user, p_tier::text || ' · 30 días');
+  return v;
+end $$;
+
+create or replace function public.admin_super_chat(p_message text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team(true);
+  insert into public.super_chats (message, actor) values (trim(p_message), auth.uid());
+  perform public._audit('súper chat', null, p_message);
+end $$;
+
+create or replace function public.admin_add_gift(p_id text, p_name text, p_emoji text, p_price int, p_category text, p_animation text, p_image text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team(true);
+  insert into public.gifts (id, name, emoji, price, category, animation, image_url)
+  values (p_id, p_name, coalesce(nullif(p_emoji, ''), '🎁'), p_price, p_category, p_animation, nullif(p_image, ''))
+  on conflict (id) do update set name = excluded.name, emoji = excluded.emoji, price = excluded.price, category = excluded.category,
+    animation = excluded.animation, image_url = excluded.image_url, is_active = true;
+  perform public._audit('regalo', null, p_name || ' · ' || p_price);
+end $$;
+
+create or replace function public.admin_add_item(p_kind text, p_ref text, p_name text, p_price int, p_days int, p_image text, p_image2 text, p_color text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v_id text := 's-' || p_kind || '-' || p_ref;
+begin
+  perform public._need_team(true);
+  if p_kind not in ('frame', 'entrance', 'bubble', 'seat_theme') then raise exception 'invalid_kind'; end if;
+  insert into public.store_items (id, name, kind, ref_id, price_coins, duration_days, emoji, image_url, image2_url, color)
+  values (v_id, p_name, p_kind, p_ref, p_price, greatest(p_days, 1), '', nullif(p_image, ''), nullif(p_image2, ''), nullif(p_color, ''))
+  on conflict (id) do update set name = excluded.name, price_coins = excluded.price_coins, duration_days = excluded.duration_days,
+    image_url = excluded.image_url, image2_url = excluded.image2_url, color = excluded.color;
+  perform public._audit(p_kind, null, p_name || ' · ' || p_price);
+  return v_id;
+end $$;
+
+create or replace function public.admin_add_badge(p_id text, p_name text, p_image text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team(true);
+  insert into public.badges (id, name, image_url) values (p_id, p_name, p_image)
+  on conflict (id) do update set name = excluded.name, image_url = excluded.image_url;
+  perform public._audit('insignia nueva', null, p_name);
+end $$;
+
+create or replace function public.admin_give_badge(p_user uuid, p_badge text, p_give boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team(true);
+  if p_give then insert into public.user_badges (user_id, badge_id) values (p_user, p_badge) on conflict do nothing;
+  else delete from public.user_badges where user_id = p_user and badge_id = p_badge; end if;
+  perform public._audit(case when p_give then 'dar insignia' else 'quitar insignia' end, p_user, p_badge);
+end $$;
+
+-- Los reportes de la sala y las suspensiones que ya existían también dejan registro.
+create or replace function public.mark_help_report_reviewed(p_report_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_team() then raise exception 'only_team'; end if;
+  update public.help_reports set reviewed_at = coalesce(reviewed_at, now()), reviewed_by = coalesce(reviewed_by, auth.uid())
+   where id = p_report_id;
+  if not found then raise exception 'report_not_found'; end if;
+  perform public._audit('reporte revisado', null, p_report_id::text);
+end $$;
+
+revoke execute on function public._need_team(boolean), public._audit(text, uuid, text) from public, anon, authenticated;
+do $$ declare f text; begin
+  foreach f in array array['admin_whoami()', 'admin_overview()', 'admin_search_users(text)', 'admin_user_detail(uuid)', 'admin_set_role(uuid,text)',
+    'admin_set_badge(uuid,text,text)', 'admin_suspend(uuid,int,text)', 'admin_reports(boolean)', 'admin_review_report(uuid)', 'admin_help_reports(boolean)',
+    'admin_team()', 'admin_audit_list()', 'admin_rooms()', 'admin_close_room(uuid)', 'admin_grant_coins(uuid,int,text)', 'admin_grant_vip(uuid,vip_tier)',
+    'admin_super_chat(text)', 'admin_add_gift(text,text,text,int,text,text,text)', 'admin_add_item(text,text,text,int,int,text,text,text)',
+    'admin_add_badge(text,text,text)', 'admin_give_badge(uuid,text,boolean)']
+  loop
+    execute format('revoke execute on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+
+-- Burbuja de chat: al comprarla queda equipada.
+create or replace function public.purchase_store_item(p_item_id text)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_item public.store_items;
+  v_expires timestamptz;
+begin
+  select * into v_item from public.store_items where id = p_item_id;
+  if not found then raise exception 'item_not_found'; end if;
+  update public.wallets set coins = coins - v_item.price_coins, updated_at = now()
+   where user_id = v_user and coins >= v_item.price_coins;
+  if not found then raise exception 'insufficient_coins'; end if;
+  insert into public.user_items (user_id, item_id, expires_at)
+  values (v_user, p_item_id, now() + make_interval(days => v_item.duration_days))
+  on conflict (user_id, item_id) do update set expires_at = greatest(public.user_items.expires_at, now()) + make_interval(days => v_item.duration_days)
+  returning expires_at into v_expires;
+  if v_item.kind = 'frame' then update public.profiles set frame_id = v_item.ref_id where id = v_user;
+  elsif v_item.kind = 'entrance' then update public.profiles set entrance_effect_id = v_item.ref_id where id = v_user;
+  elsif v_item.kind = 'bubble' then update public.profiles set bubble_id = v_item.ref_id where id = v_user;
+  end if;
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'store', -v_item.price_coins, 'coins', v_item.name);
+  return v_expires;
+end $$;

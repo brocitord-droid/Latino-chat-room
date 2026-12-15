@@ -117,7 +117,7 @@ const ChatRow = ({
       onLongPress={onLongPress}
       delayLongPress={300}
       accessibilityHint="Mantén pulsado para responder, traducir o reportar"
-      style={[styles.bubble, message.kind === 'gift' && styles.gift, compact && styles.compact, light && styles.light, toMe && styles.toMe]}
+      style={[styles.bubble, message.kind === 'gift' && styles.gift, compact && styles.compact, light && styles.light, message.bubbleColor ? { backgroundColor: `${message.bubbleColor}CC`, borderWidth: 1, borderColor: message.bubbleColor } : null, toMe && styles.toMe]}
     >
       {message.replyTo ? (
         <Pressable onPress={onQuotePress} style={styles.quote} accessibilityLabel={`Respuesta a ${message.replyTo.userName}: ${message.replyTo.text}`}>

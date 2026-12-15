@@ -98,7 +98,12 @@ export const purchaseVip = async (tier: VipTier): Promise<EconomyResult> => {
 
 export const purchaseStoreItem = async (item: StoreItem): Promise<EconomyResult> => {
   const state = appStore.getState();
-  const owned = item.kind === 'frame' ? state.ownedFrames.includes(item.refId as never) : state.ownedEntrances.includes(item.refId as never);
+  const owned =
+    item.kind === 'frame'
+      ? state.ownedFrames.includes(item.refId as never)
+      : item.kind === 'bubble'
+        ? state.user?.bubbleId === item.refId
+        : state.ownedEntrances.includes(item.refId as never);
   if (owned) return { ok: false, error: 'Ya tienes este artículo.' };
   if (supabase) {
     const { error } = await supabase.rpc('purchase_store_item', { p_item_id: item.id });
@@ -108,6 +113,8 @@ export const purchaseStoreItem = async (item: StoreItem): Promise<EconomyResult>
   if (item.kind === 'frame') {
     appStore.setState((s) => ({ ownedFrames: [...s.ownedFrames, item.refId as (typeof s.ownedFrames)[number]] }));
     updateUser({ frameId: item.refId as never });
+  } else if (item.kind === 'bubble') {
+    updateUser({ bubbleId: item.refId });
   } else {
     appStore.setState((s) => ({ ownedEntrances: [...s.ownedEntrances, item.refId as (typeof s.ownedEntrances)[number]] }));
     updateUser({ entranceEffectId: item.refId as never });

@@ -113,7 +113,7 @@ export const RECHARGE_PACKAGES: RechargePackage[] = [
   { id: 'p5', coins: 7000, bonus: 900, priceUsd: 99.99, productId: 'lcr.coins.7000' },
 ];
 
-export const FRAMES: { id: FrameId; name: string; colors: readonly [string, string, ...string[]]; crown: boolean }[] = [
+export const FRAMES: { id: FrameId; name: string; colors: readonly [string, string, ...string[]]; crown: boolean; imageUrl?: string }[] = [
   { id: 'none', name: 'Sin marco', colors: ['transparent', 'transparent'], crown: false },
   { id: 'gold', name: 'Dorado', colors: ['#FFE08A', '#F5C542', '#B8860B'], crown: false },
   { id: 'purple', name: 'Morado', colors: ['#C084FC', '#8B5CF6', '#5B21B6'], crown: false },
@@ -122,7 +122,7 @@ export const FRAMES: { id: FrameId; name: string; colors: readonly [string, stri
   { id: 'flame', name: 'Llama', colors: ['#FDE047', '#F97316', '#DC2626'], crown: false },
 ];
 
-export const ENTRANCES: { id: EntranceEffectId; name: string; emoji: string; text: string }[] = [
+export const ENTRANCES: { id: EntranceEffectId; name: string; emoji: string; text: string; imageUrl?: string }[] = [
   { id: 'none', name: 'Normal', emoji: '👋', text: 'entró a la sala' },
   { id: 'golden-car', name: 'Auto Dorado', emoji: '🏎️', text: 'llegó en su auto dorado' },
   { id: 'purple-dragon', name: 'Dragón Morado', emoji: '🐲', text: 'aterrizó montado en un dragón' },

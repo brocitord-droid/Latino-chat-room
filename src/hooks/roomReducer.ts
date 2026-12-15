@@ -35,6 +35,7 @@ export interface EntranceBanner {
   user: PublicUser;
   emoji: string;
   text: string;
+  imageUrl?: string;
 }
 
 export interface RoomViewState {
@@ -243,7 +244,7 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       const effect = ENTRANCES.find((e) => e.id === event.entranceEffectId) ?? ENTRANCES[0];
       return {
         ...state,
-        entrance: effect.id !== 'none' ? { id: uid('ent'), user: event.user, emoji: effect.emoji, text: effect.text } : state.entrance,
+        entrance: effect.id !== 'none' ? { id: uid('ent'), user: event.user, emoji: effect.emoji, text: effect.text, imageUrl: effect.imageUrl } : state.entrance,
         messages: pushMessage(state, system(roomId, `${effect.emoji} ${event.user.displayName} ${effect.text}`, 'join', event.user)),
       };
     }

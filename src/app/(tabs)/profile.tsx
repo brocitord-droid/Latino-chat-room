@@ -1,3 +1,6 @@
+import { Image } from 'expo-image';
+import { useEffect, useState as useStateBadges } from 'react';
+import { fetchUserBadges } from '@/services/remoteCatalog';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +11,10 @@ import { colors, gradients, radius, typography } from '@/theme';
 
 export default function ProfileScreen() {
   const user = useApp((s) => s.user);
+  const [badges, setBadges] = useStateBadges<{ id: string; name: string; imageUrl: string }[]>([]);
+  useEffect(() => {
+    if (user?.id) void fetchUserBadges(user.id).then(setBadges);
+  }, [user?.id]);
   const wallet = useApp((s) => s.wallet);
   const couple = useApp((s) => s.couple);
   const familyId = useApp((s) => s.familyId);
@@ -28,6 +35,14 @@ export default function ProfileScreen() {
         <View style={styles.badges}>
           <LevelBadge level={user.level} />
           <VipBadge tier={user.vipTier} />
+          {user.officialBadge ? (
+            <View style={styles.supportBadge}>
+              <Text style={styles.supportText}>{user.officialBadge === 'oficial' ? '✅ Oficial' : user.officialBadge === 'agencia' ? `🏢 ${user.agencyName ?? 'Agencia'}` : '🎧 CS'}</Text>
+            </View>
+          ) : null}
+          {badges.map((b) => (
+            <Image key={b.id} source={{ uri: b.imageUrl }} style={{ width: 26, height: 26 }} contentFit="contain" accessibilityLabel={b.name} />
+          ))}
           {user.supportBadge ? (
             <View style={styles.supportBadge} accessibilityLabel="Atención al cliente">
               <Text style={styles.supportText}>🎧 Atención al cliente</Text>

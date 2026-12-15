@@ -78,6 +78,8 @@ export interface ChatMessage {
   translatedText?: string;
   giftId?: string;
   giftCount?: number;
+  /** Color de la burbuja de chat que compró quien escribe. */
+  bubbleColor?: string;
   /** Foto enviada en el chat (kind = 'image'). */
   imageUrl?: string;
   createdAt: number;

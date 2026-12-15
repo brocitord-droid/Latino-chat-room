@@ -33,6 +33,11 @@ export interface UserProfile {
   teamRole?: TeamRole | null;
   /** Insignia "Atención al cliente" (la asigna el dueño). */
   supportBadge?: boolean;
+  /** Burbuja de chat equipada (tienda). */
+  bubbleId?: string | null;
+  /** Insignia que pone el equipo: Oficial, Agencia o CS. */
+  officialBadge?: 'oficial' | 'agencia' | 'cs' | null;
+  agencyName?: string | null;
 }
 
 export interface PublicUser {

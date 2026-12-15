@@ -5,6 +5,8 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthScreen } from '@/components/auth/AuthScreen';
+import { SuperChatBanner } from '@/components/SuperChatBanner';
+import { loadRemoteCatalog } from '@/services/remoteCatalog';
 import { Button, ToastHost } from '@/components/ui';
 import { ensureSession } from '@/services/authService';
 import { listenNotificationTaps, setupNotifications } from '@/services/deviceService';
@@ -49,6 +51,11 @@ export default function RootLayout() {
     void boot();
   }, []);
 
+  // Catálogo agregado desde el panel web (regalos, marcos, asientos…).
+  useEffect(() => {
+    if (ready && user) void loadRemoteCatalog().catch(() => undefined);
+  }, [ready, user?.id]);
+
   // Notificaciones push (p. ej. nuevo reporte para el equipo) → abrir su pantalla.
   useEffect(() => (ready ? listenNotificationTaps((url) => router.push(url as never)) : undefined), [ready]);
 
@@ -84,6 +91,7 @@ export default function RootLayout() {
             )}
           </View>
         )}
+        {ready && user ? <SuperChatBanner /> : null}
         <ToastHost />
       </ThemeProvider>
     </SafeAreaProvider>

@@ -7,6 +7,7 @@ import type { ImageSourcePropType } from 'react-native';
  * y crea su entrada en GIFTS (catalog.ts) con hasImage: true.
  */
 export const GIFT_IMAGES: Record<string, ImageSourcePropType> = {
+  // + regalos del panel web (src/services/remoteCatalog.ts)
   rabano: require('../../assets/gifts/rabano.webp'),
   tomatazo: require('../../assets/gifts/tomatazo.webp'),
   'dona-arcoiris': require('../../assets/gifts/dona-arcoiris.webp'),

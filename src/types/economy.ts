@@ -88,4 +88,7 @@ export interface StoreItem {
   priceCoins: number;
   durationDays: number;
   emoji: string;
+  /** Artículos que agrega el equipo desde el panel web. */
+  imageUrl?: string;
+  color?: string;
 }

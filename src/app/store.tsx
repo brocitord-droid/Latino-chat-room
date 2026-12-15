@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -36,6 +37,7 @@ export default function StoreScreen() {
       <View style={styles.tabs}>
         <Chip label="Marcos" active={kind === 'frame'} onPress={() => setKind('frame')} />
         <Chip label="Entradas" active={kind === 'entrance'} onPress={() => setKind('entrance')} />
+        <Chip label="Burbujas" active={kind === 'bubble'} onPress={() => setKind('bubble')} />
         <Chip label="Asientos" active={kind === 'seat_theme'} onPress={() => setKind('seat_theme')} />
       </View>
       {kind === 'seat_theme' ? <SeatThemeList canApply={false} /> : null}
@@ -43,7 +45,15 @@ export default function StoreScreen() {
         {items.map((item) => (
           <Pressable key={item.id} style={styles.cell} onPress={() => (owned(item) ? showToast('Ya lo tienes. Equípalo en Entradas y marcos.') : buy(item))}>
             <GlassView padded variant={owned(item) ? 'gold' : 'default'} style={styles.card}>
-              <Text style={styles.emoji}>{item.emoji}</Text>
+              {item.imageUrl ? (
+                <Image source={{ uri: item.imageUrl }} style={{ width: 56, height: 56 }} contentFit="contain" />
+              ) : item.color ? (
+                <View style={{ backgroundColor: item.color, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }}>
+                  <Text style={{ color: '#fff', fontWeight: '800' }}>¡Hola! 💬</Text>
+                </View>
+              ) : (
+                <Text style={styles.emoji}>{item.emoji}</Text>
+              )}
               <Text style={typography.bodyBold} numberOfLines={1}>
                 {item.name}
               </Text>

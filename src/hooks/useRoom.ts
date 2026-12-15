@@ -6,6 +6,9 @@ import { DJ_LIBRARY, PK_PUNISHMENTS, SEAT_STICKERS, meetsVip } from '@/constants
 import { toPublicUser } from '@/services/authService';
 import { ensurePermission } from '@/services/deviceService';
 import { uploadImage } from '@/services/socialService';
+import { BUBBLE_COLORS } from '@/services/remoteCatalog';
+
+const bubbleColorOf = (id?: string | null): string | undefined => (id ? BUBBLE_COLORS[id] : undefined);
 import { seatThemeExpiry, sendGift as sendGiftTx } from '@/services/economyService';
 import { MOCK_USERS } from '@/services/mockData';
 import { createRoomChannel, type ChannelStatus, type RoomChannel } from '@/services/realtimeService';
@@ -362,6 +365,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
           language: detectLanguage(clean),
           createdAt: Date.now(),
           ...(replyTo ? { replyTo: toReplyRef(replyTo) } : {}),
+          ...(bubbleColorOf(appStore.getState().user?.bubbleId) ? { bubbleColor: bubbleColorOf(appStore.getState().user?.bubbleId) } : {}),
         };
         await broadcast({ type: 'chat', message });
         void persistChatMessage(message);

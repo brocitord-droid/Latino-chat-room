@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>El control de administración · Latino Live Chat Voz</title>
+<meta name="robots" content="noindex">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#0b0614;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.13);--gold:#f5c542;--gold2:#ffe08a;--txt:#f4efff;--mut:#a99cc6;--red:#ef4444;--grn:#22c55e;--pur:#8b5cf6}
+*{box-sizing:border-box}html,body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#3b1a6e 0,transparent 60%),radial-gradient(900px 500px at 110% 110%,#4a2a0a 0,transparent 55%),var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.glass{background:var(--card);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:18px 0 10px}
+.top{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:12px}
+.top img{width:42px;height:42px;border-radius:12px}
+.top .sp{flex:1}.top small{color:var(--mut)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:6px;margin-bottom:14px}
+.tabs button{border:0;background:transparent;color:var(--mut);padding:9px 14px;border-radius:999px;font-weight:700;white-space:nowrap;cursor:pointer}
+.tabs button.on{background:var(--gold);color:#2a1a00}
+.btn{border:0;border-radius:999px;padding:9px 16px;font-weight:800;cursor:pointer;background:linear-gradient(90deg,var(--gold2),var(--gold));color:#2a1a00}
+.btn.ghost{background:rgba(255,255,255,.08);color:var(--txt);border:1px solid var(--line)}
+.btn.red{background:rgba(239,68,68,.2);color:#fca5a5;border:1px solid rgba(239,68,68,.5)}
+.btn.sm{padding:6px 11px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+input,select,textarea{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+label{display:block;color:var(--mut);font-size:13px;margin:10px 0 5px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.stat{padding:14px}.stat b{display:block;font-size:26px;color:var(--gold2)}.stat span{color:var(--mut);font-size:13px}
+.list{display:grid;gap:10px}
+.item{padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.item img{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#2a1450}
+.item .grow{flex:1;min-width:180px}
+.mut{color:var(--mut);font-size:13px}
+.pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(139,92,246,.3);margin-left:4px}
+.pill.g{background:rgba(245,197,66,.25);color:var(--gold2)}.pill.r{background:rgba(239,68,68,.25);color:#fca5a5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.login{max-width:380px;margin:9vh auto;padding:24px;text-align:center}
+.login img{width:110px;height:110px;border-radius:26px;margin-bottom:10px}
+.err{color:#fca5a5;font-size:14px;margin-top:10px}.ok{color:#86efac}
+.bars{display:flex;gap:10px;align-items:flex-end;height:150px;padding:12px}
+.bars div{flex:1;text-align:center;font-size:12px;color:var(--mut)}
+.bars i{display:block;background:linear-gradient(180deg,var(--gold2),var(--pur));border-radius:8px 8px 3px 3px;margin:0 auto 6px;width:70%;min-height:3px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-start;justify-content:center;padding:20px;overflow:auto;z-index:9}
+.modal.on{display:flex}.modal .box{width:min(720px,100%);padding:18px;background:rgba(26,16,48,.96)}
+.sub{display:flex;gap:6px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:12px 18px;border-radius:14px;background:#1a1030;border:1px solid var(--gold);display:none;z-index:20}
+.hide{display:none!important}
+.two{display:grid;gap:12px;grid-template-columns:1fr 1fr}@media(max-width:700px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Acceso -->
+  <section id="login" class="glass login">
+    <img src="logo.png" alt="Latino Live Chat Voz" onerror="this.style.display='none'">
+    <h1>El control de administración</h1>
+    <p class="mut">Entra con el correo y la contraseña de una cuenta del equipo.</p>
+    <form id="loginForm">
+      <label for="em">Correo</label><input id="em" type="email" autocomplete="username" required>
+      <label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password" required>
+      <p><button class="btn" style="width:100%">Entrar</button></p>
+    </form>
+    <div id="loginErr" class="err"></div>
+  </section>
+
+  <!-- Panel -->
+  <section id="app" class="hide">
+    <div class="glass top">
+      <img src="logo.png" alt="" onerror="this.style.display='none'">
+      <div class="sp"><h1>El control de administración</h1><small id="who"></small></div>
+      <button class="btn ghost sm" id="logout">Salir</button>
+    </div>
+    <nav class="glass tabs" id="tabs"></nav>
+    <main id="view"></main>
+  </section>
+</div>
+
+<div class="modal" id="modal"><div class="glass box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// Configuración pública del proyecto (la clave publicable es segura en el navegador; los permisos los decide el servidor).
+const SUPABASE_URL = 'https://msubskfhoshjblmxwthx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_G-hwsxi-wc_zJjHcczF21g_R5iKB2yo';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const when = (d) => (d ? new Date(d).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+const num = (n) => Number(n || 0).toLocaleString('es');
+const shortId = (id) => String(id).replace(/-/g, '').slice(-8).toUpperCase();
+const ROLE = { owner: 'Dueño', admin: 'Administración', moderator: 'Moderación' };
+const BADGE = { oficial: 'Oficial', agencia: 'Agencia', cs: 'CS' };
+const REASON = { adult_content: 'Contenido para adultos', harassment: 'Acoso o insultos', spam: 'Spam o publicidad', impersonation: 'Se hace pasar por otra persona', scam: 'Estafa o pedir dinero', other: 'Otro' };
+const HELP = { app_crash: '💥 La app falla', audio_video: '🎧 Audio o video', payments: '💎 Diamantes o pago', person: '🙋 Una persona', account: '🔐 Mi cuenta', other: '✨ Otra cosa' };
+let ME = null;
+
+function toast(t, bad) { const e = $('#toast'); e.textContent = t; e.style.borderColor = bad ? 'var(--red)' : 'var(--gold)'; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 3200); }
+const ERR = { no_access: 'Esta cuenta no tiene acceso', only_owner: 'Solo el dueño puede hacer eso', only_owner_or_admin: 'Solo el dueño o la administración', cannot_suspend_team: 'No se puede suspender a alguien del equipo', cannot_change_own_role: 'No puedes cambiar tu propio rol', house_room_always_open: 'La sala de la casa no se puede cerrar' };
+function errText(e) { const m = String(e?.message || e); const k = Object.keys(ERR).find((k) => m.includes(k)); return k ? ERR[k] : m; }
+async function rpc(name, args) { const { data, error } = await sb.rpc(name, args || {}); if (error) throw error; return data; }
+async function act(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(errText(e), true); throw e; } }
+function modal(html) { $('#modalBox').innerHTML = html; $('#modal').classList.add('on'); }
+function closeModal() { $('#modal').classList.remove('on'); }
+$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+
+// ---------- Acceso ----------
+async function enter() {
+  try {
+    ME = await rpc('admin_whoami');
+    $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+    $('#who').textContent = `${ME.name} · ${ROLE[ME.role]}`;
+    renderTabs(); show(location.hash.slice(1) || 'resumen');
+  } catch (e) {
+    await sb.auth.signOut();
+    $('#loginErr').textContent = errText(e).includes('no tiene acceso') ? 'Esta cuenta no tiene acceso' : errText(e);
+  }
+}
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('#loginErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  if (error) { $('#loginErr').textContent = 'Correo o contraseña incorrectos'; return; }
+  enter();
+});
+$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+sb.auth.getSession().then(({ data }) => { if (data.session) enter(); });
+
+// ---------- Pestañas ----------
+const TABS = [
+  ['resumen', 'Resumen'], ['personas', 'Personas'], ['reportes', 'Reportes'], ['equipo', 'Equipo'],
+  ['auditoria', 'Auditoría'], ['salas', 'Salas'], ['tienda', 'Tienda y regalos'], ['avisos', 'Súper chat'],
+];
+function renderTabs() { $('#tabs').innerHTML = TABS.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join(''); }
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.k); });
+async function show(k) {
+  if (!TABS.some((t) => t[0] === k)) k = 'resumen';
+  location.hash = k;
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+  $('#view').innerHTML = '<p class="mut">Cargando…</p>';
+  try { await VIEWS[k](); } catch (e) { $('#view').innerHTML = `<p class="err">${esc(errText(e))}</p>`; }
+}
+const isAdmin = () => ME && (ME.role === 'owner' || ME.role === 'admin');
+
+const VIEWS = {
+  async resumen() {
+    const o = await rpc('admin_overview');
+    const max = Math.max(1, ...o.signups.map((s) => s.count));
+    $('#view').innerHTML = `
+      <div class="grid">
+        ${[['Cuentas', num(o.accounts), `+${num(o.new_week)} esta semana`], ['Equipo', num(o.team), ''], ['Suspendidas', num(o.suspended), ''],
+           ['Salas abiertas', num(o.rooms_open), `${num(o.rooms_private)} privadas`], ['Sentados ahora', num(o.seated), ''],
+           ['Mensajes 24 h', num(o.messages_24h), ''], ['Diamantes 24 h', num(o.diamonds_24h), '']]
+          .map(([t, v, s]) => `<div class="glass stat"><span>${t}</span><b>${v}</b><span>${s}</span></div>`).join('')}
+      </div>
+      <h2>Altas de 7 días</h2>
+      <div class="glass bars">${o.signups.map((s) => `<div><i style="height:${Math.round((s.count / max) * 110)}px"></i>${num(s.count)}<br>${new Date(s.day + 'T12:00').toLocaleDateString('es', { weekday: 'short' })}</div>`).join('')}</div>
+      <div class="two">
+        <div><h2>Salas que más mueven</h2><div class="list">${o.top_rooms.map((r) => `<div class="glass item"><div class="grow"><b>${esc(r.title)}</b><div class="mut">${num(r.messages)} mensajes · ${num(r.coins)} 🪙 en regalos (24 h)</div></div></div>`).join('') || '<p class="mut">Sin movimiento.</p>'}</div></div>
+        <div><h2>Últimos movimientos</h2><div class="list">${o.audit.map((a) => `<div class="glass item"><div class="grow"><b>${esc(a.actor || '—')}</b> · ${esc(a.action)}<div class="mut">${esc(a.detail)} · ${when(a.created_at)}</div></div></div>`).join('') || '<p class="mut">Sin acciones todavía.</p>'}</div></div>
+      </div>`;
+  },
+
+  async personas() {
+    $('#view').innerHTML = `<div class="glass" style="padding:12px"><input id="q" placeholder="Buscar por nombre, ID o correo"></div><div class="list" id="people" style="margin-top:12px"></div>`;
+    const load = async () => {
+      const list = await rpc('admin_search_users', { p_q: $('#q').value.trim() });
+      $('#people').innerHTML = list.map((u) => {
+        const susp = u.suspended_until && new Date(u.suspended_until) > new Date();
+        return `<div class="glass item">
+          <img src="${esc(u.avatar_url)}" alt="" onerror="this.src=''">
+          <div class="grow"><b>${esc(u.display_name)}</b>${u.team_role ? `<span class="pill g">${ROLE[u.team_role]}</span>` : ''}${u.badge ? `<span class="pill">${BADGE[u.badge]}</span>` : ''}${susp ? '<span class="pill r">Suspendida</span>' : ''}
+            <div class="mut">ID ${shortId(u.id)} · Nv. ${u.level} · 💎 ${num(u.diamonds)} · 🪙 ${num(u.coins)}${u.agency_name ? ' · ' + esc(u.agency_name) : ''}${u.email ? ' · ' + esc(u.email) : ''}${u.vip_tier && u.vip_tier !== 'none' ? ' · ' + u.vip_tier.toUpperCase() : ''}</div></div>
+          <div class="row">${susp ? `<button class="btn ghost sm" data-un="${u.id}">Quitar suspensión</button>` : `<button class="btn red sm" data-sus="${u.id}" data-n="${esc(u.display_name)}">Suspender</button>`}
+          <button class="btn sm" data-man="${u.id}">Gestionar</button></div></div>`;
+      }).join('') || '<p class="mut">Nadie coincide.</p>';
+      window.__people = list;
+    };
+    let t; $('#q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 300); });
+    $('#people').addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.un) { await act(() => rpc('admin_suspend', { p_user: b.dataset.un, p_days: 0, p_reason: 'quitada desde el panel' }), 'Suspensión quitada'); load(); }
+      if (b.dataset.sus) suspendDialog(b.dataset.sus, b.dataset.n, load);
+      if (b.dataset.man) manage(window.__people.find((u) => u.id === b.dataset.man), load);
+    });
+    load();
+  },
+
+  async reportes() {
+    $('#view').innerHTML = `<div class="sub"><button class="btn sm" data-s="pend">Denuncias pendientes</button><button class="btn ghost sm" data-s="rev">Denuncias revisadas</button><button class="btn ghost sm" data-s="help">Reportes y ayuda</button><button class="btn ghost sm" data-s="helprev">Reportes revisados</button></div><div class="list" id="rep"></div>`;
+    const load = async (s) => {
+      document.querySelectorAll('.sub button').forEach((b) => (b.className = 'btn sm' + (b.dataset.s === s ? '' : ' ghost')));
+      if (s === 'help' || s === 'helprev') {
+        const list = await rpc('admin_help_reports', { p_pending: s === 'help' });
+        $('#rep').innerHTML = list.map((r) => `<div class="glass item"><div class="grow"><b>${HELP[r.category] || r.category}</b> <span class="mut">· ${esc(r.author)} · ${when(r.created_at)}</span>
+          <div>${esc(r.description)}</div>${r.reference ? `<div class="mut">📎 ${esc(r.reference)}</div>` : ''}${r.reviewed_at ? `<div class="mut ok">✓ Revisado por ${esc(r.reviewer || '—')}</div>` : ''}</div>
+          ${r.reviewed_at ? '' : `<button class="btn sm" data-help="${r.id}">Marcar revisado</button>`}</div>`).join('') || '<p class="mut">No hay reportes.</p>';
+      } else {
+        const list = await rpc('admin_reports', { p_pending: s === 'pend' });
+        $('#rep').innerHTML = list.map((r) => `<div class="glass item"><img src="${esc(r.reported_avatar)}" alt="">
+          <div class="grow"><b>${esc(r.reported)}</b> <span class="pill r">${num(r.open_count)} abiertas</span><div class="mut">${REASON[r.reason] || r.reason} · denunció ${esc(r.reporter)} · ${when(r.created_at)}</div>${r.detail ? `<div>${esc(r.detail)}</div>` : ''}</div>
+          ${s === 'pend' ? `<div class="row"><button class="btn red sm" data-sus="${r.reported_id}" data-n="${esc(r.reported)}">Suspender</button><button class="btn sm" data-rev="${r.id}">Marcar revisada</button></div>` : `<span class="mut">${r.status === 'actioned' ? 'Con sanción' : 'Revisada'}</span>`}</div>`).join('') || '<p class="mut">No hay denuncias.</p>';
+      }
+      $('#rep').dataset.s = s;
+    };
+    $('.sub').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) load(b.dataset.s); });
+    $('#rep').addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return; const s = $('#rep').dataset.s;
+      if (b.dataset.rev) { await act(() => rpc('admin_review_report', { p_id: b.dataset.rev }), 'Denuncia revisada'); load(s); }
+      if (b.dataset.help) { await act(() => rpc('mark_help_report_reviewed', { p_report_id: b.dataset.help }), 'Reporte revisado'); load(s); }
+      if (b.dataset.sus) suspendDialog(b.dataset.sus, b.dataset.n, () => load(s));
+    });
+    load('pend');
+  },
+
+  async equipo() {
+    const list = await rpc('admin_team');
+    $('#view').innerHTML = `<div class="list">${list.map((u) => `<div class="glass item"><img src="${esc(u.avatar_url)}" alt=""><div class="grow"><b>${esc(u.display_name)}</b><span class="pill g">${ROLE[u.team_role]}</span><div class="mut">Desde ${when(u.since)}</div></div>
+      ${u.id !== ME.id && isAdmin() ? `<button class="btn red sm" data-rm="${u.id}">Quitar rol</button>` : ''}</div>`).join('')}</div>
+      <p class="mut">Para dar un rol, búscalo en Personas → Gestionar.</p>`;
+    $('#view').onclick = async (e) => { const b = e.target.closest('[data-rm]'); if (!b || !confirm('¿Quitar el rol a esta persona?')) return; await act(() => rpc('admin_set_role', { p_user: b.dataset.rm, p_role: null }), 'Rol quitado'); VIEWS.equipo(); };
+  },
+
+  async auditoria() {
+    const list = await rpc('admin_audit_list');
+    $('#view').innerHTML = `<div class="glass" style="padding:8px;overflow:auto"><table><tr><th>Hora</th><th>Quién</th><th>Qué</th><th>A quién</th><th>Detalle</th></tr>
+      ${list.map((a) => `<tr><td>${when(a.created_at)}</td><td>${esc(a.actor || '—')}</td><td>${esc(a.action)}</td><td>${esc(a.target || '—')}</td><td>${esc(a.detail)}</td></tr>`).join('')}</table></div>`;
+  },
+
+  async salas() {
+    const list = await rpc('admin_rooms');
+    const MODE = { multi_audio: 'Voz', multi_camera: 'Cámaras', vertical_live: 'LIVE' };
+    $('#view').innerHTML = `<div class="list">${list.map((r) => `<div class="glass item"><div class="grow"><b>${esc(r.title)}</b>${r.is_house ? '<span class="pill g">Oficial</span>' : ''}${r.is_locked ? '<span class="pill">Privada</span>' : ''}
+      <div class="mut">Anfitrión: ${esc(r.host || '—')} · ${MODE[r.mode] || r.mode} · ${num(r.seated)}/${num(r.seat_count)} asientos ocupados</div></div>
+      ${r.is_house ? '' : `<button class="btn red sm" data-close="${r.id}" data-t="${esc(r.title)}">Cerrar</button>`}</div>`).join('') || '<p class="mut">No hay salas abiertas.</p>'}</div>`;
+    $('#view').onclick = async (e) => { const b = e.target.closest('[data-close]'); if (!b || !confirm(`¿Cerrar la sala "${b.dataset.t}" para todos?`)) return; await act(() => rpc('admin_close_room', { p_room: b.dataset.close }), 'Sala cerrada'); VIEWS.salas(); };
+  },
+
+  async tienda() {
+    if (!isAdmin()) { $('#view').innerHTML = '<p class="mut">Solo el dueño o la administración pueden cambiar la tienda.</p>'; return; }
+    $('#view').innerHTML = `
+      <div class="two">
+        <form class="glass" style="padding:14px" id="fGift"><h2 style="margin-top:0">🎁 Nuevo regalo</h2>
+          <label>Nombre</label><input name="name" required maxlength="30">
+          <div class="two"><div><label>Precio (monedas)</label><input name="price" type="number" min="1" required></div><div><label>Emoji</label><input name="emoji" maxlength="4" placeholder="🎁"></div></div>
+          <div class="two"><div><label>Categoría</label><select name="category">${['popular', 'comida', 'navidad', 'lujo', 'pais', 'vip', 'pk'].map((c) => `<option>${c}</option>`).join('')}</select></div>
+          <div><label>Animación</label><select name="animation">${['float', 'burst', 'fullscreen', 'bounce', 'spin', 'rain', 'heartbeat', 'sleigh'].map((c) => `<option>${c}</option>`).join('')}</select></div></div>
+          <label>Imagen (PNG/WEBP con fondo transparente)</label><input name="img" type="file" accept="image/*">
+          <p><button class="btn">Agregar regalo</button></p></form>
+        <form class="glass" style="padding:14px" id="fItem"><h2 style="margin-top:0">🛍️ Marco, entrada, burbuja o asientos</h2>
+          <label>Tipo</label><select name="kind"><option value="frame">Marco de perfil</option><option value="entrance">Entrada a la sala</option><option value="bubble">Burbuja de chat</option><option value="seat_theme">Tema de asientos</option></select>
+          <label>Nombre</label><input name="name" required maxlength="30">
+          <div class="two"><div><label>Precio (monedas)</label><input name="price" type="number" min="0" required></div><div><label>Días</label><input name="days" type="number" min="1" value="30"></div></div>
+          <label id="lImg">Imagen</label><input name="img" type="file" accept="image/*">
+          <div id="img2Box" class="hide"><label>Imagen del asiento cerrado</label><input name="img2" type="file" accept="image/*"></div>
+          <div id="colorBox" class="hide"><label>Color de la burbuja</label><input name="color" type="color" value="#8b5cf6" style="height:44px"></div>
+          <p><button class="btn">Agregar a la tienda</button></p></form>
+      </div>
+      <form class="glass" style="padding:14px;margin-top:12px" id="fBadge"><h2 style="margin-top:0">🏅 Nueva insignia</h2>
+        <div class="two"><div><label>Nombre</label><input name="name" required maxlength="30"></div><div><label>Imagen</label><input name="img" type="file" accept="image/*" required></div></div>
+        <p><button class="btn">Crear insignia</button> <span class="mut">Se entrega a una persona desde Personas → Gestionar.</span></p></form>`;
+    const slug = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 30) || 'item';
+    const upload = async (file, folder) => {
+      if (!file || !file.size) return null;
+      const path = `${folder}/${Date.now()}-${slug(file.name)}.${(file.name.split('.').pop() || 'png').toLowerCase()}`;
+      const { error } = await sb.storage.from('catalog').upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw error;
+      return sb.storage.from('catalog').getPublicUrl(path).data.publicUrl;
+    };
+    const kindSel = $('#fItem [name=kind]');
+    kindSel.onchange = () => { $('#img2Box').classList.toggle('hide', kindSel.value !== 'seat_theme'); $('#colorBox').classList.toggle('hide', kindSel.value !== 'bubble'); $('#lImg').textContent = kindSel.value === 'seat_theme' ? 'Imagen del asiento abierto' : 'Imagen'; };
+    $('#fGift').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
+      await act(async () => { const img = await upload(f.img.files[0], 'gifts');
+        await rpc('admin_add_gift', { p_id: slug(f.name.value), p_name: f.name.value, p_emoji: f.emoji.value, p_price: +f.price.value, p_category: f.category.value, p_animation: f.animation.value, p_image: img }); }, 'Regalo agregado: ya aparece en la app'); f.reset(); };
+    $('#fItem').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
+      await act(async () => { const img = await upload(f.img.files[0], f.kind.value); const img2 = f.kind.value === 'seat_theme' ? await upload(f.img2.files[0], 'seat_theme') : null;
+        await rpc('admin_add_item', { p_kind: f.kind.value, p_ref: slug(f.name.value), p_name: f.name.value, p_price: +f.price.value, p_days: +f.days.value || 30, p_image: img, p_image2: img2, p_color: f.kind.value === 'bubble' ? f.color.value : null }); }, 'Agregado a la tienda'); f.reset(); };
+    $('#fBadge').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
+      await act(async () => { const img = await upload(f.img.files[0], 'badges'); await rpc('admin_add_badge', { p_id: slug(f.name.value), p_name: f.name.value, p_image: img }); }, 'Insignia creada'); f.reset(); };
+  },
+
+  async avisos() {
+    if (!isAdmin()) { $('#view').innerHTML = '<p class="mut">Solo el dueño o la administración pueden enviar súper chats.</p>'; return; }
+    $('#view').innerHTML = `<form class="glass" style="padding:16px" id="fSc"><h2 style="margin-top:0">📢 Súper chat a todas las salas</h2>
+      <p class="mut">Aparece en grande, arriba de todas las salas abiertas, durante unos segundos.</p>
+      <textarea name="msg" rows="3" maxlength="200" required placeholder="Ej.: ¡Esta noche a las 9 hay evento con premios en Karaoke Latino!"></textarea>
+      <p><button class="btn">Enviar a todas las salas</button></p></form>`;
+    $('#fSc').onsubmit = async (e) => { e.preventDefault(); const m = e.target.msg.value.trim(); if (!confirm('¿Enviar este aviso a todas las salas?')) return;
+      await act(() => rpc('admin_super_chat', { p_message: m }), 'Súper chat enviado'); e.target.reset(); };
+  },
+};
+
+// ---------- Suspender (1, 7, 30 días o para siempre) ----------
+function suspendDialog(id, name, done) {
+  modal(`<h2 style="margin-top:0">Suspender a ${esc(name)}</h2>
+    <label>Tiempo</label><select id="sd"><option value="1">1 día</option><option value="7" selected>7 días</option><option value="30">30 días</option><option value="">Para siempre</option></select>
+    <label>Motivo (obligatorio)</label><textarea id="sr" rows="2" maxlength="200"></textarea>
+    <p class="row"><button class="btn red" id="sok">Suspender</button><button class="btn ghost" onclick="closeModal()">Cancelar</button></p>`);
+  $('#sok').onclick = async () => { const reason = $('#sr').value.trim(); if (reason.length < 3) { toast('Escribe el motivo', true); return; }
+    const d = $('#sd').value; await act(() => rpc('admin_suspend', { p_user: id, p_days: d === '' ? null : +d, p_reason: reason }), 'Persona suspendida'); closeModal(); done && done(); };
+}
+
+// ---------- Gestionar persona ----------
+async function manage(u, done) {
+  modal('<p class="mut">Cargando…</p>');
+  const [d, badges] = await Promise.all([rpc('admin_user_detail', { p_user: u.id }), sb.from('badges').select('id,name,image_url').order('created_at')]);
+  const owner = ME.role === 'owner';
+  const roles = [['', 'Sin rol'], ['moderator', 'Moderación'], ...(owner ? [['admin', 'Administración'], ['owner', 'Dueño']] : [])];
+  modal(`<div class="row"><img src="${esc(u.avatar_url)}" style="width:54px;height:54px;border-radius:50%" alt=""><div class="grow"><h2 style="margin:0">${esc(u.display_name)}</h2><div class="mut">ID ${shortId(u.id)} · ${num(d.open_reports)} denuncias abiertas</div></div><button class="btn ghost sm" onclick="closeModal()">Cerrar</button></div>
+    ${isAdmin() ? `<div class="two">
+      <div><label>Rol</label><select id="mRole">${roles.map(([v, t]) => `<option value="${v}" ${(u.team_role || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <p><button class="btn sm" id="mRoleOk">Guardar rol</button></p></div>
+      <div><label>Insignia</label><select id="mBadge"><option value="">Ninguna</option>${Object.entries(BADGE).map(([v, t]) => `<option value="${v}" ${u.badge === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <label>Agencia</label><input id="mAg" value="${esc(u.agency_name || '')}" maxlength="40"><p><button class="btn sm" id="mBadgeOk">Guardar insignia y agencia</button></p></div>
+      <div><label>Agregar monedas (negativo para quitar)</label><input id="mCoins" type="number" placeholder="1000"><input id="mWhy" placeholder="Motivo" style="margin-top:6px"><p><button class="btn sm" id="mCoinsOk">Aplicar</button></p></div>
+      <div><label>Dar VIP o SVIP por 30 días</label><select id="mVip">${['vip1', 'vip2', 'vip3', 'svip1', 'svip2', 'svip3'].map((t) => `<option>${t}</option>`).join('')}</select><p><button class="btn sm" id="mVipOk">Dar 30 días</button></p></div>
+    </div>
+    <label>Insignias especiales</label><div class="row">${(badges.data || []).map((b) => `<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto" data-bdg="${b.id}" ${d.badges.includes(b.id) ? 'checked' : ''}><img src="${esc(b.image_url)}" style="width:22px;height:22px">${esc(b.name)}</label>`).join('') || '<span class="mut">Crea insignias en Tienda y regalos.</span>'}</div>` : ''}
+    <div class="two"><div><h2>Mensajes (30 días)</h2><div class="mut">${d.messages.map((m) => `<div>· ${esc(m.text)} <i>(${esc(m.room || '—')}, ${when(m.created_at)})</i></div>`).join('') || 'Sin mensajes.'}</div></div>
+      <div><h2>Regalos (30 días)</h2><div class="mut">${d.gifts.map((g) => `<div>· ${g.dir} ${esc(g.gift_id)} x${g.count} = ${num(g.total_coins)} 🪙 <i>${when(g.created_at)}</i></div>`).join('') || 'Sin regalos.'}</div></div></div>`);
+  const on = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
+  on('#mRoleOk', async () => { const r = $('#mRole').value || null; if (r === 'owner' && !confirm('¿Nombrar a esta persona Dueño?')) return; await act(() => rpc('admin_set_role', { p_user: u.id, p_role: r }), 'Rol guardado'); done && done(); });
+  on('#mBadgeOk', async () => { await act(() => rpc('admin_set_badge', { p_user: u.id, p_badge: $('#mBadge').value || null, p_agency: $('#mAg').value }), 'Insignia guardada'); done && done(); });
+  on('#mCoinsOk', async () => { const n = parseInt($('#mCoins').value, 10); if (!n) return toast('Escribe una cantidad', true); const bal = await act(() => rpc('admin_grant_coins', { p_user: u.id, p_amount: n, p_reason: $('#mWhy').value }), 'Monedas aplicadas'); toast(`Nuevo saldo: ${num(bal)} 🪙`); done && done(); });
+  on('#mVipOk', async () => { const t = $('#mVip').value; await act(() => rpc('admin_grant_vip', { p_user: u.id, p_tier: t }), `${t.toUpperCase()} activado por 30 días`); done && done(); });
+  document.querySelectorAll('[data-bdg]').forEach((c) => (c.onchange = () => act(() => rpc('admin_give_badge', { p_user: u.id, p_badge: c.dataset.bdg, p_give: c.checked }), c.checked ? 'Insignia entregada' : 'Insignia quitada')));
+}
+</script>
+</body>
+</html>
