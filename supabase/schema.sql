@@ -2851,3 +2851,183 @@ revoke all on function public.set_room_fun(uuid, text) from public, anon;
 revoke all on function public.spin_roulette(uuid) from public, anon;
 grant execute on function public.set_room_fun(uuid, text) to authenticated;
 grant execute on function public.spin_roulette(uuid) to authenticated;
+-- 21. Compras reales de monedas (Google Play / App Store), verificadas en el servidor.
+create table if not exists public.iap_products (
+  product_id text primary key,
+  coins      int not null check (coins > 0),
+  bonus      int not null default 0 check (bonus >= 0),
+  price_usd  numeric(8, 2) not null,
+  active     boolean not null default true
+);
+insert into public.iap_products (product_id, coins, bonus, price_usd) values
+  ('lcr.coins.70', 70, 0, 0.99), ('lcr.coins.350', 350, 20, 4.99), ('lcr.coins.700', 700, 50, 9.99),
+  ('lcr.coins.2100', 2100, 200, 29.99), ('lcr.coins.7000', 7000, 900, 99.99)
+on conflict (product_id) do nothing;
+alter table public.iap_products enable row level security;
+drop policy if exists "iap_products_select" on public.iap_products;
+create policy "iap_products_select" on public.iap_products for select to authenticated using (true);
+
+create table if not exists public.iap_purchases (
+  id             uuid primary key default gen_random_uuid(),
+  user_id        uuid not null references public.profiles (id) on delete cascade,
+  platform       text not null check (platform in ('android', 'ios')),
+  product_id     text not null references public.iap_products (product_id),
+  purchase_token text not null unique,
+  order_id       text,
+  coins          int not null,
+  created_at     timestamptz not null default now()
+);
+create index if not exists iap_purchases_user_idx on public.iap_purchases (user_id, created_at desc);
+alter table public.iap_purchases enable row level security;
+drop policy if exists "iap_purchases_select_own" on public.iap_purchases;
+create policy "iap_purchases_select_own" on public.iap_purchases for select to authenticated using (user_id = auth.uid());
+
+-- Solo la Edge Function verify-purchase (service_role) puede acreditar. Cada compra (token) se acredita una sola vez.
+create or replace function public.iap_credit(p_user uuid, p_platform text, p_product text, p_token text, p_order text) returns json
+language plpgsql security definer set search_path = public as $$
+declare pr public.iap_products; total int; inserted uuid; bal bigint;
+begin
+  select * into pr from public.iap_products where product_id = p_product and active;
+  if not found then raise exception 'unknown_product'; end if;
+  total := pr.coins + pr.bonus;
+  insert into public.iap_purchases (user_id, platform, product_id, purchase_token, order_id, coins)
+  values (p_user, p_platform, p_product, p_token, p_order, total)
+  on conflict (purchase_token) do nothing returning id into inserted;
+  if inserted is null then
+    select coins into bal from public.wallets where user_id = p_user;
+    return json_build_object('credited', false, 'already', true, 'coins', 0, 'balance', bal);
+  end if;
+  update public.wallets set coins = coins + total, total_recharged = total_recharged + total, updated_at = now()
+   where user_id = p_user returning coins into bal;
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (p_user, 'recharge', total, 'coins', 'Recarga ' || pr.coins || case when pr.bonus > 0 then ' + ' || pr.bonus || ' bonus' else '' end);
+  return json_build_object('credited', true, 'already', false, 'coins', total, 'balance', bal);
+end $$;
+revoke all on function public.iap_credit(uuid, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.iap_credit(uuid, text, text, text, text) to service_role;
+-- 22. Filtro automático de palabras en el chat (lista editable desde el panel).
+create table if not exists public.chat_banned_words (
+  word       text primary key check (char_length(word) between 2 and 40),
+  created_at timestamptz not null default now()
+);
+alter table public.chat_banned_words enable row level security;
+drop policy if exists "banned_words_select" on public.chat_banned_words;
+create policy "banned_words_select" on public.chat_banned_words for select to authenticated using (true);
+insert into public.chat_banned_words (word) values
+  ('puta'), ('puto'), ('pendejo'), ('pendeja'), ('mierda'), ('verga'), ('pinche'), ('cabron'), ('cabrón'), ('culero'),
+  ('maricon'), ('maricón'), ('zorra'), ('perra'), ('estupido'), ('estúpido'), ('idiota'), ('imbecil'), ('imbécil'),
+  ('coño'), ('joder'), ('gilipollas'), ('malparido'), ('hijueputa'), ('hdp'), ('ctm'), ('chinga'), ('chingada'),
+  ('porno'), ('nudes'), ('fuck'), ('shit'), ('bitch'), ('onlyfans')
+on conflict do nothing;
+
+-- Censura en el servidor (aunque alguien salte la app): cada palabra prohibida se cambia por asteriscos.
+create or replace function public.censor_text(p_text text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare t text := p_text; w record;
+begin
+  if t is null or t = '' then return t; end if;
+  for w in select word from public.chat_banned_words loop
+    t := regexp_replace(t, '(^|[^[:alnum:]])(' || regexp_replace(w.word, '([.*+?^${}()|\[\]\\])', '\\\1', 'g') || ')(?=$|[^[:alnum:]])',
+                        '\1' || repeat('*', char_length(w.word)), 'gi');
+  end loop;
+  return t;
+end $$;
+
+create or replace function public.chat_censor_trg() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.kind = 'text' then new.text := public.censor_text(new.text); end if;
+  return new;
+end $$;
+drop trigger if exists chat_censor on public.chat_messages;
+create trigger chat_censor before insert on public.chat_messages for each row execute function public.chat_censor_trg();
+
+create or replace function public.admin_set_banned_word(p_word text, p_add boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare w text := lower(trim(p_word));
+begin
+  perform public._need_team(true);
+  if char_length(w) < 2 then raise exception 'invalid_word'; end if;
+  if p_add then insert into public.chat_banned_words (word) values (w) on conflict do nothing;
+  else delete from public.chat_banned_words where word = w; end if;
+  perform public._audit(case when p_add then 'palabra prohibida' else 'palabra permitida' end, null, w);
+end $$;
+revoke all on function public.admin_set_banned_word(text, boolean) from public, anon;
+grant execute on function public.admin_set_banned_word(text, boolean) to authenticated;
+revoke all on function public.chat_censor_trg() from public, anon, authenticated;
+-- 23. Retiro de diamantes a dinero real (el equipo paga a mano y lo marca en el panel).
+-- Tasa: 1000 diamantes = US$ 5.00. Mínimo 2000 diamantes. Los diamantes se apartan al pedir y se devuelven si se rechaza.
+create table if not exists public.withdrawal_requests (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  diamonds    bigint not null check (diamonds >= 2000),
+  usd         numeric(10, 2) not null,
+  method      text not null check (method in ('paypal', 'binance', 'bank')),
+  account     text not null check (char_length(account) between 4 and 120),
+  status      text not null default 'pending' check (status in ('pending', 'paid', 'rejected')),
+  note        text not null default '',
+  created_at  timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references public.profiles (id)
+);
+create index if not exists withdrawal_user_idx on public.withdrawal_requests (user_id, created_at desc);
+create index if not exists withdrawal_status_idx on public.withdrawal_requests (status, created_at);
+alter table public.withdrawal_requests enable row level security;
+drop policy if exists "withdrawal_select_own" on public.withdrawal_requests;
+create policy "withdrawal_select_own" on public.withdrawal_requests for select to authenticated using (user_id = auth.uid() or public.is_platform_admin());
+
+create or replace function public.request_withdrawal(p_diamonds bigint, p_method text, p_account text) returns json
+language plpgsql security definer set search_path = public as $$
+declare bal bigint; usd numeric(10, 2); rid uuid;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if p_diamonds is null or p_diamonds < 2000 then raise exception 'min_2000'; end if;
+  if p_method not in ('paypal', 'binance', 'bank') then raise exception 'invalid_method'; end if;
+  if char_length(trim(coalesce(p_account, ''))) < 4 then raise exception 'invalid_account'; end if;
+  if exists (select 1 from public.withdrawal_requests where user_id = auth.uid() and status = 'pending') then raise exception 'pending_exists'; end if;
+  update public.wallets set diamonds = diamonds - p_diamonds, updated_at = now()
+   where user_id = auth.uid() and diamonds >= p_diamonds returning diamonds into bal;
+  if not found then raise exception 'insufficient_diamonds'; end if;
+  usd := round(p_diamonds * 5.0 / 1000, 2);
+  insert into public.withdrawal_requests (user_id, diamonds, usd, method, account)
+  values (auth.uid(), p_diamonds, usd, p_method, trim(p_account)) returning id into rid;
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (auth.uid(), 'exchange', -p_diamonds, 'diamonds', 'Retiro solicitado: US$ ' || usd);
+  return json_build_object('id', rid, 'usd', usd, 'diamonds', bal);
+end $$;
+
+create or replace function public.admin_withdrawals(p_status text) returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._need_team(true);
+  return coalesce((select json_agg(row_to_json(t)) from (
+    select w.*, p.display_name, p.avatar_url, p.display_id
+      from public.withdrawal_requests w join public.profiles p on p.id = w.user_id
+     where p_status is null or w.status = p_status
+     order by w.created_at desc limit 200) t), '[]'::json);
+end $$;
+
+create or replace function public.admin_review_withdrawal(p_id uuid, p_paid boolean, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare w public.withdrawal_requests;
+begin
+  perform public._need_team(true);
+  select * into w from public.withdrawal_requests where id = p_id for update;
+  if not found then raise exception 'not_found'; end if;
+  if w.status <> 'pending' then raise exception 'already_reviewed'; end if;
+  update public.withdrawal_requests set status = case when p_paid then 'paid' else 'rejected' end, note = coalesce(p_note, ''),
+         reviewed_at = now(), reviewed_by = auth.uid() where id = p_id;
+  if not p_paid then
+    update public.wallets set diamonds = diamonds + w.diamonds, updated_at = now() where user_id = w.user_id;
+    insert into public.transactions (user_id, type, amount, currency, description)
+    values (w.user_id, 'exchange', w.diamonds, 'diamonds', 'Retiro rechazado: diamantes devueltos');
+  end if;
+  perform public._audit(case when p_paid then 'retiro pagado' else 'retiro rechazado' end, w.user_id, 'US$ ' || w.usd || ' · ' || coalesce(p_note, ''));
+end $$;
+
+revoke all on function public.request_withdrawal(bigint, text, text) from public, anon;
+revoke all on function public.admin_withdrawals(text) from public, anon;
+revoke all on function public.admin_review_withdrawal(uuid, boolean, text) from public, anon;
+grant execute on function public.request_withdrawal(bigint, text, text) to authenticated;
+grant execute on function public.admin_withdrawals(text) to authenticated;
+grant execute on function public.admin_review_withdrawal(uuid, boolean, text) to authenticated;

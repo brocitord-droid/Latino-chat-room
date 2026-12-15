@@ -144,7 +144,7 @@ const ChatRow = ({
           <>
             <LevelBadge level={user.level} />
             <VipBadge tier={user.vipTier} />
-            <Text style={styles.name} onPress={() => onUserPress(user)}>
+            <Text style={styles.name} numberOfLines={1} onPress={() => onUserPress(user)}>
               {user.displayName}:
             </Text>
           </>
@@ -199,8 +199,9 @@ const styles = StyleSheet.create({
   },
   compact: { backgroundColor: 'rgba(0,0,0,0.28)' },
   light: { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
-  name: { color: colors.purpleLight, fontWeight: '800', fontSize: 13 },
+  // Sin flexWrap: en Android el salto de línea dentro de una burbuja angosta montaba el nombre encima del texto.
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
+  name: { color: colors.purpleLight, fontWeight: '800', fontSize: 13, flexShrink: 1 },
   text: { color: colors.text, fontSize: 14, marginTop: 2 },
   translated: { color: colors.info, fontSize: 13, marginTop: 3, fontStyle: 'italic' },
   gift: { backgroundColor: 'rgba(245,197,66,0.18)', borderWidth: 1, borderColor: colors.glassGoldBorder },

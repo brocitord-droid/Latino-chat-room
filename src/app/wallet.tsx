@@ -1,9 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Chip, GlassView, Screen, SectionTitle, TextField, showToast } from '@/components/ui';
-import { purchaseCoins, rechargePackages } from '@/services/economyService';
+import { purchaseCoins, rechargePackages, syncWalletFromServer } from '@/services/economyService';
+import { initStore, restorePending, storePrice } from '@/services/iapService';
+import { supabase } from '@/services/supabase';
+import { WITHDRAW_METHODS, WITHDRAW_MIN, myWithdrawals, requestWithdrawal, usdForDiamonds, type WithdrawMethod } from '@/services/withdrawalService';
+import { useAsync } from '@/hooks/useAsync';
 import { exchangeDiamonds, useApp } from '@/store/appStore';
 import { colors, gradients, radius, typography } from '@/theme';
 import type { RechargePackage, TransactionType } from '@/types';
@@ -25,6 +29,26 @@ export default function WalletScreen() {
   const [buying, setBuying] = useState<string | null>(null);
   const [exchange, setExchange] = useState('');
   const [tab, setTab] = useState<'recharge' | 'history'>('recharge');
+
+  const [, setPricesReady] = useState(0);
+  const [wdAmount, setWdAmount] = useState('');
+  const [wdMethod, setWdMethod] = useState<WithdrawMethod>('paypal');
+  const [wdAccount, setWdAccount] = useState('');
+  const [wdBusy, setWdBusy] = useState(false);
+  const withdrawals = useAsync(() => myWithdrawals(), []);
+  // Conecta con Google Play / App Store: precios en tu moneda y recupera compras pagadas sin acreditar.
+  useEffect(() => {
+    if (!supabase) return;
+    void initStore(rechargePackages()).then(async (ok) => {
+      if (!ok) return;
+      setPricesReady((n) => n + 1);
+      const got = await restorePending();
+      if (got > 0) {
+        await syncWalletFromServer();
+        showToast(`Recuperamos una compra: +${got} monedas 🪙`, 'success');
+      }
+    });
+  }, []);
 
   const buy = async (pkg: RechargePackage) => {
     setBuying(pkg.id);
@@ -56,12 +80,12 @@ export default function WalletScreen() {
                   {pkg.popular ? <Text style={styles.popular}>POPULAR</Text> : null}
                   <Text style={styles.pkgCoins}>🪙 {pkg.coins.toLocaleString()}</Text>
                   {pkg.bonus ? <Text style={styles.bonus}>+{pkg.bonus} bonus</Text> : <Text style={styles.bonus}> </Text>}
-                  <Text style={styles.price}>{buying === pkg.id ? 'Procesando…' : `US$ ${pkg.priceUsd.toFixed(2)}`}</Text>
+                  <Text style={styles.price}>{buying === pkg.id ? 'Procesando…' : storePrice(pkg.productId) ?? `US$ ${pkg.priceUsd.toFixed(2)}`}</Text>
                 </GlassView>
               </Pressable>
             ))}
           </View>
-          <Text style={typography.tiny}>Los pagos se procesan con App Store / Google Play. En modo demo las monedas se acreditan al instante.</Text>
+          <Text style={typography.tiny}>Los pagos se procesan de forma segura con Google Play o App Store. Las monedas se acreditan cuando la tienda confirma el pago.</Text>
 
           <SectionTitle title="Cambiar diamantes por monedas" />
           <GlassView padded style={{ gap: 10 }}>
@@ -80,7 +104,55 @@ export default function WalletScreen() {
             />
           </GlassView>
         </>
-      ) : (
+      ) : null}
+
+      {tab === 'recharge' && supabase ? (
+        <>
+          <SectionTitle title="Retirar diamantes a dinero" />
+          <GlassView padded style={{ gap: 10 }}>
+            <Text style={typography.caption}>
+              1,000 💎 = US$ 5.00 · mínimo {WITHDRAW_MIN.toLocaleString()} 💎. El equipo revisa y paga en 1 a 3 días hábiles. Disponibles: 💎 {wallet.diamonds.toLocaleString()}
+            </Text>
+            <View style={styles.tabs}>
+              {WITHDRAW_METHODS.map((m) => (
+                <Chip key={m.id} label={m.label} active={wdMethod === m.id} onPress={() => setWdMethod(m.id)} />
+              ))}
+            </View>
+            <TextField placeholder={WITHDRAW_METHODS.find((m) => m.id === wdMethod)?.placeholder} value={wdAccount} onChangeText={setWdAccount} autoCapitalize="none" />
+            <TextField keyboardType="number-pad" placeholder={`Diamantes (mínimo ${WITHDRAW_MIN})`} value={wdAmount} onChangeText={(t) => setWdAmount(t.replace(/\D/g, ''))} />
+            {Number(wdAmount) > 0 ? <Text style={typography.bodyBold}>Recibirás US$ {usdForDiamonds(Number(wdAmount)).toFixed(2)}</Text> : null}
+            <Button
+              title={wdBusy ? 'Enviando…' : 'Solicitar retiro'}
+              variant="gold"
+              disabled={wdBusy}
+              onPress={async () => {
+                setWdBusy(true);
+                const r = await requestWithdrawal(Number(wdAmount), wdMethod, wdAccount);
+                setWdBusy(false);
+                if (r.ok) {
+                  showToast(`Solicitud enviada: US$ ${r.usd.toFixed(2)} 💸`, 'success');
+                  setWdAmount('');
+                  await syncWalletFromServer();
+                  withdrawals.reload();
+                } else showToast(r.error, 'error');
+              }}
+            />
+            {(withdrawals.data ?? []).map((w) => (
+              <View key={w.id} style={styles.tx}>
+                <View style={{ flex: 1 }}>
+                  <Text style={typography.bodyBold}>US$ {w.usd.toFixed(2)} · {WITHDRAW_METHODS.find((m) => m.id === w.method)?.label}</Text>
+                  <Text style={typography.caption}>{w.diamonds.toLocaleString()} 💎 · {timeAgo(w.createdAt)}{w.note ? ` · ${w.note}` : ''}</Text>
+                </View>
+                <Text style={{ fontWeight: '800', color: w.status === 'paid' ? colors.success : w.status === 'rejected' ? colors.danger : colors.gold }}>
+                  {w.status === 'paid' ? 'Pagado' : w.status === 'rejected' ? 'Rechazado' : 'Pendiente'}
+                </Text>
+              </View>
+            ))}
+          </GlassView>
+        </>
+      ) : null}
+
+      {tab === 'history' ? (
         <GlassView padded>
           {transactions.length === 0 ? <Text style={typography.caption}>Sin movimientos todavía.</Text> : null}
           {transactions.map((tx) => (
@@ -101,7 +173,7 @@ export default function WalletScreen() {
             </View>
           ))}
         </GlassView>
-      )}
+      ) : null}
     </Screen>
   );
 }

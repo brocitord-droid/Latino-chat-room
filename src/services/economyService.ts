@@ -11,6 +11,7 @@ import {
 import type { Gift, GiftEvent, PublicUser, RechargePackage, SeatThemeId, StoreItem, VipTier } from '@/types';
 import { todayKey, daysBetween, uid } from '@/utils';
 
+import { buyWithStore } from './iapService';
 import { supabase } from './supabase';
 
 export type EconomyResult = { ok: true } | { ok: false; error: string };
@@ -73,16 +74,17 @@ export const sendGift = async (params: {
 
 /**
  * Recarga de monedas.
- * PRODUCCIÓN: integra compras in-app (expo-iap / react-native-iap o RevenueCat) y valida el recibo
- * en el servidor (Edge Function `verify-purchase`), que es quien acredita las monedas.
- * Aquí, sin backend, se acredita localmente para pruebas.
+ * Con servidor: pago real con Google Play / App Store; la Edge Function `verify-purchase` verifica
+ * la compra con la tienda y es la única que acredita las monedas. Sin servidor (modo demo) se acredita local.
  */
 export const purchaseCoins = async (pkg: RechargePackage): Promise<EconomyResult> => {
   if (supabase) {
-    const { error } = await supabase.functions.invoke('verify-purchase', {
-      body: { productId: pkg.productId, platformReceipt: null, sandbox: true },
-    });
-    if (error) return { ok: false, error: 'No se pudo verificar la compra. Configura la Edge Function verify-purchase.' };
+    const me = appStore.getState().user;
+    if (!me) return { ok: false, error: 'Inicia sesión para recargar.' };
+    const r = await buyWithStore(pkg, me.id);
+    if (!r.ok) return { ok: false, error: r.error };
+    await syncWalletFromServer();
+    return { ok: true };
   }
   creditCoins(pkg.coins + pkg.bonus, 'recharge', `Recarga ${pkg.coins} + ${pkg.bonus} bonus`);
   return { ok: true };

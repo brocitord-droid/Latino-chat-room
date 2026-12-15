@@ -21,7 +21,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // iPhone y iPad (la interfaz se centra con un ancho máximo en pantallas grandes).
     supportsTablet: true,
     requireFullScreen: true,
-    bundleIdentifier: process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.latinochatroom.app',
+    bundleIdentifier: process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.latinolivechat.app',
+    buildNumber: String(process.env.APP_BUILD_NUMBER ?? '1'),
     infoPlist: {
       NSMicrophoneUsageDescription: MIC_TEXT,
       NSCameraUsageDescription: CAMERA_TEXT,
@@ -33,7 +34,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    package: process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.latinochatroom.app',
+    package: process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.latinolivechat.app',
+    // Google Play exige que cada versión subida tenga un número mayor: usamos el número de compilación de GitHub.
+    versionCode: Number(process.env.APP_BUILD_NUMBER ?? 1),
     adaptiveIcon: {
       backgroundColor: '#0B0614',
       foregroundImage: './assets/android-icon-foreground.png',
@@ -42,6 +45,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     permissions: [
       'android.permission.INTERNET',
+      'com.android.vending.BILLING',
       'android.permission.ACCESS_NETWORK_STATE',
       'android.permission.ACCESS_WIFI_STATE',
       'android.permission.RECORD_AUDIO',
@@ -84,7 +88,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     ['expo-notifications', { color: '#F5C542' }],
     // Imagen en imagen (PiP) en Android.
+    // Compras dentro de la app (Google Play Billing / StoreKit).
+    ['expo-iap', { android: { store: 'play' } }],
     './plugins/withPip.js',
+    // Firma con la clave de subida de Google Play (si está configurada).
+    './plugins/withReleaseSigning.js',
   ],
   extra: {
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',

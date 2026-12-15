@@ -27,6 +27,7 @@ import {
   updateRoomConfig,
 } from '@/services/roomService';
 import { rtcService } from '@/services/rtcService';
+import { censor, loadBannedWords } from '@/services/chatFilter';
 import { isMockBackend, supabase } from '@/services/supabase';
 import { detectLanguage, translate } from '@/services/translationService';
 import { appStore, trackMission, useApp } from '@/store/appStore';
@@ -126,6 +127,7 @@ export const useRoom = (roomId: string): UseRoomResult => {
         const [seats, messages, donors] = await Promise.all([fetchSeats(room), fetchRecentChat(room.id), fetchTopDonors(room.id)]);
         if (cancelled) return;
         dispatch({ type: 'loaded', room, seats, messages, donors });
+        void loadBannedWords();
         trackMission('m-join');
 
         channel = createRoomChannel(room.id, room.host.id);
@@ -356,7 +358,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
       // ----- Chat -----
       sendChat: async (text: string, replyTo?: ChatMessage) => {
         const { room, me } = ctx();
-        const clean = text.trim().slice(0, 300);
+        const clean = censor(text.trim().slice(0, 300));
         if (!clean) return;
         const message: ChatMessage = {
           id: uid('msg'),

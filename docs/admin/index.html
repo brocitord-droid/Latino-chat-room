@@ -131,7 +131,7 @@ sb.auth.getSession().then(({ data }) => { if (data.session) enter(); });
 // ---------- Pestañas ----------
 const TABS = [
   ['resumen', 'Resumen'], ['personas', 'Personas'], ['reportes', 'Reportes'], ['equipo', 'Equipo'],
-  ['auditoria', 'Auditoría'], ['salas', 'Salas'], ['porid', 'Dar por ID'], ['tienda', 'Tienda y regalos'], ['banners', 'Banners'], ['avisos', 'Súper chat'],
+  ['auditoria', 'Auditoría'], ['salas', 'Salas'], ['porid', 'Dar por ID'], ['tienda', 'Tienda y regalos'], ['banners', 'Banners'], ['palabras', 'Filtro del chat'], ['retiros', 'Retiros'], ['avisos', 'Súper chat'],
 ];
 function renderTabs() { $('#tabs').innerHTML = TABS.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join(''); }
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.k); });
@@ -313,6 +313,35 @@ const VIEWS = {
       show('banners'); };
     document.querySelectorAll('[data-tg]').forEach((b) => (b.onclick = async () => { await act(() => rpc('admin_save_banner', { p_id: b.dataset.tg, p_image: null, p_title: null, p_link: null, p_sort: null, p_active: b.dataset.on !== '1' }), 'Listo'); show('banners'); }));
     document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Borrar este banner?')) return; await act(() => rpc('admin_delete_banner', { p_id: b.dataset.del }), 'Banner borrado'); show('banners'); }));
+  },
+
+  async palabras() {
+    if (!isAdmin()) { $('#view').innerHTML = '<p class="mut">Solo el dueño o la administración pueden cambiar el filtro.</p>'; return; }
+    const { data } = await sb.from('chat_banned_words').select('word').order('word');
+    const list = (data || []).map((r) => r.word);
+    $('#view').innerHTML = `<form class="glass" style="padding:16px" id="fW"><h2 style="margin-top:0">🚫 Palabras prohibidas en el chat</h2>
+        <p class="mut">Se cambian por asteriscos en todas las salas (el servidor las censura aunque alguien use otra app).</p>
+        <div class="row"><input name="w" required maxlength="40" placeholder="Palabra o frase" style="max-width:260px"><button class="btn">Agregar</button></div></form>
+      <div class="glass" style="padding:14px;margin-top:12px"><div class="row" style="flex-wrap:wrap;gap:8px">${list.map((w) => `<span class="pill" style="display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.08)">${esc(w)} <button class="btn ghost sm" data-del="${esc(w)}">✕</button></span>`).join('') || '<span class="mut">Lista vacía.</span>'}</div></div>`;
+    $('#fW').onsubmit = async (e) => { e.preventDefault(); const w = e.target.w.value.trim(); if (!w) return;
+      await act(() => rpc('admin_set_banned_word', { p_word: w, p_add: true }), 'Palabra agregada'); show('palabras'); };
+    document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { await act(() => rpc('admin_set_banned_word', { p_word: b.dataset.del, p_add: false }), 'Palabra quitada'); show('palabras'); }));
+  },
+
+  async retiros() {
+    if (!isAdmin()) { $('#view').innerHTML = '<p class="mut">Solo el dueño o la administración pueden ver los retiros.</p>'; return; }
+    const st = (location.hash.split('?s=')[1]) || 'pending';
+    const list = (await rpc('admin_withdrawals', { p_status: st === 'all' ? null : st })) || [];
+    const M = { paypal: 'PayPal', binance: 'Binance Pay', bank: 'Transferencia' };
+    $('#view').innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px">${[['pending', 'Pendientes'], ['paid', 'Pagados'], ['rejected', 'Rechazados'], ['all', 'Todos']].map(([k, t]) => `<button class="btn sm ${k === st ? '' : 'ghost'}" data-st="${k}">${t}</button>`).join('')}</div>
+      <p class="mut">1,000 💎 = US$ 5.00. Paga por el método indicado y luego márcalo como pagado. Si lo rechazas, los diamantes vuelven a la persona.</p>
+      ${list.map((w) => `<div class="glass item"><img src="${esc(w.avatar_url)}" alt=""><div class="grow"><b>${esc(w.display_name)}</b> · ID ${esc(w.display_id || shortId(w.user_id))}
+        <div><b style="color:#ffe08a">US$ ${Number(w.usd).toFixed(2)}</b> · ${num(w.diamonds)} 💎 · ${M[w.method] || esc(w.method)}</div>
+        <div class="mut">Cuenta: ${esc(w.account)} · ${when(w.created_at)}${w.note ? ' · ' + esc(w.note) : ''}</div></div>
+        ${w.status === 'pending' ? `<button class="btn sm" data-pay="${w.id}">Marcar pagado</button> <button class="btn red sm" data-rej="${w.id}">Rechazar</button>` : `<span class="mut">${w.status === 'paid' ? '✅ Pagado' : '❌ Rechazado'}</span>`}</div>`).join('') || '<p class="mut">No hay solicitudes.</p>'}`;
+    document.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { location.hash = 'retiros?s=' + b.dataset.st; VIEWS.retiros(); }));
+    document.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Ya enviaste el pago a esta persona?')) return; await act(() => rpc('admin_review_withdrawal', { p_id: b.dataset.pay, p_paid: true, p_note: '' }), 'Retiro marcado como pagado'); VIEWS.retiros(); }));
+    document.querySelectorAll('[data-rej]').forEach((b) => (b.onclick = async () => { const note = prompt('Motivo del rechazo (lo verá la persona):') || ''; await act(() => rpc('admin_review_withdrawal', { p_id: b.dataset.rej, p_paid: false, p_note: note }), 'Retiro rechazado y diamantes devueltos'); VIEWS.retiros(); }));
   },
 
   async avisos() {
