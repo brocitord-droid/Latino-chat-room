@@ -14,6 +14,7 @@ interface ScreenProps {
   title?: string;
   back?: boolean;
   right?: ReactNode;
+  left?: ReactNode;
   scroll?: boolean;
   edges?: Edge[];
   contentStyle?: StyleProp<ViewStyle>;
@@ -24,14 +25,14 @@ interface ScreenProps {
 /** Ancho máximo del contenido en pantallas grandes (tablets). */
 export const MAX_CONTENT = 720;
 
-export const Screen = ({ children, title, back, right, scroll, edges = ['top'], contentStyle, refreshControl }: ScreenProps) => (
+export const Screen = ({ children, title, back, right, left, scroll, edges = ['top'], contentStyle, refreshControl }: ScreenProps) => (
   <View style={styles.root}>
     <LinearGradient colors={gradients.background} style={StyleSheet.absoluteFill} />
     <Image source={TEXTURES.appBackground} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory" />
     <View style={styles.orbPurple} />
     <View style={styles.orbGold} />
     <SafeAreaView edges={edges} style={styles.flex}>
-      {title || back || right ? <Header title={title} back={back} right={right} /> : null}
+      {title || back || right || left ? <Header title={title} back={back} right={right} left={left} /> : null}
       {scroll ? (
         <ScrollView
           contentContainerStyle={[styles.scrollContent, contentStyle]}
@@ -48,7 +49,7 @@ export const Screen = ({ children, title, back, right, scroll, edges = ['top'], 
   </View>
 );
 
-export const Header = ({ title, back, right }: { title?: string; back?: boolean; right?: ReactNode }) => (
+export const Header = ({ title, back, right, left }: { title?: string; back?: boolean; right?: ReactNode; left?: ReactNode }) => (
   <View style={styles.header}>
     <View style={styles.headerSide}>
       {back ? (
@@ -61,6 +62,7 @@ export const Header = ({ title, back, right }: { title?: string; back?: boolean;
           <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
       ) : null}
+      {left}
     </View>
     <Text style={styles.headerTitle} numberOfLines={1}>
       {title}
@@ -75,7 +77,7 @@ const styles = StyleSheet.create({
   // En tablets el contenido se centra con un ancho máximo (en teléfonos ocupa todo el ancho).
   scrollContent: { padding: spacing.lg, paddingBottom: 120, gap: spacing.md, width: '100%', maxWidth: MAX_CONTENT, alignSelf: 'center' },
   capped: { width: '100%', maxWidth: MAX_CONTENT, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, height: 52, width: '100%', maxWidth: MAX_CONTENT, alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, minHeight: 52, width: '100%', maxWidth: MAX_CONTENT, alignSelf: 'center' },
   headerSide: { minWidth: 72, flexDirection: 'row', alignItems: 'center' },
   headerRight: { justifyContent: 'flex-end', gap: 8 },
   headerTitle: { ...typography.h3, flex: 1, textAlign: 'center' },

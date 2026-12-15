@@ -41,6 +41,7 @@ export default function RoomsScreen() {
 
   return (
     <Screen
+      left={<AnimatedLogo size={64} />}
       right={
         <>
           <IconButton icon="trophy" size={36} color="#F5C542" label="Ranking" onPress={() => router.push('/ranking')} />
@@ -60,14 +61,13 @@ export default function RoomsScreen() {
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
             <View style={styles.brandRow}>
-              <AnimatedLogo size={50} />
+              <Text style={[styles.greeting, { flex: 1 }]} numberOfLines={1}>
+                {greeting()}, {userName} 👋
+              </Text>
               <PressableScale onPress={() => router.push('/wallet')} style={styles.wallet} accessibilityRole="button" accessibilityLabel={`Billetera: ${coins} monedas`}>
                 <CoinAmount amount={coins.toLocaleString()} />
               </PressableScale>
             </View>
-            <Text style={styles.greeting}>
-              {greeting()}, {userName} 👋
-            </Text>
             {isMockBackend ? <Text style={styles.mock}>Modo demo (sin Supabase): datos simulados en tiempo real</Text> : null}
             <EventBanners />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
