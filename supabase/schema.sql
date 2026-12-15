@@ -2694,3 +2694,78 @@ $$;
 revoke all on function public._pk_settle() from public, anon, authenticated;
 revoke all on function public.pk_streaks(uuid, uuid) from public, anon;
 grant execute on function public.pk_streaks(uuid, uuid) to authenticated;
+-- 18. Banners de eventos (los cambia el dueño desde el panel), buscar por ID y dar marcos.
+create table if not exists public.banners (
+  id         uuid primary key default gen_random_uuid(),
+  image_url  text not null,
+  title      text not null default '',
+  link       text not null default '',
+  sort       int not null default 0,
+  active     boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.banners enable row level security;
+create policy "banners_select" on public.banners for select to authenticated using (active or public.is_platform_admin());
+
+create or replace function public.admin_save_banner(p_id uuid, p_image text, p_title text, p_link text, p_sort int, p_active boolean) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare v uuid;
+begin
+  perform public._need_team(true);
+  if p_id is null then
+    insert into public.banners (image_url, title, link, sort, active) values (p_image, coalesce(p_title, ''), coalesce(p_link, ''), coalesce(p_sort, 0), coalesce(p_active, true)) returning id into v;
+  else
+    update public.banners set image_url = coalesce(nullif(p_image, ''), image_url), title = coalesce(p_title, title), link = coalesce(p_link, link),
+      sort = coalesce(p_sort, sort), active = coalesce(p_active, active) where id = p_id returning id into v;
+  end if;
+  perform public._audit('banner', null, coalesce(p_title, ''));
+  return v;
+end $$;
+
+create or replace function public.admin_delete_banner(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team(true);
+  delete from public.banners where id = p_id;
+  perform public._audit('banner borrado', null, p_id::text);
+end $$;
+
+-- Buscar una cuenta por su ID (personalizado, los 8 caracteres que se ven en el perfil, o el ID completo).
+create or replace function public.admin_find_user(p_q text) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare q text := upper(trim(coalesce(p_q, '')));
+begin
+  perform public._need_team(false);
+  return (select json_agg(row_to_json(t)) from (
+    select p.id, p.display_name, p.avatar_url, p.team_role, p.badge, p.agency_name, p.display_id, p.frame_id, p.camera_frame_id
+      from public.profiles p
+     where upper(coalesce(p.display_id, '')) = q
+        or upper(right(replace(p.id::text, '-', ''), 8)) = replace(q, '-', '')
+        or p.id::text = lower(trim(p_q))
+     limit 5) t);
+end $$;
+
+-- Dar un marco (de perfil o de cámara) por N días.
+create or replace function public.admin_give_frame(p_user uuid, p_item text, p_days int) returns void
+language plpgsql security definer set search_path = public as $$
+declare v public.store_items;
+begin
+  perform public._need_team(true);
+  select * into v from public.store_items where id = p_item and kind = 'frame';
+  if not found then raise exception 'item_not_found'; end if;
+  insert into public.user_items (user_id, item_id, expires_at)
+  values (p_user, p_item, now() + make_interval(days => greatest(1, coalesce(p_days, 30))))
+  on conflict (user_id, item_id) do update set expires_at = greatest(public.user_items.expires_at, now()) + make_interval(days => greatest(1, coalesce(p_days, 30)));
+  if v.ref_id like 'cam-%' then update public.profiles set camera_frame_id = v.ref_id where id = p_user;
+  else update public.profiles set frame_id = v.ref_id where id = p_user; end if;
+  perform public._audit('dar marco', p_user, v.name || ' · ' || coalesce(p_days, 30) || ' días');
+end $$;
+
+revoke all on function public.admin_save_banner(uuid, text, text, text, int, boolean) from public, anon;
+revoke all on function public.admin_delete_banner(uuid) from public, anon;
+revoke all on function public.admin_find_user(text) from public, anon;
+revoke all on function public.admin_give_frame(uuid, text, int) from public, anon;
+grant execute on function public.admin_save_banner(uuid, text, text, text, int, boolean) to authenticated;
+grant execute on function public.admin_delete_banner(uuid) to authenticated;
+grant execute on function public.admin_find_user(text) to authenticated;
+grant execute on function public.admin_give_frame(uuid, text, int) to authenticated;

@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { supabase } from '@/services/supabase';
@@ -36,19 +36,28 @@ export const SuperChatBanner = () => {
   if (!msg) return null;
   return (
     <Animated.View pointerEvents="none" style={[styles.wrap, { top: insets.top + 6, transform: [{ translateY: y }] }]} accessibilityLiveRegion="polite">
-      <LinearGradient colors={['#FFE08A', '#F5C542', '#D946EF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
-        <Text style={styles.tag}>📢 SÚPER CHAT · EQUIPO OFICIAL</Text>
-        <View>
-          <Text style={styles.text}>{msg}</Text>
+      <View style={styles.card}>
+        {/* Fondo: el logo de la app cubriendo todo el aviso, con un velo para que se lea el texto. */}
+        <Image source={require('../../assets/logo.png')} style={styles.bg} resizeMode="cover" accessibilityIgnoresInvertColors />
+        <LinearGradient colors={['rgba(26,10,46,0.55)', 'rgba(26,10,46,0.82)']} style={StyleSheet.absoluteFill} />
+        <View style={styles.row}>
+          <Image source={require('../../assets/logo-256.webp')} style={styles.logo} />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={styles.tag}>📢 SÚPER CHAT · EQUIPO OFICIAL</Text>
+            <Text style={styles.text}>{msg}</Text>
+          </View>
         </View>
-      </LinearGradient>
+      </View>
     </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 10, right: 10, zIndex: 1000 },
-  card: { borderRadius: radius.lg, padding: 12, gap: 4, borderWidth: 2, borderColor: '#fff8', shadowColor: colors.gold, shadowOpacity: 0.6, shadowRadius: 14, elevation: 12 },
-  tag: { color: '#2A1A00', fontWeight: '900', fontSize: 11, letterSpacing: 0.5 },
-  text: { color: '#1a0a2e', fontWeight: '900', fontSize: 16 },
+  card: { borderRadius: radius.lg, padding: 12, overflow: 'hidden', borderWidth: 2, borderColor: colors.gold, backgroundColor: '#1a0a2e', shadowColor: colors.gold, shadowOpacity: 0.6, shadowRadius: 14, elevation: 12 },
+  bg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%', opacity: 0.9 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.gold },
+  tag: { color: colors.goldLight, fontWeight: '900', fontSize: 11, letterSpacing: 0.5 },
+  text: { color: '#fff', fontWeight: '900', fontSize: 16, textShadowColor: '#000', textShadowRadius: 6 },
 });

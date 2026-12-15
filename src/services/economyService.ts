@@ -33,6 +33,7 @@ export const sendGift = async (params: {
     return { ok: false, error: 'Este regalo es exclusivo para miembros VIP/SVIP.' };
   }
   const total = gift.price * count;
+  if (receiver.id === sender.id) return { ok: false, error: 'No puedes enviarte regalos a ti mismo.' };
 
   if (supabase) {
     const { error } = await supabase.rpc('send_gift', {
@@ -41,7 +42,14 @@ export const sendGift = async (params: {
       p_gift_id: gift.id,
       p_count: count,
     });
-    if (error) return { ok: false, error: error.message.includes('insufficient') ? 'Saldo insuficiente.' : error.message };
+    if (error) {
+      const m = error.message;
+      if (m.includes('insufficient')) return { ok: false, error: 'Saldo insuficiente. Recarga monedas en tu billetera.' };
+      if (m.includes('cannot_gift_self')) return { ok: false, error: 'No puedes enviarte regalos a ti mismo.' };
+      if (m.includes('vip_required')) return { ok: false, error: 'Este regalo es exclusivo para miembros VIP/SVIP.' };
+      if (m.includes('gift_not_found')) return { ok: false, error: 'Este regalo ya no está disponible.' };
+      return { ok: false, error: 'No se pudo enviar el regalo. Inténtalo otra vez.' };
+    }
     spendCoins(total, 'gift_sent', `${gift.emoji} ${gift.name} x${count} para ${receiver.displayName}`);
   } else if (!spendCoins(total, 'gift_sent', `${gift.emoji} ${gift.name} x${count} para ${receiver.displayName}`)) {
     return { ok: false, error: 'Saldo insuficiente. Recarga monedas en tu billetera.' };

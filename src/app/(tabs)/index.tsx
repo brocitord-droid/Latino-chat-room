@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View, useWindow
 import { RoomCard } from '@/components/RoomCard';
 import { Chip, CoinAmount, EmptyState, FadeIn, IconButton, PressableScale, Screen, Skeleton } from '@/components/ui';
 import { MAX_CONTENT } from '@/components/ui/Screen';
+import { AnimatedLogo } from '@/components/AnimatedLogo';
 import { EventBanners } from '@/components/EventBanners';
 import { useAsync } from '@/hooks/useAsync';
 import { listRooms } from '@/services/roomService';
@@ -59,10 +60,7 @@ export default function RoomsScreen() {
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
             <View style={styles.brandRow}>
-              <View>
-                <Text style={styles.brand}>LATINO</Text>
-                <Text style={styles.brandSub}>CHAT ROOM</Text>
-              </View>
+              <AnimatedLogo size={50} />
               <PressableScale onPress={() => router.push('/wallet')} style={styles.wallet} accessibilityRole="button" accessibilityLabel={`Billetera: ${coins} monedas`}>
                 <CoinAmount amount={coins.toLocaleString()} />
               </PressableScale>
@@ -105,8 +103,6 @@ export default function RoomsScreen() {
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 120, gap: 10 },
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brand: { color: colors.gold, fontSize: 26, fontWeight: '900', letterSpacing: 4 },
-  brandSub: { color: colors.purpleLight, fontSize: 11, fontWeight: '800', letterSpacing: 5, marginTop: -4 },
   wallet: { backgroundColor: 'rgba(245,197,66,0.12)', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: colors.glassGoldBorder },
   greeting: { ...typography.h3, marginTop: -4 },
   skeletons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

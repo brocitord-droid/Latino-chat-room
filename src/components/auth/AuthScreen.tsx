@@ -226,6 +226,9 @@ export const AuthScreen = () => {
       <LinearGradient colors={['transparent', 'rgba(0,0,0,0.35)']} style={styles.bottomFade} pointerEvents="none" />
       <Modal visible={showPolicy} animationType="slide" onRequestClose={() => setShowPolicy(false)}>
         <View style={styles.policyRoot}>
+          <View pointerEvents="none" style={styles.policyBgWrap}>
+            <Image source={require("../../../assets/logo.png")} style={styles.policyBg} contentFit="contain" />
+          </View>
           <SafeAreaView style={styles.flex}>
             <View style={styles.policyHead}>
               <Text style={styles.policyTitle}>Privacidad, seguridad y términos</Text>
@@ -285,6 +288,8 @@ const styles = StyleSheet.create({
   legal: { color: colors.textMuted, fontSize: 11, textAlign: 'center' },
   legalLink: { color: colors.goldLight, fontWeight: '800', textDecorationLine: 'underline' },
   policyRoot: { flex: 1, backgroundColor: colors.background },
+  policyBgWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  policyBg: { width: '92%', aspectRatio: 1, opacity: 0.12 },
   policyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 54 },
   policyTitle: { color: colors.text, fontSize: 17, fontWeight: '900', flex: 1 },
   policyBody: { padding: 16, paddingBottom: 40, gap: 14, width: '100%', maxWidth: 720, alignSelf: 'center' },

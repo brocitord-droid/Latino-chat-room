@@ -131,7 +131,7 @@ sb.auth.getSession().then(({ data }) => { if (data.session) enter(); });
 // ---------- Pestañas ----------
 const TABS = [
   ['resumen', 'Resumen'], ['personas', 'Personas'], ['reportes', 'Reportes'], ['equipo', 'Equipo'],
-  ['auditoria', 'Auditoría'], ['salas', 'Salas'], ['tienda', 'Tienda y regalos'], ['avisos', 'Súper chat'],
+  ['auditoria', 'Auditoría'], ['salas', 'Salas'], ['porid', 'Dar por ID'], ['tienda', 'Tienda y regalos'], ['banners', 'Banners'], ['avisos', 'Súper chat'],
 ];
 function renderTabs() { $('#tabs').innerHTML = TABS.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join(''); }
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.k); });
@@ -244,10 +244,11 @@ const VIEWS = {
       <div class="two">
         <form class="glass" style="padding:14px" id="fGift"><h2 style="margin-top:0">🎁 Nuevo regalo</h2>
           <label>Nombre</label><input name="name" required maxlength="30">
-          <div class="two"><div><label>Precio (monedas)</label><input name="price" type="number" min="1" required></div><div><label>Emoji</label><input name="emoji" maxlength="4" placeholder="🎁"></div></div>
+          <div class="two"><div><label>Precio (monedas)</label><input name="price" type="number" min="1" required></div><div><label>Emoji (opcional, solo de respaldo)</label><input name="emoji" maxlength="4" placeholder="🎁"></div></div>
           <div class="two"><div><label>Categoría</label><select name="category">${['popular', 'comida', 'navidad', 'lujo', 'pais', 'vip', 'pk'].map((c) => `<option>${c}</option>`).join('')}</select></div>
           <div><label>Animación</label><select name="animation">${['float', 'burst', 'fullscreen', 'bounce', 'spin', 'rain', 'heartbeat', 'sleigh'].map((c) => `<option>${c}</option>`).join('')}</select></div></div>
-          <label>Imagen (PNG/WEBP con fondo transparente)</label><input name="img" type="file" accept="image/*">
+          <label>Imagen del regalo (obligatoria · PNG, WEBP o GIF con fondo transparente)</label><input name="img" type="file" accept="image/*" required>
+          <p class="mut">En la app se ve tu imagen, no un icono.</p>
           <p><button class="btn">Agregar regalo</button></p></form>
         <form class="glass" style="padding:14px" id="fItem"><h2 style="margin-top:0">🛍️ Marco, entrada, burbuja o asientos</h2>
           <label>Tipo</label><select name="kind"><option value="frame">Marco de perfil</option><option value="entrance">Entrada a la sala</option><option value="bubble">Burbuja de chat</option><option value="seat_theme">Tema de asientos</option></select>
@@ -281,6 +282,39 @@ const VIEWS = {
       await act(async () => { const img = await upload(f.img.files[0], 'badges'); await rpc('admin_add_badge', { p_id: slug(f.name.value), p_name: f.name.value, p_image: img }); }, 'Insignia creada'); f.reset(); };
   },
 
+  async porid() {
+    $('#view').innerHTML = `<form class="glass" style="padding:16px" id="fId"><h2 style="margin-top:0">🎯 Buscar cuenta por ID</h2>
+      <p class="mut">Escribe el ID que se ve en el perfil (los 8 caracteres o el ID personalizado). Desde ahí das monedas, VIP, marcos e insignias personalizadas.</p>
+      <div class="row"><input name="q" required placeholder="Ej.: E0FE465F" style="max-width:260px;text-transform:uppercase"><button class="btn">Buscar</button></div></form><div id="idRes" style="margin-top:12px"></div>`;
+    $('#fId').onsubmit = async (e) => { e.preventDefault(); const q = e.target.q.value.trim();
+      const list = await act(() => rpc('admin_find_user', { p_q: q }));
+      const rows = list || [];
+      $('#idRes').innerHTML = rows.length ? rows.map((u, i) => `<div class="glass item"><img src="${esc(u.avatar_url)}" alt=""><div class="grow"><b>${esc(u.display_name)}</b><div class="mut">ID ${esc(u.display_id || shortId(u.id))}${u.team_role ? ' · ' + esc(ROLE[u.team_role] || u.team_role) : ''}</div></div><button class="btn sm" data-i="${i}">Gestionar</button></div>`).join('') : '<p class="mut">No hay ninguna cuenta con ese ID.</p>';
+      document.querySelectorAll('#idRes [data-i]').forEach((b) => (b.onclick = () => manage(rows[+b.dataset.i])));
+    };
+  },
+
+  async banners() {
+    if (!isAdmin()) { $('#view').innerHTML = '<p class="mut">Solo el dueño o la administración pueden cambiar los banners.</p>'; return; }
+    const { data } = await sb.from('banners').select('*').order('sort');
+    const list = data || [];
+    $('#view').innerHTML = `<form class="glass" style="padding:16px" id="fBn"><h2 style="margin-top:0">🖼️ Nuevo banner del inicio</h2>
+        <p class="mut">Se ven arriba de las salas y pasan solos. Imagen ancha (GIF animado, WEBP o PNG). Si no hay ninguno, la app muestra los 3 de fábrica.</p>
+        <div class="two"><div><label>Título</label><input name="title" maxlength="60" placeholder="Evento PK"></div><div><label>Orden</label><input name="sort" type="number" value="${list.length + 1}"></div></div>
+        <label>Imagen</label><input name="img" type="file" accept="image/*" required>
+        <p><button class="btn">Agregar banner</button></p></form>
+      <div style="margin-top:12px">${list.map((b) => `<div class="glass item"><img src="${esc(b.image_url)}" alt="" style="width:120px;height:40px;border-radius:8px;object-fit:cover"><div class="grow"><b>${esc(b.title || 'Banner')}</b><div class="mut">Orden ${b.sort} · ${b.active ? 'Visible' : 'Oculto'}</div></div>
+        <button class="btn ghost sm" data-tg="${b.id}" data-on="${b.active ? 1 : 0}">${b.active ? 'Ocultar' : 'Mostrar'}</button> <button class="btn red sm" data-del="${b.id}">Borrar</button></div>`).join('') || '<p class="mut">Todavía no agregaste banners.</p>'}</div>`;
+    $('#fBn').onsubmit = async (e) => { e.preventDefault(); const f = e.target; const file = f.img.files[0];
+      await act(async () => { const path = `banners/${Date.now()}-${(file.name || 'banner').replace(/[^a-zA-Z0-9.]+/g, '-')}`;
+        const up = await sb.storage.from('catalog').upload(path, file, { contentType: file.type, upsert: false }); if (up.error) throw up.error;
+        const url = sb.storage.from('catalog').getPublicUrl(path).data.publicUrl;
+        await rpc('admin_save_banner', { p_id: null, p_image: url, p_title: f.title.value, p_link: '', p_sort: +f.sort.value || 0, p_active: true }); }, 'Banner agregado: ya se ve en la app');
+      show('banners'); };
+    document.querySelectorAll('[data-tg]').forEach((b) => (b.onclick = async () => { await act(() => rpc('admin_save_banner', { p_id: b.dataset.tg, p_image: null, p_title: null, p_link: null, p_sort: null, p_active: b.dataset.on !== '1' }), 'Listo'); show('banners'); }));
+    document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Borrar este banner?')) return; await act(() => rpc('admin_delete_banner', { p_id: b.dataset.del }), 'Banner borrado'); show('banners'); }));
+  },
+
   async avisos() {
     if (!isAdmin()) { $('#view').innerHTML = '<p class="mut">Solo el dueño o la administración pueden enviar súper chats.</p>'; return; }
     $('#view').innerHTML = `<form class="glass" style="padding:16px" id="fSc"><h2 style="margin-top:0">📢 Súper chat a todas las salas</h2>
@@ -305,7 +339,7 @@ function suspendDialog(id, name, done) {
 // ---------- Gestionar persona ----------
 async function manage(u, done) {
   modal('<p class="mut">Cargando…</p>');
-  const [d, badges] = await Promise.all([rpc('admin_user_detail', { p_user: u.id }), sb.from('badges').select('id,name,image_url').order('created_at')]);
+  const [d, badges, frames] = await Promise.all([rpc('admin_user_detail', { p_user: u.id }), sb.from('badges').select('id,name,image_url').order('created_at'), sb.from('store_items').select('id,name,ref_id').eq('kind', 'frame').order('price_coins')]);
   const owner = ME.role === 'owner';
   const roles = [['', 'Sin rol'], ['moderator', 'Moderación'], ...(owner ? [['admin', 'Administración'], ['owner', 'Dueño']] : [])];
   modal(`<div class="row"><img src="${esc(u.avatar_url)}" style="width:54px;height:54px;border-radius:50%" alt=""><div class="grow"><h2 style="margin:0">${esc(u.display_name)}</h2><div class="mut">ID ${shortId(u.id)} · ${num(d.open_reports)} denuncias abiertas</div></div><button class="btn ghost sm" onclick="closeModal()">Cerrar</button></div>
@@ -317,6 +351,12 @@ async function manage(u, done) {
       <div><label>Agregar monedas (negativo para quitar)</label><input id="mCoins" type="number" placeholder="1000"><input id="mWhy" placeholder="Motivo" style="margin-top:6px"><p><button class="btn sm" id="mCoinsOk">Aplicar</button></p></div>
       <div><label>Dar VIP o SVIP por 30 días</label><select id="mVip">${['vip1', 'vip2', 'vip3', 'svip1', 'svip2', 'svip3'].map((t) => `<option>${t}</option>`).join('')}</select><p><button class="btn sm" id="mVipOk">Dar 30 días</button></p></div>
     </div>
+    <div class="two">
+      <div><label>Dar marco (perfil o cámara)</label><select id="mFrame">${(frames.data || []).map((f) => `<option value="${f.id}">${esc(f.name)}${String(f.ref_id).startsWith('cam-') ? ' (cámara)' : ''}</option>`).join('')}</select>
+        <div class="row" style="margin-top:6px"><input id="mFrameDays" type="number" value="30" min="1" style="max-width:90px"><span class="mut">días</span><button class="btn sm" id="mFrameOk">Dar marco</button></div></div>
+      <div><label>Insignia personalizada (nueva)</label><input id="mCbName" maxlength="30" placeholder="Nombre de la insignia"><input id="mCbImg" type="file" accept="image/*" style="margin-top:6px">
+        <p><button class="btn sm" id="mCbOk">Crear y dar a esta cuenta</button></p></div>
+    </div>
     <label>Insignias especiales</label><div class="row">${(badges.data || []).map((b) => `<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto" data-bdg="${b.id}" ${d.badges.includes(b.id) ? 'checked' : ''}><img src="${esc(b.image_url)}" style="width:22px;height:22px">${esc(b.name)}</label>`).join('') || '<span class="mut">Crea insignias en Tienda y regalos.</span>'}</div>` : ''}
     <div class="two"><div><h2>Mensajes (30 días)</h2><div class="mut">${d.messages.map((m) => `<div>· ${esc(m.text)} <i>(${esc(m.room || '—')}, ${when(m.created_at)})</i></div>`).join('') || 'Sin mensajes.'}</div></div>
       <div><h2>Regalos (30 días)</h2><div class="mut">${d.gifts.map((g) => `<div>· ${g.dir} ${esc(g.gift_id)} x${g.count} = ${num(g.total_coins)} 🪙 <i>${when(g.created_at)}</i></div>`).join('') || 'Sin regalos.'}</div></div></div>`);
@@ -325,6 +365,13 @@ async function manage(u, done) {
   on('#mBadgeOk', async () => { await act(() => rpc('admin_set_badge', { p_user: u.id, p_badge: $('#mBadge').value || null, p_agency: $('#mAg').value }), 'Insignia guardada'); done && done(); });
   on('#mCoinsOk', async () => { const n = parseInt($('#mCoins').value, 10); if (!n) return toast('Escribe una cantidad', true); const bal = await act(() => rpc('admin_grant_coins', { p_user: u.id, p_amount: n, p_reason: $('#mWhy').value }), 'Monedas aplicadas'); toast(`Nuevo saldo: ${num(bal)} 🪙`); done && done(); });
   on('#mVipOk', async () => { const t = $('#mVip').value; await act(() => rpc('admin_grant_vip', { p_user: u.id, p_tier: t }), `${t.toUpperCase()} activado por 30 días`); done && done(); });
+  on('#mFrameOk', async () => { await act(() => rpc('admin_give_frame', { p_user: u.id, p_item: $('#mFrame').value, p_days: +$('#mFrameDays').value || 30 }), 'Marco entregado y puesto'); });
+  on('#mCbOk', async () => { const name = $('#mCbName').value.trim(); const file = $('#mCbImg').files[0];
+    if (!name || !file) return toast('Escribe el nombre y elige la imagen', true);
+    await act(async () => { const id = 'cb-' + Date.now().toString(36); const path = `badges/${id}-${(file.name || 'insignia').replace(/[^a-zA-Z0-9.]+/g, '-')}`;
+      const up = await sb.storage.from('catalog').upload(path, file, { contentType: file.type, upsert: false }); if (up.error) throw up.error;
+      const url = sb.storage.from('catalog').getPublicUrl(path).data.publicUrl;
+      await rpc('admin_add_badge', { p_id: id, p_name: name, p_image: url }); await rpc('admin_give_badge', { p_user: u.id, p_badge: id, p_give: true }); }, 'Insignia personalizada creada y entregada'); });
   document.querySelectorAll('[data-bdg]').forEach((c) => (c.onchange = () => act(() => rpc('admin_give_badge', { p_user: u.id, p_badge: c.dataset.bdg, p_give: c.checked }), c.checked ? 'Insignia entregada' : 'Insignia quitada')));
 }
 </script>

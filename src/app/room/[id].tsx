@@ -217,9 +217,16 @@ function RoomScreen() {
   const table = activeGame.table ?? null;
   const showTable = !!table && !!activeGame.gameId && viewSession === table.sessionId && (table.status === 'playing' || table.status === 'finished');
   const presentIds = state.members.map((m) => m.user.id);
-  const recipients: PublicUser[] = [room.host, ...seats.filter((s) => s.user && s.user.id !== room.host.id).map((s) => s.user!)].filter(
-    (u) => u.id !== me.id,
-  );
+  // A quién se le puede regalar: anfitrión, sentados y quienes están en la sala. Nunca a uno mismo.
+  const recipients: PublicUser[] = (() => {
+    const list: PublicUser[] = [room.host, ...seats.filter((s) => s.user).map((s) => s.user!), ...state.members.map((m) => m.user)];
+    const seen = new Set<string>();
+    return list.filter((u) => {
+      if (!u || u.id === me.id || seen.has(u.id)) return false;
+      seen.add(u.id);
+      return true;
+    });
+  })();
 
   // ---------- Handlers ----------
   const openUser = (user: PublicUser) => {
@@ -473,8 +480,8 @@ function RoomScreen() {
       <GiftSheet
         visible={sheet === 'gift'}
         onClose={() => setSheet(null)}
-        recipients={recipients.length ? recipients : [room.host]}
-        defaultRecipientId={giftTarget}
+        recipients={recipients}
+        defaultRecipientId={giftTarget && giftTarget !== me.id ? giftTarget : undefined}
         onSend={actions.sendGift}
       />
       <UserActionSheet

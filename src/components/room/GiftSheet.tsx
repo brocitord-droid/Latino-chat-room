@@ -55,11 +55,12 @@ export const GiftSheet = ({ visible, onClose, recipients, defaultRecipientId, on
       showToast(result.error, 'error');
       return;
     }
-    showToast(`Enviaste ${selected.emoji} x${count} a ${receiver.displayName}`, 'success');
+    showToast(`Enviaste ${selected.name} x${count} a ${receiver.displayName}`, 'success');
   };
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Regalos" maxHeight="80%">
+      {recipients.length === 0 ? <Text style={styles.noOne}>No hay nadie más en la sala para recibir regalos. No puedes enviarte regalos a ti mismo.</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recipients}>
         {recipients.map((r) => (
           <Pressable key={r.id} onPress={() => setReceiverId(r.id)} style={[styles.recipient, receiver?.id === r.id && styles.recipientActive]}>
@@ -118,6 +119,7 @@ export const GiftSheet = ({ visible, onClose, recipients, defaultRecipientId, on
 
 const styles = StyleSheet.create({
   recipients: { gap: 10, paddingBottom: 8 },
+  noOne: { color: colors.textSecondary, textAlign: 'center', marginBottom: 8 },
   recipient: { alignItems: 'center', width: 58, padding: 4, borderRadius: radius.md },
   recipientActive: { backgroundColor: 'rgba(245,197,66,0.2)' },
   recipientAvatar: { width: 40, height: 40, borderRadius: 20 },

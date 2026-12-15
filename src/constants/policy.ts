@@ -8,7 +8,8 @@ export const POLICY_SECTIONS: { title: string; body: string[] }[] = [
     body: [
       'Datos de tu cuenta: correo, número de teléfono o cuenta de Google con la que entras.',
       'Datos de perfil: nombre, foto, fotos de portada, biografía, país y género que tú eliges mostrar.',
-      'Actividad en la app: salas que creas, mensajes del chat, regalos, monedas, diamantes, compras, juegos, seguidores y reportes.',
+      'Actividad en la app: salas que creas, mensajes del chat, regalos, monedas, diamantes, compras, juegos, PK, seguidores y reportes.',
+      'Datos técnicos mínimos: modelo del teléfono, sistema y versión de la app, para corregir errores y proteger tu cuenta.',
     ],
   },
   {
@@ -23,6 +24,9 @@ export const POLICY_SECTIONS: { title: string; body: string[] }[] = [
     title: '3. Voz, video y fotos',
     body: [
       'El audio y el video en vivo se transmiten en tiempo real con Agora y no se graban.',
+      'El filtro de belleza y la cámara funcionan en tu teléfono; no guardamos tu cara ni datos biométricos.',
+      'En una batalla PK la otra sala puede oírte solo si los anfitriones aceptan la solicitud de voz; cada anfitrión puede silenciar a la otra sala.',
+      'Las salas privadas tienen contraseña de 6 dígitos; solo la conoce quien la comparte el anfitrión.',
       'Las fotos que envías al chat de una sala, al perfil o a momentos son visibles para otros usuarios según dónde las publiques.',
     ],
   },
@@ -40,6 +44,8 @@ export const POLICY_SECTIONS: { title: string; body: string[] }[] = [
       'Las conexiones van cifradas (HTTPS). Las contraseñas no se guardan en texto: las protege el sistema de autenticación.',
       'Cada acción sensible (monedas, sanciones, compras) se comprueba en el servidor.',
       'Nunca te pediremos tu contraseña por chat. Nadie del equipo la necesita.',
+      'Las monedas que el equipo entrega, los marcos y las insignias quedan registrados en una auditoría interna.',
+      'Si encontramos una falla de seguridad que afecte tus datos, te avisaremos dentro de la app.',
     ],
   },
   {
@@ -59,6 +65,7 @@ export const POLICY_SECTIONS: { title: string; body: string[] }[] = [
       'Puedes editar tu perfil cuando quieras desde Ajustes.',
       'Puedes eliminar tu cuenta desde Ajustes → Eliminar cuenta. Se borran tu perfil, billetera, mensajes, seguidores y demás datos asociados. Las monedas y diamantes que tengas se pierden.',
       'Puedes quitar permisos (micrófono, cámara, fotos, notificaciones) en cualquier momento.',
+      'Puedes bloquear u ocultar a cualquier persona desde su perfil y borrar la caché desde Ajustes → Almacenamiento.',
     ],
   },
   {
@@ -75,6 +82,7 @@ export const POLICY_SECTIONS: { title: string; body: string[] }[] = [
     body: [
       'Los reportes de menores de edad, amenazas, acoso grave o estafas se atienden primero.',
       'Si alguien está en peligro, llama a los servicios de emergencia de tu país.',
+      'Trabajamos con tolerancia cero frente a cualquier contenido que explote o ponga en riesgo a menores: se elimina la cuenta y se informa a las autoridades.',
     ],
   },
   {
