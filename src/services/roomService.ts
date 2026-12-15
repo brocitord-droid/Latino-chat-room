@@ -109,13 +109,20 @@ export const emptySeat = (index: number): Seat => ({
   reactionExpiresAt: null,
 });
 
+/** "ID 000111" o "000111" → sufijo de ID de sala (como se muestra en la cabecera de la sala). */
+const roomIdQuery = (q?: string): string | null => {
+  const t = (q ?? '').trim().replace(/^id\s*/i, '').toLowerCase();
+  return /^[0-9a-f]{6}$/.test(t) ? t : null;
+};
+
 export const listRooms = async (filter?: { mode?: RoomMode; query?: string }): Promise<RoomSummary[]> => {
+  const idQ = roomIdQuery(filter?.query);
   if (!supabase) {
     const all = [...localRooms, ...MOCK_ROOMS].filter((r) => !r.isClosed).sort((a, b) => Number(!!b.isHouse) - Number(!!a.isHouse));
     return all.filter(
       (r) =>
         (!filter?.mode || r.mode === filter.mode) &&
-        (!filter?.query || r.title.toLowerCase().includes(filter.query.toLowerCase())),
+        (!filter?.query || r.title.toLowerCase().includes(filter.query.toLowerCase()) || (!!idQ && r.id.toLowerCase().endsWith(idQ))),
     );
   }
   let query = supabase
@@ -126,10 +133,16 @@ export const listRooms = async (filter?: { mode?: RoomMode; query?: string }): P
     .order('viewer_count', { ascending: false })
     .limit(50);
   if (filter?.mode) query = query.eq('mode', filter.mode);
-  if (filter?.query) query = query.ilike('title', `%${filter.query}%`);
+  if (filter?.query && !idQ) query = query.ilike('title', `%${filter.query}%`);
+  if (idQ) query = query.limit(500);
   const { data, error } = await query;
   if (error) throw error;
-  return (data as RoomRow[]).map((row) => roomFromRow(row));
+  const rows = data as RoomRow[];
+  if (idQ) {
+    const q = filter!.query!.toLowerCase();
+    return rows.filter((r) => r.id.toLowerCase().endsWith(idQ) || String(r.title ?? '').toLowerCase().includes(q)).map((row) => roomFromRow(row));
+  }
+  return rows.map((row) => roomFromRow(row));
 };
 
 export const getRoom = async (roomId: string): Promise<Room | null> => {

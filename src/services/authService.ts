@@ -322,3 +322,17 @@ export const fetchCoverUrls = async (userId: string): Promise<string[]> => {
   const { data } = await supabase.from('profiles').select('cover_urls').eq('id', userId).maybeSingle<{ cover_urls: string[] | null }>();
   return data?.cover_urls ?? [];
 };
+
+/** Elimina la cuenta del usuario actual (el servidor borra perfil y datos en cascada). */
+export const deleteMyAccount = async (confirm: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (!supabase) return { ok: true };
+  const { error } = await supabase.rpc('delete_my_account', { p_confirm: confirm });
+  if (error) {
+    const m = error.message;
+    if (m.includes('owner_cannot_delete')) return { ok: false, error: 'La cuenta del dueño no se puede eliminar desde la app.' };
+    if (m.includes('not_authenticated')) return { ok: false, error: 'Vuelve a iniciar sesión e inténtalo otra vez.' };
+    return { ok: false, error: 'No se pudo eliminar la cuenta. Inténtalo más tarde.' };
+  }
+  await supabase.auth.signOut().catch(() => undefined);
+  return { ok: true };
+};

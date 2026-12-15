@@ -2232,3 +2232,23 @@ alter table public.profiles add column if not exists cover_urls text[] not null 
 alter table public.profiles drop constraint if exists profiles_cover_urls_max3;
 alter table public.profiles add constraint profiles_cover_urls_max3 check (coalesce(array_length(cover_urls, 1), 0) <= 3);
 grant update (cover_urls) on public.profiles to authenticated;
+-- 10. Eliminación de cuenta por el propio usuario (borra auth.users → cascada a perfil y datos).
+create or replace function public.delete_my_account(p_confirm text)
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_role text;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  if coalesce(p_confirm, '') <> 'ELIMINAR' then raise exception 'confirm_required'; end if;
+  select team_role into v_role from public.profiles where id = v_uid;
+  if v_role = 'owner' then raise exception 'owner_cannot_delete'; end if;
+  delete from auth.users where id = v_uid;
+end;
+$$;
+revoke all on function public.delete_my_account(text) from public, anon;
+grant execute on function public.delete_my_account(text) to authenticated;

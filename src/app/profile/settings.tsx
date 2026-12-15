@@ -1,9 +1,11 @@
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Button, Chip, GlassView, ListRow, Screen, SectionTitle, TextField, ToggleRow, showToast } from '@/components/ui';
 import { LANGUAGES } from '@/constants/catalog';
+import { REPORTS_ROOM_ID, REPORTS_ROOM_TITLE } from '@/constants/reports';
 import { saveProfile, signOut } from '@/services/authService';
 import { pickImage, requestPermission } from '@/services/deviceService';
 import { unblock } from '@/services/moderationService';
@@ -118,9 +120,40 @@ export default function SettingsScreen() {
         ))}
       </GlassView>
 
+      <SectionTitle title="Ayuda y seguridad" />
       <GlassView padded>
-        <ListRow icon="key" title="Permisos de la app" onPress={() => router.push('/profile/permissions')} />
-        <ListRow icon="pulse" title="Diagnóstico" onPress={() => router.push('/profile/diagnostics')} />
+        <ListRow icon="shield-checkmark" title="Política de privacidad y seguridad" onPress={() => router.push('/profile/privacy')} />
+        <ListRow icon="key" title="Permisos de la app" subtitle="Micrófono, cámara, fotos y notificaciones" onPress={() => router.push('/profile/permissions')} />
+        <ListRow icon="flag" title="Reportar un problema" subtitle="Usuarios, pagos, fallas de la app" onPress={() => router.push(`/room/${REPORTS_ROOM_ID}`)} />
+      </GlassView>
+
+      <SectionTitle title="Contáctanos" />
+      <GlassView padded style={{ gap: 10 }}>
+        <Text style={typography.body}>
+          Para hablar con el equipo entra a la sala oficial <Text style={styles.gold}>{REPORTS_ROOM_TITLE}</Text>. Ahí te atienden reportes, pagos y dudas.
+        </Text>
+        <View style={styles.idBox}>
+          <Text style={typography.caption}>ID de la sala</Text>
+          <Text style={styles.idText}>{REPORTS_ROOM_ID.slice(-6).toUpperCase()}</Text>
+        </View>
+        <View style={styles.row}>
+          <Button small title="Ir a la sala" icon="chatbubbles" onPress={() => router.push(`/room/${REPORTS_ROOM_ID}`)} />
+          <Button
+            small
+            variant="ghost"
+            title="Copiar ID"
+            icon="copy"
+            onPress={() =>
+              void Clipboard.setStringAsync(REPORTS_ROOM_ID.slice(-6).toUpperCase()).then(() => showToast('ID copiado', 'success'))
+            }
+          />
+        </View>
+        <Text style={typography.tiny}>También la encuentras en Buscar escribiendo el ID.</Text>
+      </GlassView>
+
+      <SectionTitle title="Cuenta" />
+      <GlassView padded>
+        <ListRow icon="trash" danger title="Eliminar cuenta" subtitle="Borra tu cuenta y tus datos para siempre" onPress={() => router.push('/profile/delete-account')} />
         <ListRow
           icon="log-out"
           danger
@@ -151,4 +184,7 @@ const styles = StyleSheet.create({
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   change: { color: colors.gold, fontWeight: '800' },
   row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  gold: { color: colors.goldLight, fontWeight: '800' },
+  idBox: { alignItems: 'center', paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.glassGoldBorder, backgroundColor: 'rgba(245,197,66,0.08)' },
+  idText: { color: colors.goldLight, fontSize: 26, fontWeight: '900', letterSpacing: 4 },
 });

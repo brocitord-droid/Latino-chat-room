@@ -134,7 +134,6 @@ export default function ProfileScreen() {
 
       <GlassView padded>
         <ListRow icon="key" title="Permisos" onPress={() => router.push('/profile/permissions')} />
-        <ListRow icon="pulse" title="Diagnóstico de red y app" onPress={() => router.push('/profile/diagnostics')} />
         <ListRow icon="settings" title="Ajustes" onPress={() => router.push('/profile/settings')} />
       </GlassView>
       <View style={{ alignItems: 'center' }}>
