@@ -2232,7 +2232,53 @@ alter table public.profiles add column if not exists cover_urls text[] not null 
 alter table public.profiles drop constraint if exists profiles_cover_urls_max3;
 alter table public.profiles add constraint profiles_cover_urls_max3 check (coalesce(array_length(cover_urls, 1), 0) <= 3);
 grant update (cover_urls) on public.profiles to authenticated;
--- 10. Eliminación de cuenta por el propio usuario (borra auth.users → cascada a perfil y datos).
+-- 11. ID personalizado de pago (y eliminación de cuenta).
+alter table public.profiles add column if not exists display_id text;
+alter table public.profiles add column if not exists id_changes int not null default 0;
+alter table public.profiles drop constraint if exists profiles_display_id_format;
+alter table public.profiles add constraint profiles_display_id_format check (display_id is null or display_id ~ '^[A-Za-z0-9]{4,10}$');
+create unique index if not exists profiles_display_id_unique on public.profiles (upper(display_id)) where display_id is not null;
+
+-- Precio según largo: 4 → 50000, 5 → 20000, 6 a 10 → 5000 monedas. Dueño y administración: gratis.
+create or replace function public.display_id_price(p_len int) returns int language sql immutable as $$
+  select case when p_len <= 4 then 50000 when p_len = 5 then 20000 else 5000 end
+$$;
+
+create or replace function public.change_display_id(p_new text)
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_new text := upper(trim(coalesce(p_new, '')));
+  v_role text;
+  v_cost int;
+begin
+  if v_uid is null then raise exception 'not_authenticated'; end if;
+  if v_new !~ '^[A-Z0-9]{4,10}$' then raise exception 'invalid_id'; end if;
+  if v_new in ('000111', 'ADMIN', 'ADMINS', 'SOPORTE', 'OFICIAL', 'LATINO', 'EQUIPO', 'STAFF', 'REPORTES', 'SUPPORT', 'OWNER', 'DUENO')
+     or v_new ~ '^0+$' then
+    raise exception 'reserved_id';
+  end if;
+  if exists (select 1 from public.profiles where upper(display_id) = v_new and id <> v_uid) then raise exception 'id_taken'; end if;
+  select team_role into v_role from public.profiles where id = v_uid for update;
+  if not found then raise exception 'not_authenticated'; end if;
+  v_cost := case when v_role in ('owner', 'admin') then 0 else public.display_id_price(char_length(v_new)) end;
+  if v_cost > 0 then
+    update public.wallets set coins = coins - v_cost, updated_at = now() where user_id = v_uid and coins >= v_cost;
+    if not found then raise exception 'insufficient_coins'; end if;
+    insert into public.transactions (user_id, type, amount, currency, description)
+    values (v_uid, 'store', -v_cost, 'coins', 'Cambio de ID a ' || v_new);
+  end if;
+  update public.profiles set display_id = v_new, id_changes = id_changes + 1 where id = v_uid;
+  return v_cost;
+end;
+$$;
+revoke all on function public.change_display_id(text) from public, anon;
+grant execute on function public.change_display_id(text) to authenticated;
+
 create or replace function public.delete_my_account(p_confirm text)
 returns void
 language plpgsql

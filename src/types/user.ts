@@ -40,6 +40,8 @@ export interface UserProfile {
   agencyName?: string | null;
   /** Hasta 3 fotos de portada del perfil. */
   coverUrls?: string[];
+  /** ID personalizado comprado (4–10 letras o números). */
+  displayId?: string | null;
 }
 
 export interface PublicUser {

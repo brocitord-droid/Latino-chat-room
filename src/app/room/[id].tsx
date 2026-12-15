@@ -434,7 +434,11 @@ export default function RoomScreen() {
         items={[
           {
             icon: 'game-controller',
-            title: canModerate ? 'Juegos de la sala' : 'Juegos',
+            title: 'Juego',
+            tone: 'purple',
+            section: 'fun',
+            badge: activeGame.gameId ? 'MESA' : undefined,
+            badgeOn: true,
             subtitle: activeGame.gameId
               ? 'Hay una mesa abierta debajo de los asientos'
               : canModerate
@@ -442,9 +446,23 @@ export default function RoomScreen() {
                 : 'Solo el anfitrión o un administrador puede abrir una mesa',
             onPress: () => setTimeout(() => setSheet('games'), 250),
           },
+          { icon: 'flash', title: 'PK', tone: 'orange', section: 'fun', badge: state.pk.phase === 'idle' ? undefined : 'EN VIVO', badgeOn: true, subtitle: 'Enfrenta a otra sala', onPress: () => setTimeout(() => setSheet('pk'), 250) },
+          { icon: 'musical-notes', title: 'Música', tone: 'pink', section: 'fun', subtitle: djUser ? `DJ: ${djUser.displayName}` : 'Pon música para todos', onPress: () => setTimeout(() => setSheet('dj'), 250) },
+          {
+            icon: 'phone-portrait',
+            title: 'Pantalla',
+            tone: 'blue',
+            section: 'fun',
+            badge: state.screenShare.status === 'requested' && isHost ? '1' : undefined,
+            badgeOn: true,
+            subtitle: isHost ? 'Compartir pantalla al instante' : 'Compartir pantalla (requiere permiso del anfitrión)',
+            onPress: () => void actions.requestScreenShare().then(toast),
+          },
           {
             icon: 'image',
-            title: 'Fondo de la sala',
+            title: 'Fondo',
+            tone: 'teal',
+            section: 'room',
             subtitle: room.backgroundUrl ? 'Cambiar o quitar el fondo' : 'Pon una foto de fondo para todos',
             hidden: !canConfigure,
             onPress: () =>
@@ -464,48 +482,35 @@ export default function RoomScreen() {
               }, 250),
           },
           {
-            icon: room.allowPhotos ? 'images' : 'image-outline',
-            title: room.allowPhotos ? 'Fotos en el chat: activadas' : 'Fotos en el chat: desactivadas',
-            subtitle: room.allowPhotos ? 'Toca para que nadie pueda enviar fotos' : 'Toca para dejar que todos envíen fotos',
+            icon: 'images',
+            title: 'Fotos',
+            tone: 'green',
+            section: 'room',
+            badge: room.allowPhotos ? 'ON' : 'OFF',
+            badgeOn: !!room.allowPhotos,
+            subtitle: room.allowPhotos ? 'Fotos en el chat activadas. Toca para desactivar' : 'Fotos en el chat desactivadas. Toca para activar',
             hidden: !canConfigure,
-            onPress: () => void actions.setAllowPhotos(!room.allowPhotos),
+            onPress: () =>
+              void actions.setAllowPhotos(!room.allowPhotos).then(() => showToast(room.allowPhotos ? 'Fotos en el chat desactivadas' : 'Fotos en el chat activadas', 'success')),
           },
-          {
-            icon: 'color-palette',
-            title: 'Tema de asientos',
-            subtitle: 'Dragón Imperial, Dragón Rojo… por 15 días',
-            hidden: !isHost,
-            onPress: () => setTimeout(() => setSheet('seatTheme'), 250),
-          },
-          { icon: 'flash', title: 'Modo PK', subtitle: state.pk.phase === 'idle' ? 'Enfrenta a otra sala' : 'PK en curso', onPress: () => setTimeout(() => setSheet('pk'), 250) },
-          { icon: 'disc', title: 'DJ / Reproductor', subtitle: djUser ? `DJ: ${djUser.displayName}` : 'Pon música para todos', onPress: () => setTimeout(() => setSheet('dj'), 250) },
-          {
-            icon: 'desktop',
-            title: state.screenShare.status === 'requested' && isHost ? 'Solicitud de pantalla pendiente' : 'Compartir pantalla',
-            subtitle: isHost ? 'Como anfitrión, compartes al instante' : 'Requiere permiso del anfitrión',
-            onPress: () => void actions.requestScreenShare().then(toast),
-          },
-          { icon: 'people', title: 'Usuarios en la sala', onPress: () => setTimeout(() => setSheet('members'), 250) },
-          { icon: 'person-add', title: 'Invitar a un asiento', hidden: !canModerate, onPress: () => { setInviteSeatIndex(undefined); setTimeout(() => setSheet('invitePick'), 250); } },
-          {
-            icon: 'document-text',
-            title: 'Dejar un reporte',
-            subtitle: 'Cuéntale al equipo lo que no funciona',
-            hidden: !isReports,
-            onPress: () => setTimeout(() => setSheet('helpReport'), 250),
-          },
+          { icon: 'color-palette', title: 'Asientos', tone: 'gold', section: 'room', subtitle: 'Tema de asientos por 15 días', hidden: !isHost, onPress: () => setTimeout(() => setSheet('seatTheme'), 250) },
+          { icon: 'people', title: 'Usuarios', tone: 'blue', section: 'room', subtitle: 'Usuarios en la sala', onPress: () => setTimeout(() => setSheet('members'), 250) },
+          { icon: 'person-add', title: 'Invitar', tone: 'purple', section: 'room', subtitle: 'Invitar a un asiento', hidden: !canModerate, onPress: () => { setInviteSeatIndex(undefined); setTimeout(() => setSheet('invitePick'), 250); } },
+          { icon: 'settings', title: 'Ajustes', tone: 'slate', section: 'room', subtitle: 'Ajustes de la sala', hidden: !canModerate, onPress: () => setTimeout(() => setSheet('settings'), 250) },
+          { icon: 'document-text', title: 'Reporte', tone: 'gold', section: 'help', subtitle: 'Cuéntale al equipo lo que no funciona', hidden: !isReports, onPress: () => setTimeout(() => setSheet('helpReport'), 250) },
           {
             icon: 'shield-checkmark',
-            title: 'Panel del equipo',
-            subtitle: 'Reportes y denuncias',
+            title: 'Equipo',
+            tone: 'green',
+            section: 'help',
+            subtitle: 'Panel del equipo: reportes y denuncias',
             hidden: !(isReports && canModerate),
             onPress: () => {
               setSheet(null);
               router.push('/team?tab=reportes');
             },
           },
-          { icon: 'settings', title: 'Ajustes de la sala', hidden: !canModerate, onPress: () => setTimeout(() => setSheet('settings'), 250) },
-          { icon: 'flag', title: 'Reportar sala / anfitrión', hidden: isHost || !!room.isHouse, onPress: () => { setReportTarget({ user: room.host }); setTimeout(() => setSheet('report'), 250); } },
+          { icon: 'flag', title: 'Denunciar', tone: 'red', section: 'help', subtitle: 'Reportar sala o anfitrión', hidden: isHost || !!room.isHouse, onPress: () => { setReportTarget({ user: room.host }); setTimeout(() => setSheet('report'), 250); } },
         ]}
       />
       <DjSheet

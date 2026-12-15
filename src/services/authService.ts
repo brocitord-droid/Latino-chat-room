@@ -1,7 +1,8 @@
 import * as Linking from 'expo-linking';
 import { syncWalletFromServer } from './economyService';
 import * as WebBrowser from 'expo-web-browser';
-import { appStore, setUser } from '@/store/appStore';
+import { appStore, setUser, spendCoins } from '@/store/appStore';
+import { displayIdPrice, isValidDisplayId } from '@/constants/profileId';
 import type { PublicUser, UserProfile } from '@/types';
 import { uid } from '@/utils';
 
@@ -32,6 +33,7 @@ interface ProfileRow {
   badge?: UserProfile['officialBadge'];
   agency_name?: string | null;
   cover_urls?: string[] | null;
+  display_id?: string | null;
   support_badge?: boolean;
 }
 
@@ -61,6 +63,7 @@ export const profileFromRow = (row: ProfileRow): UserProfile => ({
   officialBadge: row.badge ?? null,
   agencyName: row.agency_name ?? null,
   coverUrls: row.cover_urls ?? [],
+  displayId: row.display_id ?? null,
 });
 
 const profileToRow = (p: UserProfile): Partial<ProfileRow> => ({
@@ -316,11 +319,38 @@ export const signOut = async (): Promise<void> => {
   await supabase?.auth.signOut();
 };
 
-/** Portadas de otra persona (con Supabase). */
-export const fetchCoverUrls = async (userId: string): Promise<string[]> => {
-  if (!supabase) return [];
-  const { data } = await supabase.from('profiles').select('cover_urls').eq('id', userId).maybeSingle<{ cover_urls: string[] | null }>();
-  return data?.cover_urls ?? [];
+/** Portadas e ID visible de otra persona (con Supabase). */
+export const fetchProfileExtras = async (userId: string): Promise<{ coverUrls: string[]; displayId: string | null }> => {
+  if (!supabase) return { coverUrls: [], displayId: null };
+  const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle<ProfileRow>();
+  return { coverUrls: data?.cover_urls ?? [], displayId: data?.display_id ?? null };
+};
+
+/** Cambia el ID visible de la cuenta pagando con monedas. Devuelve lo cobrado. */
+export const changeDisplayId = async (raw: string): Promise<{ ok: true; cost: number } | { ok: false; error: string }> => {
+  const next = raw.trim().toUpperCase();
+  if (!isValidDisplayId(next)) return { ok: false, error: 'El ID debe tener de 4 a 10 letras o números, sin espacios.' };
+  const current = appStore.getState().user;
+  if (!current) return { ok: false, error: 'Inicia sesión.' };
+  if (current.displayId?.toUpperCase() === next) return { ok: false, error: 'Ese ya es tu ID.' };
+  if (!supabase) {
+    const cost = current.teamRole === 'owner' || current.teamRole === 'admin' ? 0 : displayIdPrice(next.length);
+    if (cost > 0 && !spendCoins(cost, 'store', `Cambio de ID a ${next}`)) return { ok: false, error: 'No tienes monedas suficientes.' };
+    setUser({ ...current, displayId: next });
+    return { ok: true, cost };
+  }
+  const { data, error } = await supabase.rpc('change_display_id', { p_new: next });
+  if (error) {
+    const m = error.message;
+    if (m.includes('id_taken')) return { ok: false, error: 'Ese ID ya lo tiene otra persona.' };
+    if (m.includes('reserved_id')) return { ok: false, error: 'Ese ID está reservado. Elige otro.' };
+    if (m.includes('insufficient_coins')) return { ok: false, error: 'No tienes monedas suficientes.' };
+    if (m.includes('invalid_id')) return { ok: false, error: 'El ID debe tener de 4 a 10 letras o números, sin espacios.' };
+    return { ok: false, error: 'No se pudo cambiar el ID. Inténtalo más tarde.' };
+  }
+  setUser({ ...current, displayId: next });
+  void syncWalletFromServer();
+  return { ok: true, cost: Number(data ?? 0) };
 };
 
 /** Elimina la cuenta del usuario actual (el servidor borra perfil y datos en cascada). */

@@ -387,6 +387,13 @@ export const searchAll = async (query: string): Promise<{ users: PublicUser[]; r
     return { users: MOCK_USERS.filter((u) => u.displayName.toLowerCase().includes(q)).filter(visible), rooms };
   }
   const { data } = await supabase.from('profiles').select(PROFILE_FIELDS).or(`display_name.ilike.%${q}%,handle.ilike.%${q}%`).limit(30);
+  // Búsqueda por ID personalizado (exacto).
+  if (/^[a-z0-9]{4,10}$/i.test(q)) {
+    const byId = await supabase.from('profiles').select(PROFILE_FIELDS).ilike('display_id', q).limit(1);
+    if (!byId.error && byId.data?.length && !(data ?? []).some((d) => (d as ProfileLite).id === (byId.data[0] as ProfileLite).id)) {
+      return { users: [...((byId.data ?? []) as ProfileLite[]), ...((data ?? []) as ProfileLite[])].map((p) => toPublic(p)).filter(visible), rooms };
+    }
+  }
   return { users: ((data ?? []) as ProfileLite[]).map((p) => toPublic(p)).filter(visible), rooms };
 };
 

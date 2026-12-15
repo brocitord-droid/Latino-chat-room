@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RankingAvatar } from '@/components/RankingAvatar';
-import { Avatar, Button, Chip, CoinAmount, EmptyState, LevelBadge, ListRow, RoleBadge, Sheet, TextField, VipBadge } from '@/components/ui';
+import { Avatar, Button, Chip, CoinAmount, EmptyState, GlassIcon, LevelBadge, ListRow, PressableScale, RoleBadge, Sheet, TextField, VipBadge, type GlassTone, type IconName } from '@/components/ui';
 import { REACTIONS, SEAT_STICKERS, meetsVip } from '@/constants/catalog';
 import { useApp } from '@/store/appStore';
 import { colors, radius } from '@/theme';
@@ -247,25 +247,81 @@ export const RoomSettingsSheet = ({
 
 // ======================== Más opciones ========================
 
-export const MoreSheet = ({
-  visible,
-  onClose,
-  items,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  items: { icon: Parameters<typeof ListRow>[0]['icon']; title: string; subtitle?: string; onPress: () => void; hidden?: boolean }[];
-}) => (
-  <Sheet visible={visible} onClose={onClose} title="Más">
-    {items
-      .filter((i) => !i.hidden)
-      .map((i) => (
-        <ListRow key={i.title} icon={i.icon} title={i.title} subtitle={i.subtitle} onPress={() => { onClose(); i.onPress(); }} />
-      ))}
-  </Sheet>
-);
+export type MoreItem = {
+  icon: IconName;
+  /** Nombre corto que se ve debajo del icono (Juego, Foto, PK, Fondo…). */
+  title: string;
+  tone?: GlassTone;
+  section?: 'fun' | 'room' | 'help';
+  /** Etiqueta pequeña (ON/OFF, "Abierta"…). */
+  badge?: string;
+  badgeOn?: boolean;
+  subtitle?: string;
+  onPress: () => void;
+  hidden?: boolean;
+};
+
+const MORE_SECTIONS: { id: NonNullable<MoreItem['section']>; title: string }[] = [
+  { id: 'fun', title: 'Diversión' },
+  { id: 'room', title: 'Sala' },
+  { id: 'help', title: 'Ayuda' },
+];
+
+export const MoreSheet = ({ visible, onClose, items }: { visible: boolean; onClose: () => void; items: MoreItem[] }) => {
+  const shown = items.filter((i) => !i.hidden);
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Más" scroll>
+      {MORE_SECTIONS.map((sec) => {
+        const list = shown.filter((i) => (i.section ?? 'room') === sec.id);
+        if (!list.length) return null;
+        return (
+          <View key={sec.id} style={styles.moreSec}>
+            <Text style={styles.moreSecTitle}>{sec.title}</Text>
+            <View style={styles.moreGrid}>
+              {list.map((i) => (
+                <View key={i.title} style={styles.moreCell}>
+                  <PressableScale
+                    onPress={() => {
+                      onClose();
+                      i.onPress();
+                    }}
+                    style={styles.moreBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={i.subtitle ? `${i.title}. ${i.subtitle}` : i.title}
+                  >
+                    <View>
+                      <GlassIcon icon={i.icon} tone={i.tone} size={54} />
+                      {i.badge ? (
+                        <View style={[styles.moreBadge, i.badgeOn ? styles.moreBadgeOn : styles.moreBadgeOff]}>
+                          <Text style={styles.moreBadgeText}>{i.badge}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={styles.moreLabel} numberOfLines={1}>
+                      {i.title}
+                    </Text>
+                  </PressableScale>
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+      })}
+    </Sheet>
+  );
+};
 
 const styles = StyleSheet.create({
+  moreSec: { marginBottom: 14 },
+  moreSecTitle: { color: colors.textMuted, fontWeight: '800', fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8, marginLeft: 4 },
+  moreGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, padding: 10, borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: colors.glassBorder },
+  moreCell: { width: '25%', alignItems: 'center' },
+  moreBtn: { alignItems: 'center', gap: 6, paddingVertical: 4 },
+  moreLabel: { color: colors.text, fontWeight: '700', fontSize: 12.5, textAlign: 'center' },
+  moreBadge: { position: 'absolute', top: -6, right: -10, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
+  moreBadgeOn: { backgroundColor: '#22C55E' },
+  moreBadgeOff: { backgroundColor: '#6B7280' },
+  moreBadgeText: { color: '#fff', fontSize: 9, fontWeight: '900' },
   info: { color: colors.textSecondary, textAlign: 'center', marginBottom: 10 },
   member: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   memberName: { color: colors.text, fontWeight: '700' },

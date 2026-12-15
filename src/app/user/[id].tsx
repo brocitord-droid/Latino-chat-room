@@ -1,11 +1,12 @@
-import { ProfileCovers } from '@/components/profile/ProfileCovers';
-import { fetchCoverUrls } from '@/services/authService';
+import { ProfileHero } from '@/components/profile/ProfileCovers';
+import { fetchProfileExtras } from '@/services/authService';
+import { shownId } from '@/constants/profileId';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { ReportModal } from '@/components/profile/ReportModal';
-import { Avatar, Button, CountryFlag, EmptyState, GlassView, LevelBadge, ListRow, Screen, VipBadge, showToast } from '@/components/ui';
+import { Avatar, Button, CountryFlag, EmptyState, GlassView, LevelBadge, ListRow, Screen, VipBadge, showToast, IconButton } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { block, unblock } from '@/services/moderationService';
 import { fetchPublicUser, followUser, sendCoupleRequest } from '@/services/socialService';
@@ -22,7 +23,7 @@ export default function UserProfileScreen() {
   const hidden = useApp((s) => s.hiddenIds.includes(userId));
   const couple = useApp((s) => s.couple);
   const user = useAsync(() => fetchPublicUser(userId), [userId]);
-  const covers = useAsync(() => fetchCoverUrls(userId), [userId]);
+  const extras = useAsync(() => fetchProfileExtras(userId), [userId]);
   const [reporting, setReporting] = useState(false);
 
   if (user.loading) return <Screen back title="Perfil"><View /></Screen>;
@@ -37,19 +38,22 @@ export default function UserProfileScreen() {
   const isMe = me?.id === u.id;
 
   return (
-    <Screen back title={u.displayName} scroll>
-      {!hidden && !blocked ? <ProfileCovers urls={isMe ? (me?.coverUrls ?? []) : (covers.data ?? [])} /> : null}
-      <View style={styles.head}>
-        <Avatar uri={hidden || blocked ? HIDDEN_AVATAR : u.avatarUrl} size={96} frameId={u.frameId} />
+    <Screen scroll edges={[]}>
+      <ProfileHero
+        urls={hidden || blocked ? [] : isMe ? (me?.coverUrls ?? []) : (extras.data?.coverUrls ?? [])}
+        left={<IconButton icon="chevron-back" size={38} label="Volver" onPress={() => router.back()} style={styles.glassBtn} />}
+      >
+        <Avatar uri={hidden || blocked ? HIDDEN_AVATAR : u.avatarUrl} size={100} frameId={u.frameId} />
         <View style={styles.row}>
-          <Text style={typography.h2}>{u.displayName}</Text>
+          <Text style={[typography.h2, styles.shadowText]}>{u.displayName}</Text>
           <CountryFlag code={u.country} />
         </View>
+        <Text style={[typography.caption, styles.shadowText]}>ID {shownId({ id: u.id, displayId: isMe ? me?.displayId : extras.data?.displayId })}</Text>
         <View style={styles.row}>
           <LevelBadge level={u.level} />
           <VipBadge tier={u.vipTier} />
         </View>
-      </View>
+      </ProfileHero>
 
       {hidden || blocked ? (
         <GlassView padded variant="gold">
@@ -124,6 +128,8 @@ export default function UserProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  shadowText: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  glassBtn: { backgroundColor: 'rgba(0,0,0,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   head: { alignItems: 'center', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   actions: { flexDirection: 'row', gap: 10 },

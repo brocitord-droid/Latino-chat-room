@@ -65,9 +65,15 @@ export const PressableScale = ({ children, style, scaleTo = 0.96, haptic = 'ligh
     if (reduce) return;
     Animated.spring(scale, { toValue: to, useNativeDriver: true, speed: 40, bounciness: to === 1 ? 8 : 0 }).start();
   };
+  // Un ancho en % debe aplicarse al Pressable exterior (si no, en Android el hijo se encoge y el texto queda vertical).
+  const flat = (StyleSheet.flatten(style as never) ?? {}) as Record<string, unknown>;
+  const pct = typeof flat.width === 'string' && flat.width.endsWith('%');
+  const outer = pct ? { width: flat.width as `${number}%`, alignSelf: flat.alignSelf as never } : undefined;
+  const inner = pct ? [style, { width: '100%' as const }] : style;
   return (
     <Pressable
       {...rest}
+      style={outer}
       disabled={disabled}
       onPressIn={(e) => {
         animate(scaleTo);
@@ -82,7 +88,7 @@ export const PressableScale = ({ children, style, scaleTo = 0.96, haptic = 'ligh
         onPress?.(e);
       }}
     >
-      <Animated.View style={[style, { transform: [{ scale }] }, disabled && styles.disabled]}>{children}</Animated.View>
+      <Animated.View style={[inner, { transform: [{ scale }] }, disabled && styles.disabled]}>{children}</Animated.View>
     </Pressable>
   );
 };

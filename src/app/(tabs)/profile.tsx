@@ -1,11 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useState as useStateBadges } from 'react';
 import { fetchUserBadges } from '@/services/remoteCatalog';
-import { MAX_COVERS, ProfileCovers } from '@/components/profile/ProfileCovers';
-import { showToast } from '@/components/ui';
-import { saveProfile } from '@/services/authService';
-import { pickImage } from '@/services/deviceService';
-import { uploadImage } from '@/services/socialService';
+import { ProfileHero } from '@/components/profile/ProfileCovers';
+import { shownId } from '@/constants/profileId';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -16,7 +13,6 @@ import { colors, gradients, radius, typography } from '@/theme';
 
 export default function ProfileScreen() {
   const user = useApp((s) => s.user);
-  const [coverBusy, setCoverBusy] = useStateBadges(false);
   const [badges, setBadges] = useStateBadges<{ id: string; name: string; imageUrl: string }[]>([]);
   useEffect(() => {
     if (user?.id) void fetchUserBadges(user.id).then(setBadges);
@@ -28,36 +24,23 @@ export default function ProfileScreen() {
   if (!user) return null;
 
   return (
-    <Screen scroll right={<IconButton icon="settings" size={36} label="Ajustes" onPress={() => router.push('/profile/settings')} />}>
-      <ProfileCovers
+    <Screen scroll edges={[]}>
+      <ProfileHero
         urls={user.coverUrls ?? []}
-        editable
-        busy={coverBusy}
-        onAdd={() =>
-          void pickImage().then(async (uri) => {
-            if (!uri) return;
-            setCoverBusy(true);
-            try {
-              const url = await uploadImage('avatars', uri, user.id);
-              await saveProfile({ coverUrls: [...(user.coverUrls ?? []), url].slice(0, MAX_COVERS) });
-              showToast('Foto de portada agregada', 'success');
-            } catch {
-              showToast('No se pudo subir la foto', 'error');
-            } finally {
-              setCoverBusy(false);
-            }
-          })
+        right={
+          <>
+            <IconButton icon="create" size={38} label="Editar perfil" onPress={() => router.push('/profile/edit')} style={styles.glassBtn} />
+            <IconButton icon="settings" size={38} label="Ajustes" onPress={() => router.push('/profile/settings')} style={styles.glassBtn} />
+          </>
         }
-        onRemove={(i) => void saveProfile({ coverUrls: (user.coverUrls ?? []).filter((_, k) => k !== i) })}
-      />
-      <View style={styles.head}>
-        <Avatar uri={user.avatarUrl} size={88} frameId={user.frameId} />
+      >
+        <Avatar uri={user.avatarUrl} size={100} frameId={user.frameId} />
         <View style={styles.nameRow}>
-          <Text style={typography.h2}>{user.displayName}</Text>
+          <Text style={[typography.h2, styles.shadowText]}>{user.displayName}</Text>
           <CountryFlag code={user.country} />
         </View>
-        <Text style={typography.caption}>
-          {user.handle} · ID {user.id.slice(-8).toUpperCase()}
+        <Text style={[typography.caption, styles.shadowText]}>
+          {user.handle} · ID {shownId(user)}
         </Text>
         <View style={styles.badges}>
           <LevelBadge level={user.level} />
@@ -77,7 +60,7 @@ export default function ProfileScreen() {
           ) : null}
         </View>
         <Text style={[typography.body, styles.bio]}>{user.bio}</Text>
-      </View>
+      </ProfileHero>
 
       <View style={styles.stats}>
         <Pressable style={styles.stat} onPress={() => router.push('/profile/connections?tab=followers')}>
@@ -147,6 +130,8 @@ const styles = StyleSheet.create({
   supportBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(56,189,248,0.18)', borderWidth: 1, borderColor: 'rgba(56,189,248,0.5)' },
   supportText: { color: '#7DD3FC', fontSize: 11, fontWeight: '800' },
   head: { alignItems: 'center', gap: 6 },
+  shadowText: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  glassBtn: { backgroundColor: 'rgba(0,0,0,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   badges: { flexDirection: 'row', gap: 6 },
   bio: { textAlign: 'center', color: colors.textSecondary },
