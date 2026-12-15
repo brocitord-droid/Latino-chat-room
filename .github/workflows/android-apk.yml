@@ -34,8 +34,11 @@ jobs:
 
       - name: Claves de Supabase (desde los secretos del repositorio)
         run: |
-          echo "EXPO_PUBLIC_SUPABASE_URL=${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}" >> .env
+          echo "EXPO_PUBLIC_SUPABASE_URL=${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://msubskfhoshjblmxwthx.supabase.co' }}" >> .env
           echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}" >> .env
+          # Si falta alguna clave, la app saldría en "Modo demo": mejor fallar aquí.
+          grep -q '^EXPO_PUBLIC_SUPABASE_URL=https://' .env || { echo "Falta la URL de Supabase"; exit 1; }
+          grep -q '^EXPO_PUBLIC_SUPABASE_ANON_KEY=.\+' .env || { echo "Falta la clave de Supabase"; exit 1; }
 
       - name: Instalar dependencias
         run: npm ci
