@@ -29,7 +29,7 @@ export const MessageActionSheet = ({
   const isOther = !!m?.user && m.user.id !== meId;
   const actions: Action[] = m
     ? [
-        ...(m.kind === 'text' || m.kind === 'gift' ? [{ icon: 'arrow-undo' as const, label: 'Responder', onPress: () => onReply(m) }] : []),
+        ...(m.kind === 'text' || m.kind === 'gift' || m.kind === 'image' ? [{ icon: 'arrow-undo' as const, label: 'Responder', onPress: () => onReply(m) }] : []),
         ...(m.kind === 'text' ? [{ icon: 'language' as const, label: 'Traducir', onPress: () => onTranslate(m) }] : []),
         ...(isOther ? [{ icon: 'person' as const, label: 'Ver usuario', onPress: () => onViewUser(m) }] : []),
         ...(isOther ? [{ icon: 'flag' as const, label: 'Reportar', danger: true, onPress: () => onReport(m) }] : []),

@@ -14,10 +14,10 @@ export interface GameInfo {
 
 // Nota: "UNO" es marca registrada de Mattel. Cambia el nombre antes de publicar en las tiendas.
 export const GAMES: GameInfo[] = [
-  { id: 'parchis', name: 'Parchís', emoji: '🎲', description: 'Parchís latino con 2 dados contra 3 rivales.', players: '4 jugadores', multiplier: 3.5, drawRefunds: false },
-  { id: 'domino', name: 'Dominó', emoji: '🁫', description: 'Dominó en parejas a 200 puntos.', players: '2 parejas', multiplier: 1.9, drawRefunds: false },
-  { id: 'uno', name: 'UNO', emoji: '🃏', description: 'Cartas de colores: el primero en quedarse sin cartas gana.', players: '4 jugadores', multiplier: 3.5, drawRefunds: false },
-  { id: 'ajedrez', name: 'Ajedrez', emoji: '♟️', description: 'Ajedrez contra la máquina. En tablas se devuelve la entrada.', players: '1 vs máquina', multiplier: 1.9, drawRefunds: true },
+  { id: 'parchis', name: 'Parchís', emoji: '🎲', description: 'Parchís latino con 2 dados. De 2 a 4 jugadores.', players: '2 a 4 jugadores', multiplier: 3.5, drawRefunds: false },
+  { id: 'domino', name: 'Dominó', emoji: '🁫', description: 'Una mano: gana quien domine o sume menos en tranque.', players: '2 a 4 jugadores', multiplier: 1.9, drawRefunds: false },
+  { id: 'uno', name: 'UNO', emoji: '🃏', description: 'Cartas de colores: el primero en quedarse sin cartas gana.', players: '2 a 4 jugadores', multiplier: 3.5, drawRefunds: false },
+  { id: 'ajedrez', name: 'Ajedrez', emoji: '♟️', description: 'Blancas contra negras. En tablas se devuelve la entrada.', players: '2 jugadores', multiplier: 1.9, drawRefunds: true },
 ];
 
 export const gameInfo = (id: GameId): GameInfo => GAMES.find((g) => g.id === id) ?? GAMES[0];
@@ -51,3 +51,11 @@ export const GAME_COMPACT: Record<GameId, { css: string; extra: number }> = {
   domino: { extra: 222, css: COMPACT_BASE + '.mesa{width:min(100%,calc(100dvh - 222px))!important}' },
   uno: { extra: 234, css: COMPACT_BASE + '.mesa{width:min(100%,calc(100dvh - 234px))!important}' },
 };
+
+/** Jugadores posibles por juego: ajedrez solo 2. */
+export const PLAYER_OPTIONS: Record<GameId, number[]> = { parchis: [2, 3, 4], domino: [2, 3, 4], uno: [2, 3, 4], ajedrez: [2] };
+/** El ganador se lleva el bote menos la comisión de la casa. */
+export const HOUSE_FEE = 0.1;
+export const potPrize = (entry: number, players: number): number => Math.floor(entry * players * (1 - HOUSE_FEE));
+/** Si un jugador no juega en este tiempo, el juego mueve por él. */
+export const TURN_SECONDS = 30;

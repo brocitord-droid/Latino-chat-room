@@ -14,6 +14,8 @@ import type { GameMessage, WalletReplyPayload } from '@/services/gameService';
 export interface GameWebViewHandle {
   reply: (payload: WalletReplyPayload) => void;
   setBalance: (balance: number) => void;
+  /** Mensaje multijugador para el juego (jugada, intento o cambio de conductor). */
+  mp: (payload: unknown) => void;
 }
 
 interface GameWebViewProps {
@@ -65,6 +67,7 @@ export const GameWebView = forwardRef<GameWebViewHandle, GameWebViewProps>(({ ht
   useImperativeHandle(ref, () => ({
     reply: (payload) => run(`window.WalletReply && window.WalletReply(${JSON.stringify(payload)})`),
     setBalance: (balance) => run(`window.setBalance && window.setBalance(${Math.floor(balance)})`),
+    mp: (payload) => run(`window.MPReceive && window.MPReceive(${JSON.stringify(payload)})`),
   }));
 
   // Web: escuchar los postMessage del iframe.

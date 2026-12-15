@@ -8,7 +8,7 @@ import { supabase } from './supabase';
 /** Mensaje que envía un juego (ver games/LEEME-INTEGRACION.md). */
 export interface GameMessage {
   source?: string;
-  type: 'wallet:get' | 'wallet:debit' | 'wallet:credit' | 'partida:inicio' | 'partida:fin';
+  type: 'wallet:get' | 'wallet:debit' | 'wallet:credit' | 'partida:inicio' | 'partida:fin' | 'mp:commit' | 'mp:intent' | 'mp:result';
   game?: string;
   id?: string;
   amount?: number;
@@ -16,6 +16,11 @@ export interface GameMessage {
   entrada?: number;
   resultado?: 'win' | 'lose' | 'draw';
   premio?: number;
+  // Multijugador
+  seq?: number;
+  action?: unknown;
+  winnerSeat?: number | null;
+  winnerId?: string | null;
 }
 
 export interface WalletReplyPayload {

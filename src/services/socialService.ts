@@ -228,7 +228,7 @@ export const fetchFamilies = async (): Promise<Family[]> => {
 };
 
 /** Sube una imagen local a Storage y devuelve su URL pública (en mock devuelve la URI local). */
-export const uploadImage = async (bucket: 'avatars' | 'moments' | 'families', localUri: string, ownerId: string): Promise<string> => {
+export const uploadImage = async (bucket: 'avatars' | 'moments' | 'families' | 'rooms' | 'chat', localUri: string, ownerId: string): Promise<string> => {
   if (!supabase) return localUri;
   const path = `${ownerId}/${Date.now()}.jpg`;
   const file = await fetch(localUri).then((r) => r.arrayBuffer());

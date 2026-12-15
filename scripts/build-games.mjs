@@ -23,6 +23,8 @@ const ASSET = /[A-Za-z0-9_-]+\.(?:webp|jpe?g|png)/g;
 const DYNAMIC_ASSET = /[A-Za-z0-9_-]*\$\{[^{}`"'\s]+\}(?:[A-Za-z0-9_-]|\$\{[^{}`"'\s]+\})*\.(?:webp|jpe?g|png)/g;
 
 const games = readdirSync(gamesDir).filter((d) => statSync(join(gamesDir, d)).isDirectory());
+// Multijugador compartido por todos los juegos (games/_mp.js).
+const MP_JS = readFileSync(join(gamesDir, '_mp.js'), 'utf8');
 const ids = [];
 
 for (const id of games) {
@@ -42,7 +44,7 @@ for (const id of games) {
   // 3) Configuración inyectada por la app en lugar de location.search
   html = html.split('new URLSearchParams(location.search)').join('new URLSearchParams(window.__GAME_QUERY__||location.search)');
 
-  const boot = `<script>window.__ASSETS__=${JSON.stringify(assets)};window.__asset=function(n){return window.__ASSETS__[n]||n};</script>`;
+  const boot = `<script>window.__ASSETS__=${JSON.stringify(assets)};window.__asset=function(n){return window.__ASSETS__[n]||n};</script><script>${MP_JS.replace(/<\/script/gi, '<\\/script')}</script>`;
   html = html.replace(/<head>/i, `<head>${boot}`);
 
   const out = `// ARCHIVO GENERADO por scripts/build-games.mjs a partir de games/${id}/. No lo edites a mano.\n` +

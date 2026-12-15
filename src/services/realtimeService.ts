@@ -144,6 +144,14 @@ class MockRoomChannel implements RoomChannel {
   async send(event: RoomEvent): Promise<void> {
     // Simula la latencia de red y el "eco" de broadcast.self.
     setTimeout(() => this.bus.emit('event', event), 60);
+    // Demo: cuando se abre una mesa de juego, otros usuarios de la sala se unen solos (dejando un lugar para ti).
+    if (event.type === 'game' && event.state.table?.status === 'lobby' && event.state.table.players.length === 0) {
+      const t = event.state.table;
+      const bots = this.members.filter((m) => m.user.id !== this.me?.id).map((m) => m.user).slice(0, t.maxPlayers - 1);
+      bots.forEach((user, k) =>
+        setTimeout(() => this.bus.emit('event', { type: 'game_join', sessionId: t.sessionId, user }), 1400 * (k + 1)),
+      );
+    }
     // Demo: a veces alguien de la sala responde a lo que escribes.
     if (event.type === 'chat' && event.message.user?.id === this.me?.id && Math.random() < 0.6) {
       const bots = this.members.filter((m) => m.user.id !== this.me?.id).map((m) => m.user);

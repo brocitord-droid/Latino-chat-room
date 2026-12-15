@@ -20,7 +20,8 @@ const missing = new Set(OPTIONAL_NATIVE_SDKS.filter((name) => !isInstalled(name)
 const upstreamResolve = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  if (missing.has(moduleName)) {
+  // En web no existen los SDK nativos de RTC: módulo vacío (la web usa el modo mock).
+  if (missing.has(moduleName) || (platform === 'web' && OPTIONAL_NATIVE_SDKS.includes(moduleName))) {
     return { type: 'empty' };
   }
   if (upstreamResolve) {

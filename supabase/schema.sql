@@ -1637,3 +1637,207 @@ revoke execute on function public.my_team_role(), public.is_platform_admin() fro
 grant execute on function public.is_room_host(uuid), public.is_room_staff(uuid), public.is_banned_from_room(uuid),
   public.is_blocked_between(uuid, uuid), public.is_conversation_member(uuid), public.is_team() to authenticated;
 revoke all on public.game_wallet_ops from anon, authenticated;
+
+-- =====================================================================
+-- Logo en la sala de reportes · fondo de sala · fotos en el chat
+-- =====================================================================
+update public.rooms set cover_url = 'house://logo' where id = '00000000-0000-0000-0000-000000000111';
+alter table public.rooms add column if not exists background_url text check (char_length(background_url) <= 500);
+alter table public.rooms add column if not exists allow_photos boolean not null default false;
+create or replace function public.protect_house_room() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.is_house then raise exception 'house_room_cannot_be_deleted'; end if;
+    return old;
+  end if;
+  if old.is_house then
+    if new.is_house is distinct from true or new.kind is distinct from old.kind or new.host_id is distinct from old.host_id then
+      raise exception 'house_room_identity_locked';
+    end if;
+    if new.is_closed then raise exception 'house_room_always_open'; end if;
+    if (new.seat_count, new.mode, new.cover_url, new.announcement, new.title, new.seat_theme, new.background_url, new.allow_photos)
+       is distinct from (old.seat_count, old.mode, old.cover_url, old.announcement, old.title, old.seat_theme, old.background_url, old.allow_photos)
+       and not public.is_platform_admin()
+       and auth.uid() is not null then
+      raise exception 'only_owner_or_admin';
+    end if;
+  elsif new.is_house and not old.is_house then
+    raise exception 'house_room_identity_locked';
+  end if;
+  return new;
+end $$;
+create or replace function public.protect_room_style() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.is_house or auth.uid() is null then return new; end if;
+  if (new.background_url, new.allow_photos) is distinct from (old.background_url, old.allow_photos)
+     and auth.uid() is distinct from old.host_id then
+    raise exception 'only_host_can_change_style';
+  end if;
+  return new;
+end $$;
+drop trigger if exists rooms_style_trg on public.rooms;
+create trigger rooms_style_trg before update of background_url, allow_photos on public.rooms
+  for each row execute function public.protect_room_style();
+revoke execute on function public.protect_room_style() from public, anon, authenticated;
+alter table public.chat_messages drop constraint if exists chat_messages_kind_check;
+alter table public.chat_messages add constraint chat_messages_kind_check
+  check (kind in ('text', 'gift', 'system', 'join', 'pk', 'moderation', 'image'));
+alter table public.chat_messages add column if not exists image_url text check (char_length(image_url) <= 500);
+drop policy if exists "chat_insert_photo_allowed" on public.chat_messages;
+create policy "chat_insert_photo_allowed" on public.chat_messages as restrictive for insert to authenticated
+  with check (kind <> 'image' or public.is_room_staff(room_id) or exists (select 1 from public.rooms r where r.id = room_id and r.allow_photos));
+insert into storage.buckets (id, name, public) values ('rooms', 'rooms', true) on conflict (id) do nothing;
+insert into storage.buckets (id, name, public) values ('chat', 'chat', true) on conflict (id) do nothing;
+drop policy if exists "media_read" on storage.objects;
+create policy "media_read" on storage.objects for select using (bucket_id in ('moments', 'avatars', 'families', 'rooms', 'chat'));
+drop policy if exists "media_upload_own_folder" on storage.objects;
+create policy "media_upload_own_folder" on storage.objects for insert to authenticated
+  with check (bucket_id in ('moments', 'avatars', 'families', 'rooms', 'chat') and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "media_delete_own" on storage.objects;
+create policy "media_delete_own" on storage.objects for delete to authenticated
+  using (bucket_id in ('moments', 'avatars', 'families', 'rooms', 'chat') and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- =====================================================================
+-- Mesas de juego multijugador (Parchís, Dominó y UNO de 2 a 4; Ajedrez 2)
+-- Solo se unen usuarios sentados en un asiento; el anfitrión/administradores abren e inician.
+-- El ganador cobra el bote menos 10%; en empate se devuelven las entradas.
+-- El pago ocurre cuando la mayoría de los jugadores reporta el mismo ganador.
+-- =====================================================================
+create table if not exists public.game_sessions (
+  id          uuid primary key default gen_random_uuid(),
+  room_id     uuid not null references public.rooms (id) on delete cascade,
+  game        text not null check (game in ('parchis', 'domino', 'uno', 'ajedrez')),
+  max_players int  not null check (max_players between 2 and 4),
+  entry       int  not null default 0 check (entry >= 0 and entry <= 100000),
+  status      text not null default 'lobby' check (status in ('lobby', 'playing', 'finished', 'cancelled')),
+  players     uuid[] not null default '{}',
+  seed        int,
+  winner      uuid references public.profiles (id) on delete set null,
+  created_by  uuid references public.profiles (id) on delete set null,
+  created_at  timestamptz not null default now(),
+  started_at  timestamptz,
+  finished_at timestamptz,
+  constraint game_sessions_chess_two check (game <> 'ajedrez' or max_players = 2)
+);
+create index if not exists game_sessions_room_idx on public.game_sessions (room_id, created_at desc);
+create table if not exists public.game_session_reports (
+  session_id uuid not null references public.game_sessions (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  winner     uuid,
+  created_at timestamptz not null default now(),
+  primary key (session_id, user_id)
+);
+alter table public.game_sessions enable row level security;
+alter table public.game_session_reports enable row level security;
+drop policy if exists "game_sessions_select" on public.game_sessions;
+create policy "game_sessions_select" on public.game_sessions for select to authenticated using (true);
+revoke insert, update, delete on public.game_sessions, public.game_session_reports from anon, authenticated;
+
+create or replace function public._game_refund_all(p_s public.game_sessions)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_s.entry > 0 and coalesce(array_length(p_s.players, 1), 0) > 0 then
+    update public.wallets set coins = coins + p_s.entry, updated_at = now() where user_id = any (p_s.players);
+    insert into public.transactions (user_id, type, amount, currency, description)
+    select u, 'mission', p_s.entry, 'coins', 'Devolución de entrada de ' || p_s.game from unnest(p_s.players) as u;
+  end if;
+end $$;
+
+create or replace function public.game_session_open(p_room_id uuid, p_game text, p_max_players int, p_entry int)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_id uuid; v_old public.game_sessions;
+begin
+  if not public.is_room_staff(p_room_id) then raise exception 'only_staff'; end if;
+  if p_game = 'ajedrez' then p_max_players := 2; end if;
+  for v_old in select * from public.game_sessions where room_id = p_room_id and status in ('lobby', 'playing') for update loop
+    perform public._game_refund_all(v_old);
+    update public.game_sessions set status = 'cancelled', finished_at = now() where id = v_old.id;
+  end loop;
+  insert into public.game_sessions (room_id, game, max_players, entry, created_by)
+  values (p_room_id, p_game, p_max_players, greatest(p_entry, 0), auth.uid()) returning id into v_id;
+  update public.rooms set active_game = p_game where id = p_room_id;
+  return v_id;
+end $$;
+
+create or replace function public.game_session_join(p_session_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid(); v_s public.game_sessions;
+begin
+  select * into v_s from public.game_sessions where id = p_session_id for update;
+  if not found or v_s.status <> 'lobby' then raise exception 'not_in_lobby'; end if;
+  if v_user = any (v_s.players) then raise exception 'already_joined'; end if;
+  if coalesce(array_length(v_s.players, 1), 0) >= v_s.max_players then raise exception 'table_full'; end if;
+  if not exists (select 1 from public.room_seats where room_id = v_s.room_id and user_id = v_user) then raise exception 'not_seated'; end if;
+  if v_s.entry > 0 then
+    update public.wallets set coins = coins - v_s.entry, updated_at = now() where user_id = v_user and coins >= v_s.entry;
+    if not found then raise exception 'insufficient_coins'; end if;
+    insert into public.transactions (user_id, type, amount, currency, description) values (v_user, 'store', -v_s.entry, 'coins', 'Entrada de ' || v_s.game);
+  end if;
+  update public.game_sessions set players = players || v_user where id = p_session_id;
+end $$;
+
+create or replace function public.game_session_leave(p_session_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid(); v_s public.game_sessions;
+begin
+  select * into v_s from public.game_sessions where id = p_session_id for update;
+  if not found or v_s.status <> 'lobby' or not (v_user = any (v_s.players)) then raise exception 'not_in_lobby'; end if;
+  update public.game_sessions set players = array_remove(players, v_user) where id = p_session_id;
+  if v_s.entry > 0 then
+    update public.wallets set coins = coins + v_s.entry, updated_at = now() where user_id = v_user;
+    insert into public.transactions (user_id, type, amount, currency, description) values (v_user, 'mission', v_s.entry, 'coins', 'Devolución de entrada de ' || v_s.game);
+  end if;
+end $$;
+
+create or replace function public.game_session_start(p_session_id uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare v_s public.game_sessions; v_seed int := (random() * 2147483646)::int + 1;
+begin
+  select * into v_s from public.game_sessions where id = p_session_id for update;
+  if not found or v_s.status <> 'lobby' then raise exception 'not_in_lobby'; end if;
+  if not public.is_room_staff(v_s.room_id) then raise exception 'only_staff'; end if;
+  if coalesce(array_length(v_s.players, 1), 0) < 2 then raise exception 'need_two_players'; end if;
+  update public.game_sessions set status = 'playing', seed = v_seed, started_at = now() where id = p_session_id;
+  return v_seed;
+end $$;
+
+create or replace function public.game_session_cancel(p_session_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_s public.game_sessions;
+begin
+  select * into v_s from public.game_sessions where id = p_session_id for update;
+  if not found or v_s.status not in ('lobby', 'playing') then return; end if;
+  if not public.is_room_staff(v_s.room_id) then raise exception 'only_staff'; end if;
+  perform public._game_refund_all(v_s);
+  update public.game_sessions set status = 'cancelled', finished_at = now() where id = p_session_id;
+end $$;
+
+create or replace function public.game_session_report(p_session_id uuid, p_winner uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid(); v_s public.game_sessions; v_n int; v_votes int; v_prize int;
+begin
+  select * into v_s from public.game_sessions where id = p_session_id for update;
+  if not found or v_s.status <> 'playing' then return 'closed'; end if;
+  if not (v_user = any (v_s.players)) then raise exception 'not_player'; end if;
+  if p_winner is not null and not (p_winner = any (v_s.players)) then raise exception 'invalid_winner'; end if;
+  insert into public.game_session_reports (session_id, user_id, winner) values (p_session_id, v_user, p_winner)
+  on conflict (session_id, user_id) do update set winner = excluded.winner, created_at = now();
+  v_n := array_length(v_s.players, 1);
+  select count(*) into v_votes from public.game_session_reports where session_id = p_session_id and winner is not distinct from p_winner;
+  if v_votes < (v_n / 2) + 1 then return 'waiting'; end if;
+  if p_winner is null then
+    perform public._game_refund_all(v_s);
+  elsif v_s.entry > 0 then
+    v_prize := floor(v_s.entry * v_n * 0.9);
+    update public.wallets set coins = coins + v_prize, updated_at = now() where user_id = p_winner;
+    insert into public.transactions (user_id, type, amount, currency, description) values (p_winner, 'mission', v_prize, 'coins', 'Premio de ' || v_s.game);
+  end if;
+  update public.game_sessions set status = 'finished', winner = p_winner, finished_at = now() where id = p_session_id;
+  return 'paid';
+end $$;
+
+revoke execute on function public._game_refund_all(public.game_sessions) from public, anon, authenticated;
+grant execute on function public.game_session_open(uuid, text, int, int), public.game_session_join(uuid), public.game_session_leave(uuid),
+  public.game_session_start(uuid), public.game_session_cancel(uuid), public.game_session_report(uuid, uuid) to authenticated;

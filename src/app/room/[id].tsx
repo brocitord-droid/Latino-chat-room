@@ -6,14 +6,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GameBanner, GamePickerSheet } from '@/components/games/GameControls';
-import { GamePanel } from '@/components/games/GamePanel';
+import { GameLobby, GamePickerSheet } from '@/components/games/GameControls';
+import { GameTablePanel } from '@/components/games/GameTablePanel';
 import { ReportModal } from '@/components/profile/ReportModal';
 import { CameraGrid } from '@/components/room/CameraGrid';
 import { ChatPanel } from '@/components/room/ChatPanel';
 import { DjSheet } from '@/components/room/DjSheet';
 import { GiftAnimationLayer } from '@/components/room/GiftAnimationLayer';
 import { GiftSheet } from '@/components/room/GiftSheet';
+import { pickImage } from '@/services/deviceService';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
 import { HelpReportSheet } from '@/components/room/HelpReportSheet';
 import { MessageActionSheet } from '@/components/room/MessageActionSheet';
@@ -31,7 +32,7 @@ import { useRoom } from '@/hooks/useRoom';
 import { useRtcState } from '@/hooks/useRtcState';
 import { TEXTURES } from '@/constants/textures';
 import { colors, radius } from '@/theme';
-import type { ChatMessage, GameId, PublicUser, RoomRole, Seat } from '@/types';
+import type { ChatMessage, PublicUser, RoomRole, Seat } from '@/types';
 
 type SheetName =
   | 'gift'
@@ -65,20 +66,25 @@ export default function RoomScreen() {
   const [menuMessage, setMenuMessage] = useState<ChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [reportTarget, setReportTarget] = useState<{ user: PublicUser; messageId?: string } | null>(null);
-  // Juego que el usuario tiene abierto (y entradas con las que lo abrió).
-  // Juego cargado en el panel de la sala. `key` identifica cada activación del anfitrión.
-  const [playing, setPlaying] = useState<{ gameId: GameId; entries: number[]; key: string } | null>(null);
+  // Partida multijugador abierta en pantalla (jugadores y espectadores).
+  const [viewSession, setViewSession] = useState<string | null>(null);
   const [gameMinimized, setGameMinimized] = useState(false);
-  const [dismissedGameKey, setDismissedGameKey] = useState<string | null>(null);
-  const roomGame = state.room?.game;
-  const roomGameKey = roomGame?.gameId ? `${roomGame.gameId}-${roomGame.openedAt ?? 0}` : null;
+  const roomTable = state.room?.game.table ?? null;
+  const tableKey = roomTable ? `${roomTable.sessionId}-${roomTable.status}` : null;
 
-  // Cuando el anfitrión activa un juego, se abre solo dentro de la sala (salvo que el usuario lo haya cerrado).
+  // Al empezar la partida, se abre sola para los jugadores. Si la mesa se cierra o cambia, se cierra la vista.
   useEffect(() => {
-    if (!roomGame?.gameId || !roomGameKey || playing || dismissedGameKey === roomGameKey) return;
-    setPlaying({ gameId: roomGame.gameId, entries: roomGame.entries, key: roomGameKey });
-    setGameMinimized(false);
-  }, [roomGame, roomGameKey, playing, dismissedGameKey]);
+    if (!roomTable || roomTable.status === 'cancelled') {
+      setViewSession(null);
+      return;
+    }
+    if (viewSession && viewSession !== roomTable.sessionId) setViewSession(null);
+    if (roomTable.status === 'playing' && me && roomTable.players.some((p) => p.id === me.id) && viewSession !== roomTable.sessionId) {
+      setViewSession(roomTable.sessionId);
+      setGameMinimized(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableKey]);
 
   const { room, seats } = state;
   const mySeat = mySeatIndex !== null ? seats[mySeatIndex] : null;
@@ -126,17 +132,9 @@ export default function RoomScreen() {
 
   const isHost = myRole === 'host';
   const activeGame = room.game;
-
-  /** Solo se puede jugar si el anfitrión o un moderador activó un juego. */
-  const openGame = () => {
-    if (!activeGame.gameId) {
-      showToast('Solo el anfitrión o un moderador puede activar un juego en esta sala.', 'info');
-      return;
-    }
-    setSheet(null);
-    setGameMinimized(false);
-    if (!playing && roomGameKey) setPlaying({ gameId: activeGame.gameId, entries: activeGame.entries, key: roomGameKey });
-  };
+  const table = activeGame.table ?? null;
+  const showTable = !!table && !!activeGame.gameId && viewSession === table.sessionId && (table.status === 'playing' || table.status === 'finished');
+  const presentIds = state.members.map((m) => m.user.id);
   const recipients: PublicUser[] = [room.host, ...seats.filter((s) => s.user && s.user.id !== room.host.id).map((s) => s.user!)].filter(
     (u) => u.id !== me.id,
   );
@@ -177,7 +175,7 @@ export default function RoomScreen() {
 
   const isVertical = room.mode === 'vertical_live';
   const isReports = room.kind === 'reports';
-  const gameOpen = !!playing && !gameMinimized;
+  const gameOpen = showTable && !gameMinimized;
   const hostSeat = seats[0];
 
   return (
@@ -188,6 +186,11 @@ export default function RoomScreen() {
         <View style={StyleSheet.absoluteFill}>
           <RtcVideoView roomId={room.id} user={hostSeat.user} isLocal={hostSeat.user.id === me.id} cameraOn={hostSeat.cameraOn || hostSeat.user.id !== me.id} />
           <LinearGradient colors={['rgba(0,0,0,0.45)', 'transparent', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
+        </View>
+      ) : room.backgroundUrl ? (
+        <View style={StyleSheet.absoluteFill}>
+          <Image source={{ uri: room.backgroundUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <LinearGradient colors={['rgba(5,2,12,0.45)', 'rgba(5,2,12,0.15)', 'rgba(5,2,12,0.75)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
         </View>
       ) : (
         <>
@@ -227,7 +230,22 @@ export default function RoomScreen() {
             onDeny={() => void actions.denyScreenShare()}
             onStop={() => void actions.stopScreenShare()}
           />
-          {!playing || gameMinimized ? <GameBanner game={activeGame} onPlay={openGame} /> : null}
+          <GameLobby
+            game={activeGame}
+            meId={me.id}
+            seated={!!mySeat}
+            canManage={canModerate}
+            viewing={showTable && !gameMinimized}
+            onJoin={() => void actions.joinGameTable().then(toast)}
+            onLeave={() => void actions.leaveGameTable()}
+            onStart={() => void actions.startGameTable().then(toast)}
+            onClose={() => void actions.closeGameTable()}
+            onWatch={() => {
+              if (table) setViewSession(table.sessionId);
+              setGameMinimized(false);
+            }}
+            onNewTable={() => setSheet('games')}
+          />
           {state.dj.isPlaying && state.dj.queue[state.dj.currentIndex] ? (
             <Pressable style={styles.djPill} onPress={() => setSheet('dj')}>
               <Ionicons name="musical-notes" size={13} color={colors.gold} />
@@ -245,20 +263,23 @@ export default function RoomScreen() {
             <View style={styles.flex} />
           )}
 
-          {playing ? (
-            <GamePanel
-              key={playing.key}
-              roomId={room.id}
-              gameId={playing.gameId}
-              entries={playing.entries}
+          {showTable && table && activeGame.gameId ? (
+            <GameTablePanel
+              key={table.sessionId}
+              gameId={activeGame.gameId}
+              table={table}
+              me={me}
+              presentIds={presentIds}
               minimized={gameMinimized}
-              closedByHost={roomGameKey !== playing.key}
               onMinimize={() => setGameMinimized(true)}
-              onExit={() => {
-                setDismissedGameKey(playing.key);
-                setPlaying(null);
-              }}
-              onFinished={(g, m) => void actions.reportGameResult(g, m.result, m.entry, m.prize)}
+              onExit={() => setViewSession(null)}
+              onResult={(winnerId) =>
+                void actions.finishGameTable(winnerId).then((paid) => {
+                  if (winnerId === me.id) showToast(paid ? `¡Ganaste ${paid.toLocaleString()} 🪙! 🏆` : '¡Ganaste! 🏆', 'success');
+                  else if (winnerId === null && paid) showToast(`Empate: te devolvimos ${paid.toLocaleString()} 🪙`, 'info');
+                })
+              }
+              sendMp={(e) => void actions.sendGameMp(e)}
             />
           ) : null}
 
@@ -295,6 +316,19 @@ export default function RoomScreen() {
               setSheet('gift');
             }}
             onMore={() => setSheet('more')}
+            onPhoto={
+              room.allowPhotos || canModerate
+                ? () =>
+                    void pickImage().then((uri) => {
+                      if (!uri) return;
+                      showToast('Enviando foto…', 'info');
+                      void actions.sendPhoto(uri, replyTo ?? undefined).then((r) => {
+                        if (!r.ok) showToast(r.error ?? 'No se pudo enviar', 'error');
+                        setReplyTo(null);
+                      });
+                    })
+                : undefined
+            }
             onLeaveSeat={() => void actions.leaveSeat()}
             unreadBadge={isHost && state.screenShare.status === 'requested' ? 1 : undefined}
           />
@@ -402,11 +436,39 @@ export default function RoomScreen() {
             icon: 'game-controller',
             title: canModerate ? 'Juegos de la sala' : 'Juegos',
             subtitle: activeGame.gameId
-              ? 'Hay un juego activo: toca para jugar'
+              ? 'Hay una mesa abierta debajo de los asientos'
               : canModerate
-                ? 'Activa Parchís, Dominó, UNO o Ajedrez'
-                : 'Solo el anfitrión o un moderador puede activarlos',
+                ? 'Abre una mesa de Parchís, Dominó, UNO o Ajedrez'
+                : 'Solo el anfitrión o un administrador puede abrir una mesa',
             onPress: () => setTimeout(() => setSheet('games'), 250),
+          },
+          {
+            icon: 'image',
+            title: 'Fondo de la sala',
+            subtitle: room.backgroundUrl ? 'Cambiar o quitar el fondo' : 'Pon una foto de fondo para todos',
+            hidden: !canConfigure,
+            onPress: () =>
+              setTimeout(() => {
+                const choose = () =>
+                  void pickImage().then((uri) => {
+                    if (!uri) return;
+                    showToast('Subiendo fondo…', 'info');
+                    void actions.setBackground(uri).then(toast);
+                  });
+                if (!room.backgroundUrl || Platform.OS === 'web') return choose();
+                Alert.alert('Fondo de la sala', '¿Qué quieres hacer?', [
+                  { text: 'Cancelar', style: 'cancel' },
+                  { text: 'Quitar fondo', style: 'destructive', onPress: () => void actions.setBackground(null).then(toast) },
+                  { text: 'Elegir otra foto', onPress: choose },
+                ]);
+              }, 250),
+          },
+          {
+            icon: room.allowPhotos ? 'images' : 'image-outline',
+            title: room.allowPhotos ? 'Fotos en el chat: activadas' : 'Fotos en el chat: desactivadas',
+            subtitle: room.allowPhotos ? 'Toca para que nadie pueda enviar fotos' : 'Toca para dejar que todos envíen fotos',
+            hidden: !canConfigure,
+            onPress: () => void actions.setAllowPhotos(!room.allowPhotos),
           },
           {
             icon: 'color-palette',
@@ -480,9 +542,8 @@ export default function RoomScreen() {
         onClose={() => setSheet(null)}
         game={activeGame}
         canManage={canModerate}
-        onActivate={(g, entries) => void actions.activateGame(g, entries).then(toast)}
-        onDeactivate={() => void actions.deactivateGame()}
-        onPlay={openGame}
+        onOpenTable={(g, n, entry) => void actions.openGameTable(g, n, entry).then(toast)}
+        onCloseTable={() => void actions.closeGameTable()}
       />
       <MessageActionSheet
         message={menuMessage}

@@ -166,3 +166,15 @@ export const purchaseSeatTheme = async (themeId: SeatThemeId): Promise<{ ok: tru
   appStore.setState((s) => ({ ownedSeatThemes: { ...s.ownedSeatThemes, [themeId]: new Date(expiresAt).toISOString() } }));
   return { ok: true, expiresAt };
 };
+
+/** Con Supabase, el saldo real está en el servidor: lo copia al dispositivo. */
+export const syncWalletFromServer = async (): Promise<void> => {
+  if (!supabase) return;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return;
+  const { data } = await supabase.from('wallets').select('coins, diamonds, total_recharged').eq('user_id', auth.user.id).maybeSingle();
+  if (!data) return;
+  appStore.setState({
+    wallet: { coins: Number(data.coins), diamonds: Number(data.diamonds), totalRecharged: Number(data.total_recharged) },
+  });
+};

@@ -20,6 +20,8 @@ interface RoomControlsProps {
   onExpressions: () => void;
   onGift: () => void;
   onMore: () => void;
+  /** Botón de foto (solo si el anfitrión permite fotos). */
+  onPhoto?: () => void;
   onLeaveSeat: () => void;
   unreadBadge?: number;
   /** Mensaje al que se está respondiendo. */
@@ -41,6 +43,7 @@ export const RoomControls = ({
   onExpressions,
   onGift,
   onMore,
+  onPhoto,
   onLeaveSeat,
   unreadBadge,
   replyTo,
@@ -108,6 +111,7 @@ export const RoomControls = ({
           {showCamera && cameraOn ? <IconButton icon="camera-reverse" label="Cambiar cámara" onPress={onSwitchCamera} /> : null}
         </>
       ) : null}
+      {onPhoto ? <IconButton icon="image" label="Enviar foto" onPress={onPhoto} /> : null}
       <IconButton icon="happy" label="Expresiones" onPress={onExpressions} />
       <View style={styles.giftHolder}>
         <PulseRing size={40} color={colors.gold} />

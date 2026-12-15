@@ -2,134 +2,214 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Chip, GlassView, Sheet } from '@/components/ui';
-import { DEFAULT_ENTRIES, ENTRY_OPTIONS, GAMES, gameInfo } from '@/constants/games';
+import { Avatar, Button, Chip, Sheet } from '@/components/ui';
+import { ENTRY_OPTIONS, GAMES, PLAYER_OPTIONS, gameInfo, potPrize } from '@/constants/games';
 import { colors, radius, typography } from '@/theme';
-import type { GameId, RoomGameState } from '@/types';
+import type { GameId, PublicUser, RoomGameState } from '@/types';
 
-// ======================== Banner del juego activo ========================
+// ======================== Mesa del juego (debajo de los asientos) ========================
 
-export const GameBanner = ({ game, onPlay }: { game: RoomGameState; onPlay: () => void }) => {
-  if (!game.gameId) return null;
+interface GameLobbyProps {
+  game: RoomGameState;
+  meId: string;
+  seated: boolean;
+  canManage: boolean;
+  /** La partida está abierta en pantalla. */
+  viewing: boolean;
+  onJoin: () => void;
+  onLeave: () => void;
+  onStart: () => void;
+  onClose: () => void;
+  onWatch: () => void;
+  onNewTable: () => void;
+}
+
+export const GameLobby = ({ game, meId, seated, canManage, viewing, onJoin, onLeave, onStart, onClose, onWatch, onNewTable }: GameLobbyProps) => {
+  const t = game.table;
+  if (!game.gameId || !t || t.status === 'cancelled') return null;
+  if (t.status === 'playing' && viewing) return null;
   const info = gameInfo(game.gameId);
+  const joined = t.players.some((p) => p.id === meId);
+  const full = t.players.length >= t.maxPlayers;
+  const slots: (PublicUser | null)[] = Array.from({ length: t.maxPlayers }, (_, i) => t.players[i] ?? null);
+  const winner = t.status === 'finished' ? t.players.find((p) => p.id === t.winnerId) : null;
+
+  const subtitle =
+    t.status === 'lobby'
+      ? `${t.players.length}/${t.maxPlayers} jugadores · ${t.entry ? `entrada ${t.entry.toLocaleString()} 🪙 · premio ${potPrize(t.entry, t.maxPlayers).toLocaleString()} 🪙` : 'gratis'}`
+      : t.status === 'playing'
+        ? `Partida en curso · ${t.players.map((p) => p.displayName).join(', ')}`
+        : winner
+          ? `🏆 Ganó ${winner.displayName}`
+          : '🤝 Terminó en empate';
+
   return (
-    <Pressable onPress={onPlay} accessibilityRole="button" accessibilityLabel={`Jugar ${info.name}`} style={styles.bannerWrap}>
-      <LinearGradient colors={['rgba(139,92,246,0.95)', 'rgba(217,70,239,0.85)', 'rgba(245,197,66,0.9)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.banner}>
-        <Text style={styles.bannerEmoji}>{info.emoji}</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.bannerTitle} numberOfLines={1}>
-            {info.name} está activo en la sala
-          </Text>
-          <Text style={styles.bannerSub} numberOfLines={1}>
-            Activado por {game.openedBy?.displayName ?? 'el anfitrión'} · premio ×{info.multiplier}
-          </Text>
+    <View style={styles.lobbyWrap}>
+      <LinearGradient colors={['rgba(139,92,246,0.92)', 'rgba(217,70,239,0.82)', 'rgba(245,197,66,0.85)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.lobby}>
+        <View style={styles.lobbyTop}>
+          <Text style={styles.bannerEmoji}>{info.emoji}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.bannerTitle} numberOfLines={1}>
+              Mesa de {info.name}
+            </Text>
+            <Text style={styles.bannerSub} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          </View>
         </View>
-        <View style={styles.play}>
-          <Text style={styles.playText}>Jugar</Text>
+        {t.status === 'lobby' ? (
+          <View style={styles.slots}>
+            {slots.map((p, i) => (
+              <View key={i} style={styles.slot} accessibilityLabel={p ? `Jugador ${i + 1}: ${p.displayName}` : `Lugar ${i + 1} libre`}>
+                {p ? <Avatar uri={p.avatarUrl} size={30} frameId="none" /> : <View style={styles.emptySlot}><Text style={styles.emptySlotText}>+</Text></View>}
+                <Text style={styles.slotName} numberOfLines={1}>
+                  {p ? (p.id === meId ? 'Tú' : p.displayName) : 'Libre'}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <View style={styles.lobbyActions}>
+          {t.status === 'lobby' ? (
+            joined ? (
+              <ActionPill label="Salir de la mesa" onPress={onLeave} ghost />
+            ) : full ? (
+              <Text style={styles.hint}>Mesa llena</Text>
+            ) : seated ? (
+              <ActionPill label={t.entry ? `Unirse · ${t.entry.toLocaleString()} 🪙` : 'Unirse'} onPress={onJoin} />
+            ) : (
+              <Text style={styles.hint}>Sube a un asiento para unirte</Text>
+            )
+          ) : t.status === 'playing' ? (
+            <ActionPill label={joined ? 'Volver a la partida' : 'Ver partida'} onPress={onWatch} />
+          ) : null}
+          {canManage && t.status === 'lobby' ? (
+            <ActionPill label={`Iniciar (${t.players.length})`} onPress={onStart} disabled={t.players.length < 2} />
+          ) : null}
+          {canManage && t.status === 'finished' ? <ActionPill label="Nueva mesa" onPress={onNewTable} /> : null}
+          {canManage ? <ActionPill label="Cerrar" onPress={onClose} ghost /> : null}
         </View>
       </LinearGradient>
-    </Pressable>
+    </View>
   );
 };
 
-// ======================== Panel de juegos (anfitrión / moderadores) ========================
+const ActionPill = ({ label, onPress, ghost, disabled }: { label: string; onPress: () => void; ghost?: boolean; disabled?: boolean }) => (
+  <Pressable
+    onPress={onPress}
+    disabled={disabled}
+    style={[styles.pill, ghost && styles.pillGhost, disabled && { opacity: 0.45 }]}
+    accessibilityRole="button"
+    accessibilityState={{ disabled }}
+  >
+    <Text style={[styles.pillText, ghost && styles.pillGhostText]}>{label}</Text>
+  </Pressable>
+);
+
+// ======================== Abrir mesa (anfitrión / administradores) ========================
 
 interface GamePickerSheetProps {
   visible: boolean;
   onClose: () => void;
   game: RoomGameState;
   canManage: boolean;
-  onActivate: (gameId: GameId, entries: number[]) => void;
-  onDeactivate: () => void;
-  onPlay: () => void;
+  onOpenTable: (gameId: GameId, maxPlayers: number, entry: number) => void;
+  onCloseTable: () => void;
 }
 
-export const GamePickerSheet = ({ visible, onClose, game, canManage, onActivate, onDeactivate, onPlay }: GamePickerSheetProps) => {
+export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable, onCloseTable }: GamePickerSheetProps) => {
   const [selected, setSelected] = useState<GameId>(game.gameId ?? 'parchis');
-  const [entries, setEntries] = useState<number[]>(game.gameId ? game.entries : DEFAULT_ENTRIES);
-
-  const toggleEntry = (value: number) =>
-    setEntries((prev) => {
-      const next = prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value];
-      return next.length ? next.sort((a, b) => a - b) : prev;
-    });
+  const [players, setPlayers] = useState<number>(game.table?.maxPlayers ?? 4);
+  const [entry, setEntry] = useState<number>(game.table?.entry ?? 0);
+  const options = PLAYER_OPTIONS[selected];
+  const count = options.includes(players) ? players : options[options.length - 1];
 
   if (!canManage) {
     return (
       <Sheet visible={visible} onClose={onClose} title="🎮 Juegos de la sala">
-        {game.gameId ? (
-          <View style={{ gap: 12 }}>
-            <Text style={styles.info}>
-              {gameInfo(game.gameId).emoji} {gameInfo(game.gameId).name} está activo.
-            </Text>
-            <Button title="Jugar ahora" icon="game-controller" onPress={() => { onClose(); onPlay(); }} />
-          </View>
-        ) : (
-          <Text style={styles.info}>Ahora mismo no hay juegos. Solo el anfitrión o un moderador puede activar un juego en esta sala.</Text>
-        )}
+        <Text style={typography.body}>
+          {game.gameId
+            ? `Hay una mesa de ${gameInfo(game.gameId).name}. Sube a un asiento y toca "Unirse" debajo de los asientos.`
+            : 'Solo el anfitrión o un administrador puede abrir una mesa de juego.'}
+        </Text>
+        <Button title="Entendido" variant="ghost" onPress={onClose} />
       </Sheet>
     );
   }
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="🎮 Juegos de la sala" maxHeight="88%" scroll>
-      <View style={{ gap: 10 }}>
-        <Text style={styles.info}>Elige el juego y las entradas. Todos los usuarios de la sala podrán jugar mientras esté activo.</Text>
-        <View style={styles.grid}>
+    <Sheet visible={visible} onClose={onClose} title="🎮 Abrir mesa de juego" scroll maxHeight="88%">
+      <View style={{ gap: 12 }}>
+        <Text style={styles.label}>Juego</Text>
+        <View style={styles.games}>
           {GAMES.map((g) => (
-            <Pressable key={g.id} style={styles.cell} onPress={() => setSelected(g.id)} accessibilityRole="radio" accessibilityState={{ selected: selected === g.id }}>
-              <GlassView padded variant={selected === g.id ? 'gold' : 'default'} style={styles.card}>
-                <Text style={styles.emoji}>{g.emoji}</Text>
-                <Text style={typography.bodyBold}>{g.name}</Text>
-                <Text style={typography.tiny}>
-                  {g.players} · ×{g.multiplier}
-                </Text>
-                {game.gameId === g.id ? <Text style={styles.active}>● Activo</Text> : null}
-              </GlassView>
+            <Pressable
+              key={g.id}
+              onPress={() => setSelected(g.id)}
+              style={[styles.gameCard, selected === g.id && styles.gameCardOn]}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: selected === g.id }}
+            >
+              <Text style={styles.gameEmoji}>{g.emoji}</Text>
+              <Text style={styles.gameName}>{g.name}</Text>
+              <Text style={styles.gamePlayers}>{g.players}</Text>
             </Pressable>
           ))}
         </View>
-        <Text style={styles.desc}>{gameInfo(selected).description}</Text>
-        <Text style={styles.label}>Entradas permitidas</Text>
+        <Text style={styles.label}>Jugadores</Text>
         <View style={styles.row}>
-          {ENTRY_OPTIONS.map((v) => (
-            <Chip key={v} label={v === 0 ? 'Gratis' : `🪙 ${v}`} active={entries.includes(v)} onPress={() => toggleEntry(v)} />
+          {options.map((n) => (
+            <Chip key={n} label={`${n} jugadores`} active={count === n} onPress={() => setPlayers(n)} />
           ))}
         </View>
+        <Text style={styles.label}>Entrada por jugador</Text>
+        <View style={styles.row}>
+          {ENTRY_OPTIONS.map((v) => (
+            <Chip key={v} label={v ? `${v.toLocaleString()} 🪙` : 'Gratis'} active={entry === v} onPress={() => setEntry(v)} />
+          ))}
+        </View>
+        <Text style={styles.note}>
+          Solo pueden unirse quienes estén sentados en un asiento, en orden de llegada. Tú decides cuándo empieza.
+          {entry ? ` El ganador se lleva ${potPrize(entry, count).toLocaleString()} 🪙 (el bote menos 10%). En empate se devuelven las entradas.` : ''}
+        </Text>
         <Button
-          title={game.gameId ? `Cambiar a ${gameInfo(selected).name}` : `Activar ${gameInfo(selected).name}`}
-          icon="game-controller"
+          title={game.table && game.table.status !== 'cancelled' ? 'Abrir mesa nueva' : 'Abrir mesa'}
           onPress={() => {
-            onActivate(selected, entries);
+            onOpenTable(selected, count, entry);
             onClose();
           }}
         />
-        {game.gameId ? (
-          <>
-            <Button title="Jugar yo también" variant="purple" onPress={() => { onClose(); onPlay(); }} />
-            <Button title="Cerrar juego para todos" variant="danger" icon="stop-circle" onPress={() => { onDeactivate(); onClose(); }} />
-          </>
-        ) : null}
+        {game.gameId ? <Button title="Cerrar la mesa actual" variant="danger" onPress={() => { onCloseTable(); onClose(); }} /> : null}
       </View>
     </Sheet>
   );
 };
 
 const styles = StyleSheet.create({
-  bannerWrap: { marginHorizontal: 10, marginTop: 6, borderRadius: radius.pill, overflow: 'hidden' },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 10, paddingRight: 6 },
-  bannerEmoji: { fontSize: 24 },
-  bannerTitle: { color: '#fff', fontWeight: '900', fontSize: 13 },
-  bannerSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11 },
-  play: { backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 7 },
-  playText: { color: '#2A1A00', fontWeight: '900' },
-  info: { color: colors.textSecondary, textAlign: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cell: { width: '48.5%' },
-  card: { alignItems: 'center', gap: 2 },
-  emoji: { fontSize: 32 },
-  active: { color: colors.success, fontWeight: '800', fontSize: 11 },
-  desc: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
-  label: { color: colors.gold, fontWeight: '800' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  lobbyWrap: { marginHorizontal: 10, marginTop: 6, borderRadius: radius.lg, overflow: 'hidden' },
+  lobby: { padding: 10, gap: 8 },
+  lobbyTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bannerEmoji: { fontSize: 26 },
+  bannerTitle: { color: '#fff', fontWeight: '900', fontSize: 15 },
+  bannerSub: { color: 'rgba(255,255,255,0.9)', fontSize: 12 },
+  slots: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
+  slot: { alignItems: 'center', width: 62, gap: 2 },
+  emptySlot: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' },
+  emptySlotText: { color: '#fff', fontWeight: '900' },
+  slotName: { color: '#fff', fontSize: 10, fontWeight: '700', maxWidth: 62 },
+  lobbyActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', alignItems: 'center' },
+  pill: { backgroundColor: '#FFE08A', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 7 },
+  pillGhost: { backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
+  pillText: { color: '#2A1A00', fontWeight: '900', fontSize: 13 },
+  pillGhostText: { color: '#fff' },
+  hint: { color: '#fff', fontWeight: '800', fontSize: 12, paddingVertical: 6 },
+  label: { color: colors.textSecondary, fontWeight: '800' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  games: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  gameCard: { width: '48.5%', padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', gap: 2 },
+  gameCardOn: { borderColor: colors.gold, backgroundColor: 'rgba(245,197,66,0.14)' },
+  gameEmoji: { fontSize: 26 },
+  gameName: { color: colors.text, fontWeight: '800' },
+  gamePlayers: { color: colors.textMuted, fontSize: 11 },
+  note: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
 });

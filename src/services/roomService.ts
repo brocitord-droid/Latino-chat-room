@@ -30,6 +30,8 @@ interface RoomRow {
   game_state: RoomGameState | null;
   seat_theme: SeatThemeId | null;
   seat_theme_expires_at: string | null;
+  background_url?: string | null;
+  allow_photos?: boolean | null;
   created_at: string;
   host?: {
     id: string;
@@ -86,6 +88,8 @@ const roomFromRow = (row: RoomRow, moderatorIds: string[] = [], bannedUserIds: s
   seatTheme: row.seat_theme
     ? { id: row.seat_theme, expiresAt: row.seat_theme_expires_at ? new Date(row.seat_theme_expires_at).getTime() : null }
     : DEFAULT_SEAT_THEME,
+  backgroundUrl: row.background_url ?? null,
+  allowPhotos: !!row.allow_photos,
 });
 
 // Salas creadas localmente en modo mock.
@@ -201,7 +205,16 @@ export const createRoom = async (params: {
 
 export const updateRoomConfig = async (
   roomId: string,
-  patch: { seatCount?: number; mode?: RoomMode; announcement?: string; isPkActive?: boolean; game?: RoomGameState; seatTheme?: SeatThemeState },
+  patch: {
+    seatCount?: number;
+    mode?: RoomMode;
+    announcement?: string;
+    isPkActive?: boolean;
+    game?: RoomGameState;
+    seatTheme?: SeatThemeState;
+    backgroundUrl?: string | null;
+    allowPhotos?: boolean;
+  },
 ): Promise<void> => {
   if (!supabase) {
     const room = [...localRooms, ...MOCK_ROOMS].find((r) => r.id === roomId);
@@ -215,6 +228,8 @@ export const updateRoomConfig = async (
       ...(patch.mode ? { mode: patch.mode } : {}),
       ...(patch.announcement !== undefined ? { announcement: patch.announcement } : {}),
       ...(patch.isPkActive !== undefined ? { is_pk_active: patch.isPkActive } : {}),
+      ...(patch.backgroundUrl !== undefined ? { background_url: patch.backgroundUrl } : {}),
+      ...(patch.allowPhotos !== undefined ? { allow_photos: patch.allowPhotos } : {}),
       ...(patch.seatTheme
         ? { seat_theme: patch.seatTheme.id, seat_theme_expires_at: patch.seatTheme.expiresAt ? new Date(patch.seatTheme.expiresAt).toISOString() : null }
         : {}),
@@ -308,13 +323,14 @@ export const persistSeat = async (roomId: string, seat: Seat): Promise<void> => 
 };
 
 export const persistChatMessage = async (message: ChatMessage): Promise<void> => {
-  if (!supabase || message.kind !== 'text' || !message.user) return;
+  if (!supabase || (message.kind !== 'text' && message.kind !== 'image') || !message.user) return;
   const { error } = await supabase.from('chat_messages').insert({
     room_id: message.roomId,
     user_id: message.user.id,
     kind: message.kind,
     text: message.text,
     language: message.language,
+    image_url: message.imageUrl ?? null,
     reply_to_id: message.replyTo?.id ?? null,
     reply_user_name: message.replyTo?.userName ?? null,
     reply_text: message.replyTo?.text ?? null,
@@ -326,12 +342,12 @@ export const fetchRecentChat = async (roomId: string): Promise<ChatMessage[]> =>
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('chat_messages')
-    .select('id, room_id, kind, text, language, created_at, reply_to_id, reply_user_name, reply_text, user:profiles(id, display_name, avatar_url, level, vip_tier, frame_id, country)')
+    .select('id, room_id, kind, text, language, created_at, image_url, reply_to_id, reply_user_name, reply_text, user:profiles(id, display_name, avatar_url, level, vip_tier, frame_id, country)')
     .eq('room_id', roomId)
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) return [];
-  type Row = { id: string; room_id: string; kind: ChatMessage['kind']; text: string; language: string; created_at: string; reply_to_id: string | null; reply_user_name: string | null; reply_text: string | null; user: NonNullable<RoomRow['host']> | NonNullable<RoomRow['host']>[] | null };
+  type Row = { id: string; room_id: string; kind: ChatMessage['kind']; text: string; language: string; created_at: string; image_url: string | null; reply_to_id: string | null; reply_user_name: string | null; reply_text: string | null; user: NonNullable<RoomRow['host']> | NonNullable<RoomRow['host']>[] | null };
   return (data as unknown as Row[])
     .map((row) => {
       const u = Array.isArray(row.user) ? row.user[0] : row.user;
@@ -342,6 +358,7 @@ export const fetchRecentChat = async (roomId: string): Promise<ChatMessage[]> =>
         text: row.text,
         language: row.language,
         createdAt: new Date(row.created_at).getTime(),
+        ...(row.image_url ? { imageUrl: row.image_url } : {}),
         ...(row.reply_to_id ? { replyTo: { id: row.reply_to_id, userId: null, userName: row.reply_user_name ?? '', text: row.reply_text ?? '' } } : {}),
         user: u ? { id: u.id, displayName: u.display_name, avatarUrl: u.avatar_url, level: u.level, vipTier: u.vip_tier, frameId: u.frame_id, country: u.country } : null,
       };

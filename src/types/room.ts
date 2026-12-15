@@ -39,6 +39,10 @@ export interface Room extends RoomSummary {
   allowScreenShare: boolean;
   game: RoomGameState;
   seatTheme: SeatThemeState;
+  /** Fondo personalizado que pone el anfitrión (null = portada desenfocada). */
+  backgroundUrl?: string | null;
+  /** El anfitrión permite enviar fotos en el chat. */
+  allowPhotos?: boolean;
 }
 
 export interface Seat {
@@ -62,7 +66,7 @@ export interface RoomMember {
   seatIndex: number | null;
 }
 
-export type ChatMessageKind = 'text' | 'gift' | 'system' | 'join' | 'pk' | 'moderation';
+export type ChatMessageKind = 'text' | 'gift' | 'system' | 'join' | 'pk' | 'moderation' | 'image';
 
 export interface ChatMessage {
   id: string;
@@ -74,6 +78,8 @@ export interface ChatMessage {
   translatedText?: string;
   giftId?: string;
   giftCount?: number;
+  /** Foto enviada en el chat (kind = 'image'). */
+  imageUrl?: string;
   createdAt: number;
   /** Mensaje al que responde (copia corta: sigue visible aunque el original ya no esté en pantalla). */
   replyTo?: ChatReplyRef;
@@ -146,6 +152,24 @@ export interface RoomGameState {
   entries: number[];
   openedBy: PublicUser | null;
   openedAt: number | null;
+  /** Mesa multijugador: solo juegan quienes están en un asiento y pulsan "Unirse". */
+  table?: GameTable | null;
+}
+
+export type GameTableStatus = 'lobby' | 'playing' | 'finished' | 'cancelled';
+
+export interface GameTable {
+  sessionId: string;
+  /** 2, 3 o 4 (ajedrez siempre 2). Lo decide el anfitrión o un administrador. */
+  maxPlayers: number;
+  /** Monedas que paga cada jugador al unirse (0 = gratis). El ganador se lleva el 90% del bote. */
+  entry: number;
+  /** En orden de llegada: el primero que se une es el asiento 0 del juego. */
+  players: PublicUser[];
+  status: GameTableStatus;
+  seed: number;
+  startedAt: number | null;
+  winnerId?: string | null;
 }
 
 export interface GameResult {

@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthScreen } from '@/components/auth/AuthScreen';
 import { Button, ToastHost } from '@/components/ui';
 import { ensureSession } from '@/services/authService';
 import { listenNotificationTaps, setupNotifications } from '@/services/deviceService';
-import { hydrateAppStore } from '@/store/appStore';
+import { hydrateAppStore, useApp } from '@/store/appStore';
 import { colors } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -28,6 +29,7 @@ const navTheme = {
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const user = useApp((s) => s.user);
 
   const boot = async () => {
     setError(null);
@@ -54,7 +56,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={navTheme}>
         <StatusBar style="light" />
-        {ready ? (
+        {ready && !user ? (
+          <AuthScreen />
+        ) : ready ? (
           <Stack
             screenOptions={{
               headerShown: false,

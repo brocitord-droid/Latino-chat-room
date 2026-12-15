@@ -64,7 +64,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-router', { asyncRoutes: { web: process.env.EXPO_PUBLIC_WEB_PREVIEW !== '1', default: false } }],
     [
       'expo-splash-screen',
-      { image: './assets/splash-icon.png', imageWidth: 180, resizeMode: 'contain', backgroundColor: '#0B0614' },
+      { image: './assets/splash-icon.png', imageWidth: 240, resizeMode: 'contain', backgroundColor: '#0B0614' },
     ],
     [
       'expo-camera',

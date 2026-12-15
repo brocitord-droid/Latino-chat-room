@@ -29,7 +29,11 @@ export type RoomEvent =
   | { type: 'announcement'; text: string }
   | { type: 'game'; state: RoomGameState; by: PublicUser }
   | { type: 'game_result'; result: GameResult }
-  | { type: 'seat_theme'; theme: SeatThemeState; by: PublicUser };
+  | { type: 'seat_theme'; theme: SeatThemeState; by: PublicUser }
+  | { type: 'game_join'; sessionId: string; user: PublicUser }
+  | { type: 'game_leave'; sessionId: string; userId: string }
+  | { type: 'game_mp'; sessionId: string; kind: 'commit' | 'intent'; seq?: number; action: unknown; from: string }
+  | { type: 'room_style'; backgroundUrl?: string | null; allowPhotos?: boolean; by: PublicUser };
 
 export type RoomEventHandler = (event: RoomEvent) => void;
 

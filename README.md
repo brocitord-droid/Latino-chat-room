@@ -67,6 +67,17 @@ Parchís, Dominó, UNO y Ajedrez (carpeta `games/`) se juegan dentro de la sala:
 - Asientos de tema en 256 px y marcos de ranking re-renderizados desde los SVGA a 300 px y 20 fps.
 - Avatares, portadas y fotos con `expo-image`: caché en disco, transición suave y mejor nitidez.
 
+## Juegos multijugador (mesas)
+
+- El anfitrión o un administrador abre una **mesa** (Más → Juegos): elige juego, **jugadores** (Parchís, Dominó y UNO de 2 a 4; Ajedrez 2) y **entrada**.
+- Solo se unen quienes están **sentados en un asiento**, con el botón **Unirse**, en orden de llegada. El anfitrión decide **cuándo iniciar** (mínimo 2).
+- Todos los teléfonos ejecutan el mismo juego; las jugadas viajan por el canal de la sala (`games/_mp.js`). Si alguien no juega en 30 s, el juego mueve por él.
+- El ganador se lleva el bote menos 10%; en empate se devuelven las entradas. Lo paga el servidor (`game_session_*`) cuando la mayoría de jugadores reporta el mismo ganador.
+
+## Inicio de sesión
+
+- Correo y contraseña, **Google** o **teléfono (SMS)**. Google y SMS hay que activarlos en Supabase → Authentication → Providers.
+
 ## Familias
 
 - Crear una familia cuesta **5.000 🪙** (lo paga el creador, que queda como líder).

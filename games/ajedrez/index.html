@@ -143,31 +143,51 @@ function best(s,d){const ms=legal(s);let bm=null,bv=-1e9;
 ms.sort(()=>Math.random()-.5);ms.sort((x,y)=>(s.b[y.to]?VAL[s.b[y.to][1]]:0)-(s.b[x.to]?VAL[s.b[x.to][1]]:0));
 for(const m of ms){const v=-search(make(s,m),d-1,-1e9,-bv);if(v>bv){bv=v;bm=m}}return bm}
 let S,hist,sel,last,busy,over,capd;
+const MP=window.MP;
+// Asiento 0 = blancas, asiento 1 = negras. Sin multijugador: tú (blancas) contra el rival.
+const MYC=MP.on?(MP.me===0?'w':MP.me===1?'b':null):'w';
+const FLIP=MYC==='b';
+const seatOf=c=>c==='w'?0:1;
+const nameOf=c=>MP.on?MP.name(seatOf(c),c==='w'?'Blancas':'Negras'):(c==='w'?'Tú':'El rival');
+if(MP.on){askEntry=go=>go();payout=async()=>0;['undo','lvl','newg','again'].forEach(id=>{const e=$(id);if(e)e.style.display='none'});const w=$('wal');if(w)w.style.display='none';
+document.querySelectorAll('.cap b').forEach((e,k)=>{const c=(k===0)!==FLIP?'b':'w';e.textContent=`${nameOf(c)} (${c==='w'?'blancas':'negras'})`})}
 const msg=t=>$('msg').textContent=t;
 function draw(){
 const tos=sel!=null?legal(S).filter(m=>m.f===sel):[];const chk=inCheck(S,S.t)?kingSq(S.b,S.t):-1;
-$('bd').innerHTML=S.b.map((p,i)=>{const[r,c]=rc(i);const t=tos.find(m=>m.to===i);
+const order=[...Array(64).keys()];if(FLIP)order.reverse();
+$('bd').innerHTML=order.map(i=>{const p=S.b[i];const[r,c]=rc(i);const t=tos.find(m=>m.to===i);
 const cls=['sq',(r+c)%2?'d':'l',last&&(last.f===i||last.to===i)?'last':'',sel===i?'sel':'',i===chk?'chk':'',t?'to':'',t&&(S.b[i]||t.ep)?'x':''].join(' ');
 return`<button class="${cls}" data-s="${i}" aria-label="${'abcdefgh'[c]}${8-r}${p?' '+NM[p[1]]+(p[0]==='w'?' blanco':' negro'):''}">${p?`<span class="pc" style="background-image:url(cz-${p}.webp)"></span>`:''}</button>`}).join('');
-$('capw').innerHTML=capd.w.map(k=>`<i style="background-image:url(cz-b${k}.webp)"></i>`).join('');$('capb').innerHTML=capd.b.map(k=>`<i style="background-image:url(cz-w${k}.webp)"></i>`).join('');
+const top=FLIP?capd.w:capd.b,bot=FLIP?capd.b:capd.w;
+$('capw').innerHTML=bot.map(k=>`<i style="background-image:url(cz-${FLIP?'w':'b'}${k}.webp)"></i>`).join('');$('capb').innerHTML=top.map(k=>`<i style="background-image:url(cz-${FLIP?'b':'w'}${k}.webp)"></i>`).join('');
 $('undo').disabled=busy||hist.length<1}
 function status(){const ms=legal(S);
-if(!ms.length){over=true;const mate=inCheck(S,S.t);$('ovt').textContent=mate?(S.t==='b'?'¡Jaque mate! Ganaste':'Jaque mate. Ganó el rival'):'Tablas por ahogado';$('ov').classList.add('on');msg(mate?'Jaque mate':'Tablas');payout(mate?(S.t==='b'?'win':'lose'):'draw');return true}
-if(S.b.filter(Boolean).length===2){over=true;$('ovt').textContent='Tablas: solo quedan los reyes';$('ov').classList.add('on');payout('draw');return true}
-msg(inCheck(S,S.t)?(S.t==='w'?'¡Estás en jaque!':'Jaque al rival'):S.t==='w'?'Tu turno':'El rival piensa…');return false}
+if(!ms.length){over=true;const mate=inCheck(S,S.t);const winC=mate?opp(S.t):null;
+$('ovt').textContent=mate?(winC===MYC?'¡Jaque mate! Ganaste':`Jaque mate. Ganó ${nameOf(winC)}`):'Tablas por ahogado';$('ov').classList.add('on');msg(mate?'Jaque mate':'Tablas');
+payout(mate?(winC===MYC?'win':'lose'):'draw');MP.finish(winC?seatOf(winC):null);return true}
+if(hist.length>=300){over=true;$('ovt').textContent='Tablas: 150 jugadas cada uno';$('ov').classList.add('on');payout('draw');MP.finish(null);return true}
+if(S.b.filter(Boolean).length===2){over=true;$('ovt').textContent='Tablas: solo quedan los reyes';$('ov').classList.add('on');payout('draw');MP.finish(null);return true}
+msg(inCheck(S,S.t)?(S.t===MYC?'¡Estás en jaque!':`Jaque a ${nameOf(S.t)}`):S.t===MYC?'Tu turno':`Turno de ${nameOf(S.t)}…`);return false}
 function doMove(m){hist.push({S,last,capd:{w:[...capd.w],b:[...capd.b]}});const ns=make(S,m);if(m.cap)capd[S.t].push(m.cap[1]);S=ns;last=m;sel=null;draw()}
-function ai(){busy=true;draw();msg('El rival piensa…');
-setTimeout(()=>{const m=best(S,+$('lvl').value+0);if(m){doMove(m)}busy=false;draw();status()},60)}
-$('bd').onclick=e=>{const el=e.target.closest('.sq');if(!el||busy||over||S.t!=='w')return;const i=+el.dataset.s;
+function nextTurn(){busy=S.t!==MYC;draw();if(!status())MP.wait(seatOf(S.t))}
+MP.use({
+ready:a=>!over&&a&&a.p===seatOf(S.t),
+bot:p=>{const m=best(S,MP.on?3:+$('lvl').value);return{t:'move',p,f:m.f,to:m.to,pr:m.pr||null}},
+auto:p=>{const m=best(S,2);return{t:'move',p,f:m.f,to:m.to,pr:m.pr||null}},
+apply:a=>{const m=legal(S).find(x=>x.f===a.f&&x.to===a.to&&(x.pr||null)===(a.pr||null));if(m)doMove(m);setTimeout(nextTurn,MP.on?60:250)}});
+$('bd').onclick=e=>{const el=e.target.closest('.sq');if(!el||busy||over||!MYC||S.t!==MYC)return;const i=+el.dataset.s;
+const send=m=>{busy=true;sel=null;draw();MP.act({t:'move',p:seatOf(MYC),f:m.f,to:m.to,pr:m.pr||null})};
 if(sel!=null){const ms=legal(S).filter(m=>m.f===sel&&m.to===i);
-if(ms.length){if(ms.length>1){$('promo').innerHTML='QRBN'.split('').map(q=>`<button data-q="${q}" aria-label="${NM[q]}" style="background:#0b111c url(cz-w${q}.webp) center/70% auto no-repeat"></button>`).join('');$('pro').classList.add('on');
-$('promo').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;$('pro').classList.remove('on');doMove(ms.find(m=>m.pr===b.dataset.q));if(!status())ai()};return}
-doMove(ms[0]);if(!status())ai();return}}
-sel=S.b[i]&&S.b[i][0]==='w'&&sel!==i?i:null;draw()};
-$('undo').onclick=()=>{if(busy||!hist.length)return;if(entry>0){msg('En partidas con entrada no se puede deshacer');return}let h=hist.pop();if(S.t==='w'&&hist.length)h=hist.pop();S=h.S;last=h.last;capd=h.capd;sel=null;over=false;$('ov').classList.remove('on');draw();status()};
-function start(){S=init();hist=[];sel=null;last=null;busy=false;over=false;capd={w:[],b:[]};$('ov').classList.remove('on');draw();msg('Tú juegas con blancas: toca una pieza para moverla')}
-$("newg").onclick=()=>askEntry(start);$("again").onclick=()=>askEntry(start);$("look").onclick=()=>$("ov").classList.remove("on");
-start();askEntry(start);
+if(ms.length){if(ms.length>1){$('promo').innerHTML='QRBN'.split('').map(q=>`<button data-q="${q}" aria-label="${NM[q]}" style="background:#0b111c url(cz-${MYC}${q}.webp) center/70% auto no-repeat"></button>`).join('');$('pro').classList.add('on');
+$('promo').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;$('pro').classList.remove('on');send(ms.find(m=>m.pr===b.dataset.q))};return}
+send(ms[0]);return}}
+sel=S.b[i]&&S.b[i][0]===MYC&&sel!==i?i:null;draw()};
+$('undo').onclick=()=>{if(MP.on||busy||!hist.length)return;if(entry>0){msg('En partidas con entrada no se puede deshacer');return}let h=hist.pop();if(S.t==='w'&&hist.length)h=hist.pop();S=h.S;last=h.last;capd=h.capd;sel=null;over=false;$('ov').classList.remove('on');draw();status()};
+function start(){S=init();hist=[];sel=null;last=null;busy=false;over=false;capd={w:[],b:[]};$('ov').classList.remove('on');draw();
+if(!MP.on)msg('Tú juegas con blancas: toca una pieza para moverla');nextTurn()}
+window.__digest=()=>JSON.stringify({b:S.b,t:S.t,over});
+$("newg").onclick=()=>askEntry(()=>location.reload());$("again").onclick=()=>askEntry(()=>location.reload());$("look").onclick=()=>$("ov").classList.remove("on");
+if(MP.on)start();else askEntry(start);
 }
 </script>
 </body></html>

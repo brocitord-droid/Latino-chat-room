@@ -19,6 +19,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,
+        flowType: 'pkce',
       },
       realtime: { params: { eventsPerSecond: 20 } },
     })

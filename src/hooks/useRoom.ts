@@ -5,6 +5,7 @@ import { isFreeSeatTheme } from '@/constants/seatImages';
 import { DJ_LIBRARY, PK_PUNISHMENTS, SEAT_STICKERS, meetsVip } from '@/constants/catalog';
 import { toPublicUser } from '@/services/authService';
 import { ensurePermission } from '@/services/deviceService';
+import { uploadImage } from '@/services/socialService';
 import { seatThemeExpiry, sendGift as sendGiftTx } from '@/services/economyService';
 import { MOCK_USERS } from '@/services/mockData';
 import { createRoomChannel, type ChannelStatus, type RoomChannel } from '@/services/realtimeService';
@@ -26,6 +27,7 @@ import { isMockBackend } from '@/services/supabase';
 import { detectLanguage, translate } from '@/services/translationService';
 import { appStore, trackMission, useApp } from '@/store/appStore';
 import type {
+  RoomGameState,
   ChatMessage,
   ChatReplyRef,
   DjState,
@@ -41,6 +43,21 @@ import type {
 } from '@/types';
 import { canConfigureHouse, isTeam } from '@/constants/reports';
 import { pick, uid } from '@/utils';
+import { TypedEmitter } from '@/utils/emitter';
+import { cancelTable, joinTable, leaveTable, openTable, reportTableResult, startTable } from '@/services/gameTableService';
+import { gameInfo as gameInfoOf, PLAYER_OPTIONS } from '@/constants/games';
+
+/** Jugadas de las mesas multijugador (no pasan por el estado de la sala, van directo al juego). */
+export type GameMpEvent = Extract<RoomEvent, { type: 'game_mp' }>;
+export const gameMpBus = new TypedEmitter<{ mp: GameMpEvent }>();
+/** Registro de jugadas confirmadas por mesa: permite abrir la partida a mitad y ponerse al día. */
+export const gameMpLog = new Map<string, { seq: number; action: unknown }[]>();
+gameMpBus.on('mp', (e) => {
+  if (e.kind !== 'commit' || typeof e.seq !== 'number') return;
+  const log = gameMpLog.get(e.sessionId) ?? [];
+  if (!log.some((m) => m.seq === e.seq)) log.push({ seq: e.seq, action: e.action });
+  gameMpLog.set(e.sessionId, log);
+});
 
 import { initialRoomState, roomReducer, type RoomViewState } from './roomReducer';
 
@@ -108,7 +125,12 @@ export const useRoom = (roomId: string): UseRoomResult => {
 
         channel = createRoomChannel(room.id, room.host.id);
         channelRef.current = channel;
-        unsubs.push(channel.onEvent((event) => dispatch({ type: 'event', event, meId: me.id })));
+        unsubs.push(
+          channel.onEvent((event) => {
+            if (event.type === 'game_mp') gameMpBus.emit('mp', event);
+            else dispatch({ type: 'event', event, meId: me.id });
+          }),
+        );
         unsubs.push(channel.onPresence((members) => dispatch({ type: 'presence', members })));
         unsubs.push(channel.onStatus(setChannelStatus));
         await channel.connect(me);
@@ -254,6 +276,22 @@ export const useRoom = (roomId: string): UseRoomResult => {
     await broadcast({ type: 'dj', state: { ...dj, currentIndex: index, isPlaying: true, positionSec: 0 } });
   };
 
+  // Demo: si el anfitrión es un usuario simulado, inicia la mesa cuando se llena.
+  const demoTable = state.room?.game.table;
+  useEffect(() => {
+    if (!isMockBackend || !state.room || !me || !demoTable || demoTable.status !== 'lobby') return undefined;
+    // Empieza cuando te unes (con al menos 2 jugadores) o cuando la mesa se llena.
+    const ready = demoTable.players.length >= demoTable.maxPlayers || (demoTable.players.length >= 2 && demoTable.players.some((p) => p.id === me.id));
+    if (state.room.host.id === me.id || !ready) return undefined;
+    const room = state.room;
+    const t = setTimeout(() => {
+      const game = { ...room.game, table: { ...demoTable, status: 'playing' as const, seed: (Math.random() * 2147483647) | 0, startedAt: Date.now() } };
+      void broadcast({ type: 'game', state: game, by: room.host });
+    }, 3000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoTable?.sessionId, demoTable?.players.length, demoTable?.status]);
+
   const actions = useRoomActions({ stateRef, meRef, broadcast, myRole, canConfigure, playTrackInternal, dispatch });
 
   return {
@@ -328,6 +366,56 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         await broadcast({ type: 'chat', message });
         void persistChatMessage(message);
         trackMission('m-chat');
+      },
+
+      /** Foto en el chat: solo si el anfitrión las activó (anfitrión y moderadores siempre pueden). */
+      sendPhoto: async (localUri: string, replyTo?: ChatMessage): Promise<{ ok: boolean; error: string | null }> => {
+        const { room, me } = ctx();
+        if (!room.allowPhotos && !canModerate) return { ok: false, error: 'El anfitrión no permite fotos en esta sala.' };
+        let imageUrl: string;
+        try {
+          imageUrl = await uploadImage('chat', localUri, me.id);
+        } catch {
+          return { ok: false, error: 'No se pudo subir la foto. Inténtalo otra vez.' };
+        }
+        const message: ChatMessage = {
+          id: uid('msg'),
+          roomId: room.id,
+          kind: 'image',
+          user: me,
+          text: '📷 Foto',
+          imageUrl,
+          language: 'es',
+          createdAt: Date.now(),
+          ...(replyTo ? { replyTo: toReplyRef(replyTo) } : {}),
+        };
+        await broadcast({ type: 'chat', message });
+        void persistChatMessage(message);
+        return { ok: true, error: null };
+      },
+
+      /** Fondo de la sala (anfitrión; en salas de la casa, dueño/administración). null = quitar. */
+      setBackground: async (localUri: string | null): Promise<{ ok: boolean; error: string | null }> => {
+        if (!canConfigure) return { ok: false, error: 'Solo el anfitrión puede cambiar el fondo.' };
+        const { room, me } = ctx();
+        let url: string | null = null;
+        if (localUri) {
+          try {
+            url = await uploadImage('rooms', localUri, me.id);
+          } catch {
+            return { ok: false, error: 'No se pudo subir la imagen. Inténtalo otra vez.' };
+          }
+        }
+        await broadcast({ type: 'room_style', backgroundUrl: url, by: me });
+        void updateRoomConfig(room.id, { backgroundUrl: url });
+        return { ok: true, error: url ? 'Fondo de la sala actualizado 🖼️' : 'Fondo quitado' };
+      },
+
+      setAllowPhotos: async (allow: boolean) => {
+        if (!canConfigure) return;
+        const { room, me } = ctx();
+        await broadcast({ type: 'room_style', allowPhotos: allow, by: me });
+        void updateRoomConfig(room.id, { allowPhotos: allow });
       },
 
       translateMessage: async (messageId: string) => {
@@ -694,6 +782,111 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         await broadcast({ type: 'game', state: game, by: me });
         void updateRoomConfig(room.id, { game });
         return { ok: true, error: null };
+      },
+
+      // ----- Mesas multijugador -----
+      openGameTable: async (gameId: GameId, maxPlayers: number, entry: number) => {
+        if (!canModerate) return { ok: false, error: 'Solo el anfitrión o un administrador puede abrir una mesa.' };
+        const { room, me } = ctx();
+        const allowed = PLAYER_OPTIONS[gameId];
+        const n = allowed.includes(maxPlayers) ? maxPlayers : allowed[allowed.length - 1];
+        const prev = room.game.table;
+        if (prev && (prev.status === 'lobby' || prev.status === 'playing') && !isMockBackend) {
+          await cancelTable(prev.sessionId, prev.entry, prev.players.some((p) => p.id === me.id), gameInfoOf(room.game.gameId ?? gameId).name);
+        } else if (prev && (prev.status === 'lobby' || prev.status === 'playing') && prev.players.some((p) => p.id === me.id)) {
+          await cancelTable(prev.sessionId, prev.entry, true, gameInfoOf(room.game.gameId ?? gameId).name);
+        }
+        const r = await openTable(room.id, gameId, n, entry);
+        if (!r.ok) return { ok: false, error: r.error };
+        const game: RoomGameState = {
+          gameId,
+          entries: [entry],
+          openedBy: me,
+          openedAt: Date.now(),
+          table: { sessionId: r.sessionId!, maxPlayers: n, entry, players: [], status: 'lobby', seed: 0, startedAt: null },
+        };
+        await broadcast({ type: 'game', state: game, by: me });
+        void updateRoomConfig(room.id, { game });
+        return { ok: true, error: null };
+      },
+
+      /** Unirse a la mesa: solo quien está sentado en un asiento. */
+      joinGameTable: async () => {
+        const { room, me } = ctx();
+        const t = room.game.table;
+        if (!t || t.status !== 'lobby') return { ok: false, error: 'No hay una mesa abierta.' };
+        if (!mySeat()) return { ok: false, error: 'Sube a un asiento para unirte al juego.' };
+        if (t.players.some((p) => p.id === me.id)) return { ok: true, error: null };
+        if (t.players.length >= t.maxPlayers) return { ok: false, error: 'La mesa ya está llena.' };
+        const r = await joinTable(t.sessionId, t.entry, gameInfoOf(room.game.gameId!).name);
+        if (!r.ok) return { ok: false, error: r.error };
+        await broadcast({ type: 'game_join', sessionId: t.sessionId, user: me });
+        return { ok: true, error: t.entry ? `Te uniste: pagaste ${t.entry} 🪙 de entrada` : 'Te uniste a la mesa' };
+      },
+
+      leaveGameTable: async () => {
+        const { room, me } = ctx();
+        const t = room.game.table;
+        if (!t || t.status !== 'lobby' || !t.players.some((p) => p.id === me.id)) return;
+        await leaveTable(t.sessionId, t.entry, gameInfoOf(room.game.gameId!).name);
+        await broadcast({ type: 'game_leave', sessionId: t.sessionId, userId: me.id });
+      },
+
+      startGameTable: async () => {
+        if (!canModerate) return { ok: false, error: 'Solo el anfitrión o un administrador puede iniciar.' };
+        const { room, me } = ctx();
+        const t = room.game.table;
+        if (!t || t.status !== 'lobby') return { ok: false, error: 'No hay una mesa esperando.' };
+        if (t.players.length < 2) return { ok: false, error: 'Hacen falta al menos 2 jugadores.' };
+        const r = await startTable(t.sessionId);
+        if (!r.ok) return { ok: false, error: r.error };
+        const game: RoomGameState = { ...room.game, table: { ...t, status: 'playing', seed: r.seed ?? 1, startedAt: Date.now() } };
+        await broadcast({ type: 'game', state: game, by: me });
+        void updateRoomConfig(room.id, { game });
+        return { ok: true, error: null };
+      },
+
+      closeGameTable: async () => {
+        if (!canModerate) return;
+        const { room, me } = ctx();
+        const t = room.game.table;
+        if (t && (t.status === 'lobby' || t.status === 'playing')) {
+          await cancelTable(t.sessionId, t.entry, t.players.some((p) => p.id === me.id), gameInfoOf(room.game.gameId!).name);
+        }
+        const game: RoomGameState = { gameId: null, entries: room.game.entries, openedBy: null, openedAt: null, table: null };
+        await broadcast({ type: 'game', state: game, by: me });
+        void updateRoomConfig(room.id, { game });
+      },
+
+      /** El juego terminó en este teléfono: se reporta el ganador y se anuncia en la sala. */
+      finishGameTable: async (winnerId: string | null) => {
+        const { room, me } = ctx();
+        const t = room.game.table;
+        if (!t || t.status !== 'playing') return 0;
+        const isPlayer = t.players.some((p) => p.id === me.id);
+        let paid = 0;
+        if (isPlayer) {
+          paid = await reportTableResult({
+            sessionId: t.sessionId,
+            winnerId,
+            meId: me.id,
+            playerCount: t.players.length,
+            entry: t.entry,
+            gameName: gameInfoOf(room.game.gameId!).name,
+          });
+        }
+        // El primer jugador (o el anfitrión) anuncia el final para todos.
+        if (t.players[0]?.id === me.id || myRole === 'host') {
+          const game: RoomGameState = { ...room.game, table: { ...t, status: 'finished', winnerId } };
+          await broadcast({ type: 'game', state: game, by: me });
+          void updateRoomConfig(room.id, { game });
+        }
+        return paid;
+      },
+
+      sendGameMp: async (evt: Omit<GameMpEvent, 'type' | 'from'>) => {
+        const { me } = ctx();
+        await broadcast({ type: 'game_mp', ...evt, from: me.id });
       },
 
       deactivateGame: async () => {

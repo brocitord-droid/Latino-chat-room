@@ -1,3 +1,6 @@
+import * as Linking from 'expo-linking';
+import { syncWalletFromServer } from './economyService';
+import * as WebBrowser from 'expo-web-browser';
 import { appStore, setUser } from '@/store/appStore';
 import type { PublicUser, UserProfile } from '@/types';
 import { uid } from '@/utils';
@@ -76,38 +79,44 @@ export const toPublicUser = (p: UserProfile): PublicUser => ({
 });
 
 /**
- * Garantiza que existe una sesión y un perfil.
- * - Supabase: inicio de sesión anónimo (actívalo en Auth > Providers) + fila en `profiles`.
- * - Mock: perfil invitado persistido en AsyncStorage.
+ * Recupera la sesión guardada (si la hay) y carga el perfil.
+ * Devuelve null si hay que mostrar la pantalla de registro / inicio de sesión.
+ * - Supabase: correo y contraseña, Google o teléfono (sin cuentas anónimas).
+ * - Mock: el perfil queda guardado en el dispositivo tras "entrar".
  */
-export const ensureSession = async (): Promise<UserProfile> => {
+export const ensureSession = async (): Promise<UserProfile | null> => {
   const existing = appStore.getState().user;
+  if (!supabase) return existing ?? null;
 
-  if (!supabase) {
-    const profile = existing ?? createGuestProfile(uid('me'));
-    setUser(profile);
-    return profile;
+  const { data } = await supabase.auth.getSession();
+  const session = data.session;
+  if (!session) return null;
+  // Las cuentas anónimas antiguas ya no valen: hay que registrarse.
+  if (session.user.is_anonymous) {
+    await supabase.auth.signOut();
+    return null;
   }
+  return loadOrCreateProfile(session.user.id, session.user.user_metadata?.display_name ?? session.user.user_metadata?.full_name);
+};
 
-  let { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) {
-    const { error } = await supabase.auth.signInAnonymously();
-    if (error) throw error;
-    sessionData = (await supabase.auth.getSession()).data;
-  }
-  const authId = sessionData.session?.user.id;
-  if (!authId) throw new Error('No se pudo iniciar sesión');
+const cleanName = (name?: string | null): string | null => {
+  const n = (name ?? '').trim().slice(0, 24);
+  return n.length >= 2 ? n : null;
+};
 
+const loadOrCreateProfile = async (authId: string, displayName?: string | null): Promise<UserProfile> => {
+  if (!supabase) throw new Error('Sin backend');
   const { data: row, error } = await supabase.from('profiles').select('*').eq('id', authId).maybeSingle<ProfileRow>();
   if (error) throw error;
-
+  void syncWalletFromServer();
   if (row) {
     const profile = profileFromRow(row);
     setUser(profile);
     return profile;
   }
-
   const fresh = createGuestProfile(authId);
+  const name = cleanName(displayName);
+  if (name) fresh.displayName = name;
   const { data: inserted, error: insertError } = await supabase
     .from('profiles')
     .insert(profileToRow(fresh))
@@ -117,6 +126,121 @@ export const ensureSession = async (): Promise<UserProfile> => {
   const profile = profileFromRow(inserted);
   setUser(profile);
   return profile;
+};
+
+export type AuthResult = { ok: true; profile: UserProfile } | { ok: false; error: string; info?: boolean };
+
+const authError = (message: string): string => {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login')) return 'Correo o contraseña incorrectos.';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'Ese correo ya tiene cuenta: inicia sesión.';
+  if (m.includes('email not confirmed')) return 'Confirma tu correo: te enviamos un enlace.';
+  if (m.includes('password')) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (m.includes('provider is not enabled') || m.includes('unsupported provider')) return 'Este método aún no está activado en el servidor.';
+  if (m.includes('phone') && m.includes('provider')) return 'El envío de SMS aún no está activado en el servidor.';
+  if (m.includes('token has expired') || m.includes('invalid otp') || m.includes('otp')) return 'El código no es válido o ya caducó.';
+  if (m.includes('rate limit')) return 'Demasiados intentos. Espera un momento.';
+  return 'No se pudo completar. Revisa tu conexión e inténtalo otra vez.';
+};
+
+/** Modo demo: cualquier dato entra y crea un perfil local. */
+const mockLogin = (name?: string | null): AuthResult => {
+  const profile = createGuestProfile(uid('me'));
+  const n = cleanName(name);
+  if (n) profile.displayName = n;
+  setUser(profile);
+  return { ok: true, profile };
+};
+
+const isEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
+
+export const signUpWithEmail = async (name: string, email: string, password: string): Promise<AuthResult> => {
+  if (!cleanName(name)) return { ok: false, error: 'Escribe tu nombre (2 a 24 letras).' };
+  if (!isEmail(email)) return { ok: false, error: 'Escribe un correo válido.' };
+  if (password.length < 6) return { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' };
+  if (!supabase) return mockLogin(name);
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: { data: { display_name: cleanName(name) } },
+  });
+  if (error) return { ok: false, error: authError(error.message) };
+  if (!data.session) return { ok: false, info: true, error: 'Te enviamos un correo: confirma tu cuenta y luego inicia sesión.' };
+  return { ok: true, profile: await loadOrCreateProfile(data.session.user.id, name) };
+};
+
+export const signInWithEmail = async (email: string, password: string): Promise<AuthResult> => {
+  if (!isEmail(email)) return { ok: false, error: 'Escribe un correo válido.' };
+  if (!password) return { ok: false, error: 'Escribe tu contraseña.' };
+  if (!supabase) return mockLogin(email.split('@')[0]);
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error || !data.session) return { ok: false, error: authError(error?.message ?? '') };
+  return { ok: true, profile: await loadOrCreateProfile(data.session.user.id, data.session.user.user_metadata?.display_name) };
+};
+
+export const resetPassword = async (email: string): Promise<AuthResult> => {
+  if (!isEmail(email)) return { ok: false, error: 'Escribe tu correo para recuperar la contraseña.' };
+  if (!supabase) return { ok: false, info: true, error: 'En la demo no se envían correos.' };
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+  if (error) return { ok: false, error: authError(error.message) };
+  return { ok: false, info: true, error: 'Te enviamos un correo para cambiar la contraseña.' };
+};
+
+/** Teléfono en formato internacional: +52 55 1234 5678 → +525512345678. */
+export const normalizePhone = (raw: string): string | null => {
+  const digits = raw.replace(/[^\d+]/g, '');
+  const p = digits.startsWith('+') ? digits : `+${digits}`;
+  return /^\+\d{8,15}$/.test(p) ? p : null;
+};
+
+export const sendPhoneCode = async (rawPhone: string): Promise<AuthResult | { ok: true; sent: true }> => {
+  const phone = normalizePhone(rawPhone);
+  if (!phone) return { ok: false, error: 'Escribe tu número con el código de país, por ejemplo +52 55 1234 5678.' };
+  if (!supabase) return { ok: true, sent: true };
+  const { error } = await supabase.auth.signInWithOtp({ phone });
+  if (error) return { ok: false, error: authError(error.message) };
+  return { ok: true, sent: true };
+};
+
+export const verifyPhoneCode = async (rawPhone: string, code: string): Promise<AuthResult> => {
+  const phone = normalizePhone(rawPhone);
+  if (!phone || !/^\d{6}$/.test(code.trim())) return { ok: false, error: 'Escribe el código de 6 dígitos.' };
+  if (!supabase) return mockLogin(null);
+  const { data, error } = await supabase.auth.verifyOtp({ phone, token: code.trim(), type: 'sms' });
+  if (error || !data.session) return { ok: false, error: authError(error?.message ?? 'otp') };
+  return { ok: true, profile: await loadOrCreateProfile(data.session.user.id) };
+};
+
+/** Google: abre el navegador del sistema y vuelve a la app con latinochatroom://auth-callback. */
+export const signInWithGoogle = async (): Promise<AuthResult> => {
+  if (!supabase) return mockLogin(null);
+  const redirectTo = Linking.createURL('auth-callback');
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo, skipBrowserRedirect: true },
+  });
+  if (error || !data.url) return { ok: false, error: authError(error?.message ?? '') };
+  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  if (result.type !== 'success') return { ok: false, info: true, error: 'Inicio con Google cancelado.' };
+  const url = new URL(result.url.replace('#', '?'));
+  const code = url.searchParams.get('code');
+  const accessToken = url.searchParams.get('access_token');
+  const refreshToken = url.searchParams.get('refresh_token');
+  let sessionUserId: string | undefined;
+  let fullName: string | undefined;
+  if (code) {
+    const ex = await supabase.auth.exchangeCodeForSession(code);
+    if (ex.error) return { ok: false, error: authError(ex.error.message) };
+    sessionUserId = ex.data.session?.user.id;
+    fullName = ex.data.session?.user.user_metadata?.full_name;
+  } else if (accessToken && refreshToken) {
+    const st = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    if (st.error) return { ok: false, error: authError(st.error.message) };
+    sessionUserId = st.data.session?.user.id;
+    fullName = st.data.session?.user.user_metadata?.full_name;
+  }
+  if (!sessionUserId) return { ok: false, error: 'No se pudo iniciar sesión con Google.' };
+  return { ok: true, profile: await loadOrCreateProfile(sessionUserId, fullName) };
 };
 
 export const saveProfile = async (patch: Partial<UserProfile>): Promise<void> => {

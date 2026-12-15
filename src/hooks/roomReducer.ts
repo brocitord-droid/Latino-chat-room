@@ -311,13 +311,44 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
 
     case 'game': {
       if (!state.room) return state;
-      const prev = state.room.game.gameId;
+      const prev = state.room.game;
       const next = event.state.gameId;
-      const text = next
-        ? `${gameInfo(next).emoji} ${event.by.displayName} ${prev ? 'cambió el juego a' : 'activó'} ${gameInfo(next).name}. ¡Toca "Jugar"!`
-        : `🎮 ${event.by.displayName} cerró el juego de la sala`;
-      return { ...state, room: { ...state.room, game: event.state }, messages: pushMessage(state, system(roomId, text)) };
+      const t = event.state.table;
+      const sameSession = prev.table && t && prev.table.sessionId === t.sessionId;
+      let text: string | null;
+      if (!next) text = `🎮 ${event.by.displayName} cerró el juego de la sala`;
+      else if (!sameSession && t) text = `${gameInfo(next).emoji} ${event.by.displayName} abrió una mesa de ${gameInfo(next).name} para ${t.maxPlayers}${t.entry ? ` · entrada ${t.entry} 🪙` : ' · gratis'}. Sube a un asiento y toca "Unirse"`;
+      else if (t && prev.table?.status === 'lobby' && t.status === 'playing') text = `${gameInfo(next).emoji} ¡Empieza ${gameInfo(next).name}! Juegan: ${t.players.map((p) => p.displayName).join(', ')}`;
+      else if (t && t.status === 'finished' && prev.table?.status !== 'finished') {
+        const w = t.players.find((p) => p.id === t.winnerId);
+        text = w ? `🏆 ${w.displayName} ganó ${gameInfo(next).name}${t.entry ? ` y se lleva ${Math.floor(t.entry * t.players.length * 0.9)} 🪙` : ''}` : `🤝 ${gameInfo(next).name} terminó en empate${t.entry ? ': se devolvieron las entradas' : ''}`;
+      } else if (t && t.status === 'cancelled' && prev.table?.status !== 'cancelled') text = `🎮 ${event.by.displayName} cerró la mesa${t.entry ? ': se devolvieron las entradas' : ''}`;
+      else text = null;
+      const room = { ...state.room, game: event.state };
+      return { ...state, room, messages: text ? pushMessage(state, system(roomId, text)) : state.messages };
     }
+
+    case 'game_join': {
+      const t = state.room?.game.table;
+      if (!state.room || !t || t.sessionId !== event.sessionId || t.status !== 'lobby') return state;
+      if (t.players.some((p) => p.id === event.user.id) || t.players.length >= t.maxPlayers) return state;
+      const table = { ...t, players: [...t.players, event.user] };
+      return {
+        ...state,
+        room: { ...state.room, game: { ...state.room.game, table } },
+        messages: pushMessage(state, system(roomId, `🙋 ${event.user.displayName} se unió a la mesa (${table.players.length}/${t.maxPlayers})`)),
+      };
+    }
+
+    case 'game_leave': {
+      const t = state.room?.game.table;
+      if (!state.room || !t || t.sessionId !== event.sessionId || t.status !== 'lobby') return state;
+      const table = { ...t, players: t.players.filter((p) => p.id !== event.userId) };
+      return { ...state, room: { ...state.room, game: { ...state.room.game, table } } };
+    }
+
+    case 'game_mp':
+      return state;
 
     case 'seat_theme': {
       if (!state.room) return state;
@@ -339,6 +370,24 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
             ? `🤝 ${r.user.displayName} empató en ${info.name}`
             : `${info.emoji} ${r.user.displayName} perdió una partida de ${info.name}`;
       return { ...state, messages: pushMessage(state, system(roomId, text, 'pk')) };
+    }
+
+    case 'room_style': {
+      if (!state.room) return state;
+      const room = {
+        ...state.room,
+        ...(event.backgroundUrl !== undefined ? { backgroundUrl: event.backgroundUrl } : {}),
+        ...(event.allowPhotos !== undefined ? { allowPhotos: event.allowPhotos } : {}),
+      };
+      const note =
+        event.allowPhotos !== undefined
+          ? event.allowPhotos
+            ? `📷 ${event.by.displayName} activó las fotos en el chat`
+            : `🚫 ${event.by.displayName} desactivó las fotos en el chat`
+          : event.backgroundUrl
+            ? `🖼️ ${event.by.displayName} cambió el fondo de la sala`
+            : `🖼️ ${event.by.displayName} quitó el fondo de la sala`;
+      return { ...state, room, messages: pushMessage(state, system(roomId, note)) };
     }
 
     case 'announcement':

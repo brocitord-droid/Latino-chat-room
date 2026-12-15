@@ -125,7 +125,14 @@ const P=[
 {n:'Tú',sh:'Tú · DOM',k:'rd',c:'#2f8bff',arm:2,q:[11,0],fin:[10.1,9],img:'flag-rd.jpg',full:'República Dominicana'},
 {n:'Puerto Rico',sh:'PRI',k:'pr',c:'#ff3b4a',arm:3,q:[0,0],fin:[9,7.9],img:'flag-pr.jpg'}];
 P.forEach(p=>{p.E=8+17*p.arm;p.S=(p.E+5)%68;p.pas=PAS[p.arm]});
-const ME=2;
+const MP=window.MP;
+const NPL=MP.count(4);
+// asiento k del multijugador → color/brazo del tablero (el turno sigue el sentido del reloj)
+const ACT=NPL===2?[2,0]:NPL===3?[2,3,0]:[2,3,0,1];
+const SEAT_OF={};ACT.forEach((pl,k)=>SEAT_OF[pl]=k);
+const ME=MP.on?(MP.me>=0?ACT[MP.me]:-1):2;
+if(MP.on){ACT.forEach((pl,k)=>{const n=MP.name(k,P[pl].n);P[pl].n=n;P[pl].sh=n.length>9?n.slice(0,8)+'…':n});
+askEntry=go=>go();payout=async()=>0;['new','again'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'});const w=document.getElementById('wal');if(w)w.style.display='none'}
 const SEG=new Set();P.forEach(p=>{SEG.add(p.E);SEG.add(p.S);SEG.add((p.E+12)%68)});
 const SPOTS=[[2,2],[2,5],[5,2],[5,5]];
 const FACES={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -142,6 +149,7 @@ html+=`<div class="ctr" style="${box(8,8,3,3)}"></div><img class="logo" src="log
 html+=P.map((p,pl)=>[0,1,2,3].map(i=>`<button class="tok" data-p="${pl}" data-i="${i}" style="--c:${p.c};background-image:url(tok-${p.k}-${i}.webp)" aria-label="Ficha ${i+1} de ${p.n}"></button>`).join('')).join('');
 $('board').innerHTML=html;
 const toks=[...document.querySelectorAll('.tok')];
+toks.forEach(el=>{if(!ACT.includes(+el.dataset.p))el.style.display='none'});
 const face=n=>Array.from({length:9},(_,i)=>`<i class="${FACES[n].includes(i)?'p':''}"></i>`).join('');
 const absOf=(pl,p)=>(P[pl].S+p)%68;
 const keyOf=(pl,p)=>p<0||p>=END?null:p<=63?'T'+absOf(pl,p):'P'+pl+'_'+(p-64);
@@ -160,7 +168,7 @@ if(t.big){s=1.75;foot=t.r+1.05}else if(t.sm){s=.75;foot=t.r+.75}else if(gr&&gr.l
 const h=s*1.47,el=toks[t.pl*4+t.i];el.style.width=s*u+'%';el.style.height=h*u+'%';el.style.left=(cx-s/2)*u+'%';el.style.top=(foot-h)*u+'%';el.style.zIndex=10+Math.round(foot*4);
 el.classList.toggle('mv',phase==='move'&&cur===ME&&t.pl===ME&&movable.includes(t.i))})}
 function ui(){
-$('pl').innerHTML=P.map((p,i)=>`<div class="${i===cur&&!over?'on':''}"><i style="background:${p.c}"></i>${p.sh} ${tk[i].filter(x=>x===END).length}/4</div>`).join('');
+$('pl').innerHTML=ACT.map(i=>{const p=P[i];return`<div class="${i===cur&&!over?'on':''}"><i style="background:${p.c}"></i>${i===ME?'Tú':p.sh} ${tk[i].filter(x=>x===END).length}/4</div>`}).join('');
 $('roll').disabled=!(phase==='roll'&&cur===ME&&!over);layout()}
 const msg=t=>$('msg').textContent=t;
 // can token move v steps?
@@ -212,13 +220,13 @@ function chips(){const z=$('dz');
 if(cur===ME&&phase==='move'&&opts.length){z.innerHTML=opts.map((o,k)=>`<button class="chip${k===sel?' on':''}" data-k="${k}" aria-label="Usar ${o.v}">${o.use==='b'?'+'+o.v:o.sum?'Suma<br>'+o.v:`<span class="mini">${face(o.v)}</span>`}</button>`).join('');return}
 z.innerHTML=rem.map(v=>`<span class="chip off"><span class="mini">${face(v)}</span></span>`).join('')}
 function ui(){
-$('pl').innerHTML=P.map((p,i)=>`<div class="${i===cur&&!over?'on':''}"><i style="background:${p.c}"></i>${p.sh} ${tk[i].filter(x=>x===END).length}/4</div>`).join('');
+$('pl').innerHTML=ACT.map(i=>{const p=P[i];return`<div class="${i===cur&&!over?'on':''}"><i style="background:${p.c}"></i>${i===ME?'Tú':p.sh} ${tk[i].filter(x=>x===END).length}/4</div>`}).join('');
 movable=cur===ME&&phase==='move'&&opts[sel]?opts[sel].t:[];
 $('roll').disabled=!(phase==='roll'&&cur===ME&&!over);layout();chips()}
 async function turn(){if(over)return;phase='roll';rem=[];bonusQ=[];ui();
-if(cur===ME){msg(dbl?'¡Dobles! Tira otra vez':'Tu turno: pulsa TIRAR');return}
-msg(`Turno de ${P[cur].n}…`);await wait(650);doRoll()}
-async function doRoll(){phase='anim';ui();const d=[1+Math.random()*6|0,1+Math.random()*6|0];
+msg(cur===ME?(dbl?'¡Dobles! Tira otra vez':'Tu turno: pulsa TIRAR'):`Turno de ${P[cur].n}…`);MP.wait(SEAT_OF[cur])}
+const dice=()=>[1+Math.random()*6|0,1+Math.random()*6|0];
+async function doRoll(d){phase='anim';ui();
 await throwDice(d,cur);isDbl=d[0]===d[1];dbl=isDbl?dbl+1:0;
 if(dbl===3){const lm=lastMoved[cur];let t='';if(lm!=null&&tk[cur][lm]>=0&&tk[cur][lm]<=63){tk[cur][lm]=-1;t=' y su última ficha vuelve a casa'}
 msg(`${cur===ME?'Tres dobles seguidos':P[cur].n+': tres dobles seguidos'}${t}`);ui();await wait(1300);return next()}
@@ -227,13 +235,21 @@ msg(`${cur===ME?'Sacaste':P[cur].n+' sacó'} ${d[0]} y ${d[1]}${isDbl?' (dobles)
 async function step(){if(over)return;opts=options(cur);sel=0;
 if(!opts.length){const left=bonusQ.length?bonusQ[0]:rem.join(' y ');if(left!==''&&left!==undefined)msg(`${cur===ME?'No puedes':P[cur].n+' no puede'} mover con ${left}`);
 rem=[];bonusQ=[];phase='anim';ui();await wait(left!==''?900:250);return endTurn()}
-if(cur===ME){phase='move';ui();const all=opts.flatMap(o=>o.t.map(i=>[o,i]));
-if(all.length===1){msg('Moviendo…');await wait(350);return doMove(ME,all[0][1],all[0][0])}
-msg(opts[0].use==='b'?`Cuentas ${opts[0].v}: toca la ficha`:'Elige un dado abajo y toca la ficha');return}
-let best=null,bs=-1e9;for(const o of opts)for(const i of o.t){const s=score(cur,i,o.v)+(o.sum?-4:0);if(s>bs){bs=s;best=[o,i]}}
-await wait(450);doMove(cur,best[1],best[0])}
+phase='move';ui();
+if(cur===ME){const all=opts.flatMap(o=>o.t.map(i=>[o,i]));
+if(all.length===1){msg('Moviendo…');const k=opts.indexOf(all[0][0]),i=all[0][1];setTimeout(()=>{if(phase==='move'&&cur===ME){phase='sent';MP.act({t:'move',p:SEAT_OF[ME],i,k})}},350)}
+else msg(opts[0].use==='b'?`Cuentas ${opts[0].v}: toca la ficha`:'Elige un dado abajo y toca la ficha')}
+else msg(`${P[cur].n} elige su jugada…`);
+MP.wait(SEAT_OF[cur])}
+function botMove(){let best=null,bs=-1e9;for(const o of opts)for(const i of o.t){const s=score(cur,i,o.v)+(o.sum?-4:0);if(s>bs){bs=s;best=[o,i]}}return{t:'move',p:SEAT_OF[cur],i:best[1],k:opts.indexOf(best[0])}}
+MP.use({
+ready:a=>!over&&a&&a.p===SEAT_OF[cur]&&((a.t==='roll'&&(phase==='roll'||phase==='sent'))||(a.t==='move'&&(phase==='move'||phase==='sent'))),
+bot:p=>phase==='roll'?{t:'roll',p,d:dice()}:botMove(),
+auto:p=>phase==='roll'?{t:'roll',p,d:dice()}:{t:'move',p,i:opts[0].t[0],k:0},
+apply:a=>{if(a.t==='roll'){const d=Array.isArray(a.d)&&a.d.length===2?a.d.map(v=>Math.min(6,Math.max(1,v|0))):dice();return doRoll(d)}
+let o=opts[a.k];let i=a.i;if(!o||!o.t.includes(i)){o=opts[0];i=o.t[0]}doMove(cur,i,o)}});
 function endTurn(){if(over)return;if(isDbl){turn()}else next()}
-function next(){dbl=0;isDbl=false;cur=(cur+1)%4;turn()}
+function next(){dbl=0;isDbl=false;do{cur=(cur+1)%4}while(!ACT.includes(cur));turn()}
 async function doMove(pl,i,o){phase='anim';firstMove=false;lastMoved[pl]=i;const v=o.v;BD.forEach(e=>{e.style.transition='opacity .4s';e.style.opacity=.3});
 if(o.use==='b')bonusQ.shift();else rem=rem.filter((_,j)=>!o.use.includes(j));
 ui();const p=tk[pl][i];let ate=0,meta=0;
@@ -245,19 +261,21 @@ const np=tk[pl][i];
 if(np<=63){const a=absOf(pl,np);if(!SEG.has(a)){const oc=occ('T'+a).filter(x=>x.pl!==pl);if(oc.length===1){tk[oc[0].pl][oc[0].i]=-1;ate=1}}}
 if(np===END)meta=1}
 ui();
-if(tk[pl].every(x=>x===END)){over=true;ui();$('ovt').textContent=pl===ME?'¡Ganaste!':`Ganó ${P[pl].n}`;$('ov').classList.add('on');msg('Fin de la partida');payout(pl===ME?'win':'lose');return}
+if(tk[pl].every(x=>x===END)){over=true;ui();$('ovt').textContent=pl===ME?'¡Ganaste!':`Ganó ${P[pl].n}`;$('ov').classList.add('on');msg('Fin de la partida');payout(pl===ME?'win':'lose');MP.finish(SEAT_OF[pl]);return}
 if(ate||meta){const b=ate?20:10;bonusQ.push(b);msg(pl===ME?`${ate?'¡Comiste!':'¡Ficha en la meta!'} Cuentas ${b}`:`${P[pl].n} ${ate?'come':'llega a la meta'}: cuenta ${b}`);await wait(900)}
 step()}
-$('dz').onclick=e=>{const b=e.target.closest('.chip[data-k]');if(!b||phase!=='move'||cur!==ME)return;sel=+b.dataset.k;ui();msg(`Usando ${opts[sel].v}: toca la ficha`)};
-$('roll').onclick=()=>{if(phase==='roll'&&cur===ME&&!over)doRoll()};
+$('dz').onclick=e=>{const b=e.target.closest('.chip[data-k]');if(ME<0)return;if(!b||phase!=='move'||cur!==ME)return;sel=+b.dataset.k;ui();msg(`Usando ${opts[sel].v}: toca la ficha`)};
+$('roll').onclick=()=>{if(phase==='roll'&&cur===ME&&!over){phase='sent';ui();MP.act({t:'roll',p:SEAT_OF[ME],d:dice()})}};
 $('board').onclick=e=>{const t=e.target.closest('.tok');if(!t||phase!=='move'||cur!==ME)return;const pl=+t.dataset.p,i=+t.dataset.i;if(pl!==ME)return;
-if(opts[sel]&&opts[sel].t.includes(i))return doMove(ME,i,opts[sel]);
-const k=opts.findIndex(o=>o.t.includes(i));if(k>=0){sel=k;return doMove(ME,i,opts[k])}
+const send=k=>{phase='sent';ui();MP.act({t:'move',p:SEAT_OF[ME],i,k})};
+if(opts[sel]&&opts[sel].t.includes(i))return send(sel);
+const k=opts.findIndex(o=>o.t.includes(i));if(k>=0){sel=k;return send(k)}
 msg('Esa ficha no puede moverse con esos dados')};
-function start(){tk=P.map(()=>[-1,-1,-1,-1]);stamp=P.map(()=>[0,0,0,0]);clock=0;cur=ME;dbl=0;isDbl=false;rem=[];bonusQ=[];opts=[];phase='roll';movable=[];over=false;lastMoved=[null,null,null,null];$('ov').classList.remove('on');BD.forEach(e=>e.style.opacity=0);turn()}
+function start(){tk=P.map(()=>[-1,-1,-1,-1]);stamp=P.map(()=>[0,0,0,0]);clock=0;cur=ACT[0];dbl=0;isDbl=false;rem=[];bonusQ=[];opts=[];phase='roll';movable=[];over=false;lastMoved=[null,null,null,null];$('ov').classList.remove('on');BD.forEach(e=>e.style.opacity=0);turn()}
 $('new').onclick=()=>askEntry(start);$('again').onclick=()=>askEntry(start);
 $('help').onclick=()=>$('rules').classList.add('on');$('rok').onclick=()=>$('rules').classList.remove('on');
-start();askEntry(start);
+window.__digest=()=>JSON.stringify({tk,cur,over});
+if(MP.on)start();else{start();askEntry(start)}
 }
 </script>
 </body></html>

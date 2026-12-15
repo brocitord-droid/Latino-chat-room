@@ -110,83 +110,104 @@ if(!p){p=document.createElement('p');p.className='prize';box.querySelector('h2')
 p.textContent=a<0?'No se pudo pagar el premio: avisa a soporte':a>0?`+${fmtN(a)} monedas`:entry?'Perdiste la entrada':''}
 {
 const $=id=>document.getElementById(id);
+const MP=window.MP;
+if(MP.on){askEntry=go=>go();payout=async()=>0;$('newg').style.display='none';$('again').style.display='none';const w=$('wal');if(w)w.style.display='none'}
 const COL={r:'#e53935',y:'#fbc02d',g:'#43a047',b:'#1e88e5'},CN={r:'rojo',y:'amarillo',g:'verde',b:'azul'};
-const NAMES=['Tú','Luna','Max','Sofi'];
+const NP=MP.count(4);const ME=MP.on?MP.me:0;const VIEW=ME<0?0:ME;
+const NAMES=Array.from({length:NP},(_,p)=>MP.name(p,['Tú','Luna','Max','Sofi'][p]));
+const nm=p=>NAMES[p];
 const LBL={s:'⊘',v:'⇄',d2:'+2',w:'',w4:'+4'};
 const wait=ms=>new Promise(ok=>setTimeout(ok,matchMedia('(prefers-reduced-motion:reduce)').matches?40:ms));
 let hands,deck,disc,color,dir,cur,phase,saidLast,drewCard,pendingWild,over;
 function build(){const d=[];for(const c of'rygb'){d.push({c,v:'0'});for(let k=0;k<2;k++){for(let n=1;n<=9;n++)d.push({c,v:''+n});d.push({c,v:'s'},{c,v:'v'},{c,v:'d2'})}}
 for(let k=0;k<4;k++)d.push({c:null,v:'w'},{c:null,v:'w4'});return shuffle(d)}
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=MP.rand()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function draw1(){if(!deck.length){const top=disc.pop();deck=shuffle(disc.map(c=>c.v[0]==='w'?{c:null,v:c.v}:c));disc=[top]}return deck.pop()}
 const top=()=>disc[disc.length-1];
 const can=c=>!c.c||c.c===color||c.v===top().v;
 const cardHTML=(c,extra='',attr='',st='')=>{const w=!c.c;const lab=LBL[c.v]??c.v;return`<div class="c${w?' wild':''} ${extra}" style="--k:${w?'#1b1b1b':COL[c.c]};${st}" ${attr}><small>${lab||'★'}</small><b>${lab}</b></div>`};
 const SEAT=[{x:19.1,y:81.8,r:20},{x:20.3,y:17.6,r:-20},{x:81.3,y:17.8,r:20},{x:80.9,y:81.3,r:-20}];
+// posición en pantalla de cada jugador (tú siempre abajo): 0 abajo, 1 izquierda, 2 arriba, 3 derecha
+const POS=NP===2?[0,2]:NP===3?[0,1,3]:[0,1,2,3];
+const posOf=p=>POS[((p-VIEW)%NP+NP)%NP];
 function seatsHTML(){let h='';
-SEAT.forEach((s,p)=>h+=`<div class="seat${cur===p&&!over?' on':''}" style="left:${s.x}%;top:${s.y}%;--r:${s.r}deg"><b>${NAMES[p]}</b><span>${hands[p].length}</span></div>`);
-const n=k=>Math.min(hands[k].length,7);
-for(let i=0;i<n(2);i++)h+=`<div class="rb" style="left:${34.3+(i+(7-n(2))/2)*4.65}%;top:2.6%;width:3.6%;height:6%"></div>`;
-for(let i=0;i<n(1);i++)h+=`<div class="rb" style="left:2.6%;top:${34.3+(i+(7-n(1))/2)*4.65}%;width:6.4%;height:3.6%"></div>`;
-for(let i=0;i<n(3);i++)h+=`<div class="rb" style="left:91%;top:${34.3+(i+(7-n(3))/2)*4.65}%;width:6.4%;height:3.6%"></div>`;
+for(let p=0;p<NP;p++){const s=SEAT[[0,1,2,3][posOf(p)]];h+=`<div class="seat${cur===p&&!over?' on':''}" style="left:${s.x}%;top:${s.y}%;--r:${s.r}deg"><b>${nm(p)}</b><span>${hands[p].length}</span></div>`}
+const at=pos=>{for(let p=0;p<NP;p++)if(posOf(p)===pos)return p;return -1};
+const n=k=>k<0?0:Math.min(hands[k].length,7);
+const T=at(2),Lf=at(1),Rt=at(3);
+for(let i=0;i<n(T);i++)h+=`<div class="rb" style="left:${34.3+(i+(7-n(T))/2)*4.65}%;top:2.6%;width:3.6%;height:6%"></div>`;
+for(let i=0;i<n(Lf);i++)h+=`<div class="rb" style="left:2.6%;top:${34.3+(i+(7-n(Lf))/2)*4.65}%;width:6.4%;height:3.6%"></div>`;
+for(let i=0;i<n(Rt);i++)h+=`<div class="rb" style="left:91%;top:${34.3+(i+(7-n(Rt))/2)*4.65}%;width:6.4%;height:3.6%"></div>`;
 return h}
-const nextOf=(p,n=1)=>((p+dir*n)%4+4)%4;
+const nextOf=(p,k=1)=>((p+dir*k)%NP+NP)%NP;
 const msg=t=>$('msg').textContent=t;
 function ui(){
 $('seats').innerHTML=seatsHTML();
 $('top').innerHTML=cardHTML(top());$('top').firstChild.style.boxShadow=`0 0 0 .6cqw ${COL[color]},0 0 3cqw ${COL[color]}`;
 $('col').style.background=COL[color];$('coln').textContent='Color '+CN[color];$('dir').textContent=dir===1?'↻':'↺';
-const my=cur===0&&phase==='play'&&!over;
-const n=hands[0].length,hw=$('hand').clientWidth||340,cw=60,ov=n>1?Math.min(4,(hw-cw)/(n-1)-cw):0;
-$('hand').innerHTML=hands[0].map((c,i)=>cardHTML(c,my?(can(c)&&(drewCard==null||drewCard===i)?'ok':'no'):'',`data-i="${i}" role="button" tabindex="0"`,i?`margin-left:${ov}px`:'')).join('');
-$('deck').classList.toggle('can',my&&drewCard==null&&!hands[0].some(can));
+const mine=ME>=0?hands[ME]:[];const my=ME>=0&&cur===ME&&phase==='play'&&!over;
+const n=mine.length,hw=$('hand').clientWidth||340,cw=60,ov=n>1?Math.min(4,(hw-cw)/(n-1)-cw):0;
+$('hand').innerHTML=mine.map((c,i)=>cardHTML(c,my?(can(c)&&(drewCard==null||drewCard===i)?'ok':'no'):'',`data-i="${i}" role="button" tabindex="0"`,i?`margin-left:${ov}px`:'')).join('');
+$('deck').classList.toggle('can',my&&drewCard==null&&!mine.some(can));
 $('pass').disabled=!(my&&drewCard!=null);
-$('last').disabled=!(my&&hands[0].length===2&&!saidLast&&hands[0].some(can))}
-function start(){deck=build();hands=[[],[],[],[]];for(let k=0;k<7;k++)for(let p=0;p<4;p++)hands[p].push(deck.pop());
+$('last').disabled=!(my&&mine.length===2&&!saidLast&&mine.some(can))}
+function start(){deck=build();hands=Array.from({length:NP},()=>[]);for(let k=0;k<7;k++)for(let p=0;p<NP;p++)hands[p].push(deck.pop());
 let f;do{f=deck.pop();if(isNaN(+f.v)){deck.unshift(f);f=null}}while(!f);
-disc=[f];color=f.c;dir=1;cur=0;phase='play';saidLast=false;drewCard=null;over=false;
-$('ov').classList.remove('on');msg('Tu turno: juega una carta del mismo color o número');ui()}
-async function play(p,i,chosen){
+disc=[f];color=f.c;dir=1;cur=0;phase='busy';saidLast=false;drewCard=null;over=false;
+$('ov').classList.remove('on');turn()}
+async function play(p,i,chosen,uno){
 const c=hands[p].splice(i,1)[0];disc.push(c);color=c.c||chosen;drewCard=null;
-if(p===0&&hands[0].length===1&&!saidLast){msg('¡No dijiste UNO! Robas 2');hands[0].push(draw1(),draw1());await wait(900)}
-if(p!==0&&hands[p].length===1)msg(`${NAMES[p]}: ¡UNO!`);
+if(hands[p].length===1&&!uno){msg(`${p===ME?'¡No dijiste UNO!':nm(p)+' no dijo UNO:'} roba 2`);hands[p].push(draw1(),draw1());ui();await wait(900)}
+else if(hands[p].length===1)msg(`${nm(p)}: ¡UNO!`);
 saidLast=false;ui();
-if(!hands[p].length){over=true;ui();$('ovt').textContent=p===0?'¡Ganaste!':`Ganó ${NAMES[p]}`;payout(p===0?'win':'lose');$('ov').classList.add('on');return}
+if(!hands[p].length){over=true;ui();$('ovt').textContent=p===ME?'¡Ganaste!':`Ganó ${nm(p)}`;payout(p===ME?'win':'lose');MP.finish(p);$('ov').classList.add('on');return}
 let skip=0;
-if(c.v==='s'){skip=1;msg(`${NAMES[nextOf(p)]} pierde el turno`)}
-else if(c.v==='v'){dir*=-1;msg('¡Cambio de sentido!')}
-else if(c.v==='d2'){const t=nextOf(p);hands[t].push(draw1(),draw1());skip=1;msg(`${NAMES[t]} roba 2 y pierde el turno`)}
-else if(c.v==='w4'){const t=nextOf(p);for(let k=0;k<4;k++)hands[t].push(draw1());skip=1;msg(`${NAMES[t]} roba 4 · color ${CN[color]}`)}
-else if(c.v==='w')msg(`${p===0?'Elegiste':NAMES[p]+' elige'} ${CN[color]}`);
-else if(p!==0&&hands[p].length!==1)msg(`${NAMES[p]} juega`);
-cur=nextOf(p,1+skip);ui();await wait(skip||c.v==='v'?900:500);turn()}
-async function turn(){if(over)return;ui();
-if(cur===0){phase='play';msg(hands[0].some(can)?'Tu turno':'No tienes jugada: roba del mazo');ui();return}
-phase='bot';await wait(700);const p=cur,h=hands[p];
-let opts=h.map((c,i)=>({c,i})).filter(o=>can(o.c));
-if(!opts.length){const c=draw1();h.push(c);msg(`${NAMES[p]} roba una carta`);ui();await wait(500);
-if(can(c))opts=[{c,i:h.length-1}];else{cur=nextOf(p);ui();await wait(300);return turn()}}
+if(c.v==='s'){skip=NP===2?1:1;msg(`${nm(nextOf(p))} pierde el turno`)}
+else if(c.v==='v'){dir*=-1;if(NP===2)skip=1;msg('¡Cambio de sentido!')}
+else if(c.v==='d2'){const t=nextOf(p);hands[t].push(draw1(),draw1());skip=1;msg(`${nm(t)} roba 2 y pierde el turno`)}
+else if(c.v==='w4'){const t=nextOf(p);for(let k=0;k<4;k++)hands[t].push(draw1());skip=1;msg(`${nm(t)} roba 4 · color ${CN[color]}`)}
+else if(c.v==='w')msg(`${p===ME?'Elegiste':nm(p)+' elige'} ${CN[color]}`);
+else if(p!==ME&&hands[p].length!==1)msg(`${nm(p)} juega`);
+cur=c.v==='v'&&NP===2?p:nextOf(p,1+(c.v==='v'?0:skip));ui();await wait(skip||c.v==='v'?900:500);turn()}
+function turn(){if(over)return;phase=cur===ME?'play':'wait';ui();
+if(cur===ME)msg(drewCard!=null?'Robaste una que sirve: juégala o pasa':hands[ME].some(can)?'Tu turno':'No tienes jugada: roba del mazo');
+else msg(`Turno de ${nm(cur)}…`);
+MP.wait(cur)}
+// ---- jugadas (todas pasan por MP para que se vean igual en todos los teléfonos) ----
+function botAction(p){const h=hands[p];
+if(drewCard!=null){const c=h[drewCard];if(can(c))return{t:'play',p,i:drewCard,ch:c.c?null:mostColor(h),uno:true};return{t:'pass',p}}
+const opts=h.map((c,i)=>({c,i})).filter(o=>can(o.c));
+if(!opts.length)return{t:'draw',p};
 const nx=nextOf(p),danger=hands[nx].length<=2;
 const sc=o=>{const v=o.c.v;let s=0;if(!o.c.c)s=v==='w4'?(danger?90:-40):-30;else{if(['s','d2','v'].includes(v))s=danger?80:10;else s=+v;if(o.c.c===color)s+=5}return s+Math.random()};
-opts.sort((a,b)=>sc(b)-sc(a));const o=opts[0];
-let ch=null;if(!o.c.c){const cnt={r:0,y:0,g:0,b:0};h.forEach(c=>c.c&&cnt[c.c]++);ch=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]}
-play(p,o.i,ch)}
-$('hand').onclick=e=>{const el=e.target.closest('.c');if(!el||cur!==0||phase!=='play'||over)return;const i=+el.dataset.i,c=hands[0][i];
+opts.sort((a,b)=>sc(b)-sc(a));const o=opts[0];return{t:'play',p,i:o.i,ch:o.c.c?null:mostColor(h),uno:true}}
+function mostColor(h){const cnt={r:0,y:0,g:0,b:0};h.forEach(c=>c.c&&cnt[c.c]++);return Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]}
+MP.use({
+ready:a=>!over&&a&&a.p===cur&&(phase==='play'||phase==='wait'||phase==='sent'),
+bot:botAction,
+auto:p=>{const a=botAction(p);if(a.t==='play')a.uno=true;return a},
+apply:async a=>{const p=a.p;phase='busy';
+if(a.t==='play'){const c=hands[p][a.i];if(!c||!can(c)||(drewCard!=null&&a.i!==drewCard)){return turn()}await play(p,a.i,a.ch||'r',!!a.uno);return}
+if(a.t==='draw'){if(drewCard!=null)return turn();const c=draw1();hands[p].push(c);
+if(can(c)){drewCard=hands[p].length-1;msg(p===ME?'Robaste una que sirve: juégala o pasa':`${nm(p)} roba una carta`);ui();return turn()}
+msg(p===ME?'Robaste y no sirve: pasa el turno':`${nm(p)} roba una carta`);ui();await wait(700);drewCard=null;cur=nextOf(p);return turn()}
+if(a.t==='pass'){drewCard=null;cur=nextOf(p);return turn()}
+turn()}});
+$('hand').onclick=e=>{const el=e.target.closest('.c');if(!el||ME<0||cur!==ME||phase!=='play'||over)return;const i=+el.dataset.i,c=hands[ME][i];
 if(drewCard!=null&&i!==drewCard){msg('Solo puedes jugar la carta que robaste, o pasar');return}
 if(!can(c)){msg(`No puedes: necesitas ${CN[color]} o un ${LBL[top().v]||top().v}`);return}
 if(!c.c){pendingWild=i;$('pick').classList.add('on');return}
-phase='busy';play(0,i)};
+phase='sent';MP.act({t:'play',p:ME,i,uno:saidLast})};
 $('picker').innerHTML=Object.keys(COL).map(k=>`<button style="background:${COL[k]}" data-c="${k}">${CN[k]}</button>`).join('');
-$('picker').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('pick').classList.remove('on');phase='busy';play(0,pendingWild,b.dataset.c)};
-$('deck').onclick=()=>{if(cur!==0||phase!=='play'||over||drewCard!=null)return;
-if(hands[0].some(can)){msg('Tienes una carta que puedes jugar');return}
-const c=draw1();hands[0].push(c);
-if(can(c)){drewCard=hands[0].length-1;msg('Robaste una que sirve: juégala o pasa');ui()}
-else{msg('Robaste y no sirve: pasa el turno');ui();phase='busy';setTimeout(()=>{cur=nextOf(0);turn()},700)}};
-$('pass').onclick=()=>{if(cur!==0||drewCard==null)return;drewCard=null;phase='busy';cur=nextOf(0);turn()};
+$('picker').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('pick').classList.remove('on');phase='sent';MP.act({t:'play',p:ME,i:pendingWild,ch:b.dataset.c,uno:saidLast})};
+$('deck').onclick=()=>{if(ME<0||cur!==ME||phase!=='play'||over||drewCard!=null)return;
+if(hands[ME].some(can)){msg('Tienes una carta que puedes jugar');return}
+phase='sent';MP.act({t:'draw',p:ME})};
+$('pass').onclick=()=>{if(cur!==ME||drewCard==null||phase!=='play')return;phase='sent';MP.act({t:'pass',p:ME})};
 $('last').onclick=()=>{saidLast=true;msg('¡UNO! Ahora juega tu carta');ui()};
-$('newg').onclick=()=>askEntry(start);$('again').onclick=()=>askEntry(start);
-start();askEntry(start);
+$('newg').onclick=()=>askEntry(()=>location.reload());$('again').onclick=()=>askEntry(()=>location.reload());
+window.__digest=()=>JSON.stringify({hands,disc:disc.map(c=>c.c+c.v),cur,over,color});
+if(MP.on)start();else{askEntry(start)}
 }
 </script>
 </body></html>

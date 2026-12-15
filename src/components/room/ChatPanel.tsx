@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FadeIn, LevelBadge, VipBadge } from '@/components/ui';
 import { GIFTS } from '@/constants/catalog';
@@ -25,6 +26,7 @@ export const ChatPanel = ({ messages, onUserPress, onMessageLongPress, compact, 
   const hiddenIds = useApp((s) => s.hiddenIds);
   const blockedIds = useApp((s) => s.blockedIds);
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const [viewer, setViewer] = useState<string | null>(null);
 
   const visible = useMemo(
     () => messages.filter((m) => !m.user || (!hiddenIds.includes(m.user.id) && !blockedIds.includes(m.user.id))),
@@ -37,6 +39,7 @@ export const ChatPanel = ({ messages, onUserPress, onMessageLongPress, compact, 
   }, [visible.length]);
 
   return (
+    <>
     <FlatList
       ref={listRef}
       data={visible}
@@ -53,6 +56,7 @@ export const ChatPanel = ({ messages, onUserPress, onMessageLongPress, compact, 
             light={light}
             toMe={!!meId && item.replyTo?.userId === meId && item.user?.id !== meId}
             onUserPress={onUserPress}
+            onImagePress={setViewer}
             onLongPress={() => onMessageLongPress(item)}
             onQuotePress={() => {
               // Toca la cita para ir al mensaje original (si sigue en el chat).
@@ -63,6 +67,12 @@ export const ChatPanel = ({ messages, onUserPress, onMessageLongPress, compact, 
         </FadeIn>
       )}
     />
+      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
+        <Pressable style={styles.viewer} onPress={() => setViewer(null)} accessibilityLabel="Cerrar foto">
+          {viewer ? <Image source={{ uri: viewer }} style={styles.viewerImg} contentFit="contain" /> : null}
+        </Pressable>
+      </Modal>
+    </>
   );
 };
 
@@ -74,6 +84,7 @@ const ChatRow = ({
   onUserPress,
   onLongPress,
   onQuotePress,
+  onImagePress,
 }: {
   message: ChatMessage;
   compact?: boolean;
@@ -82,6 +93,7 @@ const ChatRow = ({
   onUserPress: (u: PublicUser) => void;
   onLongPress: () => void;
   onQuotePress: () => void;
+  onImagePress?: (url: string) => void;
 }) => {
   if (message.kind === 'system' || message.kind === 'moderation' || message.kind === 'pk') {
     return (
@@ -128,7 +140,11 @@ const ChatRow = ({
           </>
         ) : null}
       </View>
-      {message.kind === 'gift' && message.giftId ? (
+      {message.kind === 'image' && message.imageUrl ? (
+        <Pressable onPress={() => onImagePress?.(message.imageUrl!)} accessibilityLabel="Ver foto">
+          <Image source={{ uri: message.imageUrl }} style={styles.photo} contentFit="cover" transition={200} cachePolicy="memory-disk" />
+        </Pressable>
+      ) : message.kind === 'gift' && message.giftId ? (
         <View style={styles.giftRow}>
           <GiftIcon gift={{ id: message.giftId, emoji: GIFTS.find((g) => g.id === message.giftId)?.emoji ?? '🎁' }} size={26} />
           <Text style={[styles.text, styles.giftText, { flexShrink: 1 }]}>{message.text}</Text>
@@ -142,6 +158,9 @@ const ChatRow = ({
 };
 
 const styles = StyleSheet.create({
+  photo: { width: 170, height: 170, borderRadius: 12, marginTop: 2, backgroundColor: 'rgba(255,255,255,0.08)' },
+  viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
+  viewerImg: { width: '100%', height: '80%' },
   quote: {
     borderLeftWidth: 3,
     borderLeftColor: colors.gold,

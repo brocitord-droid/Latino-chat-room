@@ -36,6 +36,12 @@ jobs:
         run: |
           echo "EXPO_PUBLIC_SUPABASE_URL=${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://msubskfhoshjblmxwthx.supabase.co' }}" >> .env
           echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}" >> .env
+          # Video y voz reales con Agora (si existe el secreto EXPO_PUBLIC_AGORA_APP_ID); si no, RTC de prueba.
+          if [ -n "${{ secrets.EXPO_PUBLIC_AGORA_APP_ID }}" ]; then
+            echo "EXPO_PUBLIC_RTC_PROVIDER=agora" >> .env
+            echo "EXPO_PUBLIC_AGORA_APP_ID=${{ secrets.EXPO_PUBLIC_AGORA_APP_ID }}" >> .env
+            echo "EXPO_PUBLIC_AGORA_TOKEN_URL=https://msubskfhoshjblmxwthx.supabase.co/functions/v1/rtc-token" >> .env
+          fi
           # Si falta alguna clave, la app saldría en "Modo demo": mejor fallar aquí.
           grep -q '^EXPO_PUBLIC_SUPABASE_URL=https://' .env || { echo "Falta la URL de Supabase"; exit 1; }
           grep -q '^EXPO_PUBLIC_SUPABASE_ANON_KEY=.\+' .env || { echo "Falta la clave de Supabase"; exit 1; }

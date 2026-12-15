@@ -11,7 +11,7 @@ import type {
   UserProfile,
 } from '@/types';
 import { NO_GAME } from '@/constants/games';
-import { HOUSE_HOST, PALACE_COVER, REPORTS_ANNOUNCEMENT, REPORTS_ROOM_ID, REPORTS_ROOM_SEATS, REPORTS_ROOM_TAG, REPORTS_ROOM_TITLE } from '@/constants/reports';
+import { APP_LOGO_URI, HOUSE_HOST, REPORTS_ANNOUNCEMENT, REPORTS_ROOM_ID, REPORTS_ROOM_SEATS, REPORTS_ROOM_TAG, REPORTS_ROOM_TITLE } from '@/constants/reports';
 import { DEFAULT_SEAT_THEME, HOUSE_SEAT_THEME } from '@/constants/seatImages';
 import { avatarFor, coverFor } from '@/utils';
 
@@ -91,7 +91,17 @@ export const MOCK_ROOMS: Room[] = TITLES.map(([title, mode, tags], i) => {
     // Demo: la sala "Charla y Amistad" empieza con Parchís activado por su anfitrión.
     // Demo: "Sala Real Dorada" ya tiene el tema Corazón Real comprado por su anfitrión.
     seatTheme: i === 4 ? { id: 'corazon-real', expiresAt: Date.now() + 15 * 86_400_000 } : DEFAULT_SEAT_THEME,
-    game: i === 1 ? { gameId: 'parchis', entries: [0, 100, 500, 1000], openedBy: host, openedAt: Date.now() } : NO_GAME,
+    // Demo: en "Charla y Amistad" el anfitrión ya abrió una mesa de Parchís para 4 (falta gente).
+    game:
+      i === 1
+        ? {
+            gameId: 'parchis',
+            entries: [100],
+            openedBy: host,
+            openedAt: Date.now(),
+            table: { sessionId: 'mesa-demo', maxPlayers: 4, entry: 100, players: [MOCK_USERS[3], MOCK_USERS[4]], status: 'lobby', seed: 0, startedAt: null },
+          }
+        : NO_GAME,
   };
 });
 
@@ -99,7 +109,7 @@ export const MOCK_ROOMS: Room[] = TITLES.map(([title, mode, tags], i) => {
 export const MOCK_REPORTS_ROOM: Room = {
   id: REPORTS_ROOM_ID,
   title: REPORTS_ROOM_TITLE,
-  coverUrl: PALACE_COVER,
+  coverUrl: APP_LOGO_URI,
   mode: 'multi_audio',
   host: HOUSE_HOST,
   country: 'MX',
