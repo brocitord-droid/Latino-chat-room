@@ -1,17 +1,16 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { RoomCard } from '@/components/RoomCard';
-import { Chip, CoinAmount, EmptyState, FadeIn, IconButton, PressableScale, Screen, Skeleton, showToast } from '@/components/ui';
+import { Chip, CoinAmount, EmptyState, FadeIn, IconButton, PressableScale, Screen, Skeleton } from '@/components/ui';
 import { MAX_CONTENT } from '@/components/ui/Screen';
+import { EventBanners } from '@/components/EventBanners';
 import { useAsync } from '@/hooks/useAsync';
-import { canClaimDailyChest, claimDailyChest } from '@/services/economyService';
 import { listRooms } from '@/services/roomService';
 import { isMockBackend } from '@/services/supabase';
 import { useApp } from '@/store/appStore';
-import { colors, gradients, radius, typography } from '@/theme';
+import { colors, radius, typography } from '@/theme';
 import type { RoomMode } from '@/types';
 
 const FILTERS: { id: RoomMode | 'all'; label: string }[] = [
@@ -38,7 +37,6 @@ export default function RoomsScreen() {
   const contentW = Math.min(width, MAX_CONTENT);
   const cols = contentW >= 600 ? 3 : 2;
   const cardWidth = (contentW - 16 * 2 - 10 * (cols - 1)) / cols;
-  const chestReady = canClaimDailyChest();
 
   return (
     <Screen
@@ -73,22 +71,7 @@ export default function RoomsScreen() {
               {greeting()}, {userName} 👋
             </Text>
             {isMockBackend ? <Text style={styles.mock}>Modo demo (sin Supabase): datos simulados en tiempo real</Text> : null}
-            <PressableScale scaleTo={0.98} haptic="medium" onPress={() => {
-              if (!chestReady) {
-                router.push('/missions');
-                return;
-              }
-              const reward = claimDailyChest();
-              showToast(`🎁 Arcón diario: +${reward} monedas`, 'success');
-            }}>
-              <LinearGradient colors={gradients.royal} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.chest}>
-                <Text style={styles.chestEmoji}>{chestReady ? '🎁' : '✅'}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.chestTitle}>{chestReady ? '¡Tu arcón diario está listo!' : 'Arcón reclamado hoy'}</Text>
-                  <Text style={styles.chestSub}>{chestReady ? 'Toca para abrirlo y ganar monedas' : 'Completa misiones para ganar más'}</Text>
-                </View>
-              </LinearGradient>
-            </PressableScale>
+            <EventBanners />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {FILTERS.map((f) => (
                 <Chip key={f.id} label={f.label} active={filter === f.id} onPress={() => setFilter(f.id)} />
