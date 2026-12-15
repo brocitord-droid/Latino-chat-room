@@ -28,6 +28,11 @@ import { SeatGrid } from '@/components/room/SeatGrid';
 import { RoomVideoPlayer } from '@/components/room/RoomVideoPlayer';
 import { ScreenShareStage } from '@/components/room/ScreenShareStage';
 import { PkStage } from '@/components/room/PkStage';
+import { PkInviteSheet } from '@/components/room/PkInviteSheet';
+import { PkInviteDialogs, PkVoiceControls, usePkAudio } from '@/components/room/PkLive';
+import { usePkMatch } from '@/hooks/usePkMatch';
+import { fetchPkStreaks, stopPkMatch } from '@/services/pkService';
+import { isMockBackend } from '@/services/supabase';
 import { VideoPickerSheet } from '@/components/room/VideoPickerSheet';
 import { useRoomVideo } from '@/hooks/useRoomVideo';
 import { getMiniRoom, onLeaveMiniRoom, setMiniRoom } from '@/store/miniRoom';
@@ -43,7 +48,7 @@ import { useRoom } from '@/hooks/useRoom';
 import { useRtcState } from '@/hooks/useRtcState';
 import { TEXTURES } from '@/constants/textures';
 import { colors, radius } from '@/theme';
-import type { ChatMessage, PublicUser, RoomRole, Seat } from '@/types';
+import type { ChatMessage, PkState, PublicUser, RoomRole, Seat } from '@/types';
 
 type SheetName =
   | 'gift'
@@ -70,6 +75,41 @@ function RoomScreen() {
   const roomId = String(id);
   const { state, me, myRole, mySeatIndex, canModerate, canConfigure, volumes, channelStatus, micOn, cameraOn, actions } = useRoom(roomId);
   const rtc = useRtcState();
+  // PK real entre salas (con servidor). En modo demo se usa el PK simulado.
+  const realPk = !isMockBackend;
+  const pkReal = usePkMatch(roomId, realPk && state.status === 'ready');
+  const pkMatch = pkReal.match;
+  const pkSide = pkReal.side;
+  const pk: PkState = useMemo(() => {
+    if (!realPk) return state.pk;
+    const idle: PkState = { phase: 'idle', opponentRoomId: null, opponentHost: null, ourScore: 0, theirScore: 0, endsAt: null, durationSec: 0, punishment: state.pk.punishment, winner: null };
+    if (!pkMatch || !pkSide) return idle;
+    const ours = pkSide === 'a' ? pkMatch.scoreA : pkMatch.scoreB;
+    const theirs = pkSide === 'a' ? pkMatch.scoreB : pkMatch.scoreA;
+    const base = {
+      ...idle,
+      opponentRoomId: pkSide === 'a' ? pkMatch.roomB : pkMatch.roomA,
+      opponentHost: pkReal.opponent?.host ?? null,
+      ourScore: ours,
+      theirScore: theirs,
+      durationSec: pkMatch.durationSec,
+      endsAt: pkMatch.endsAt !== null ? pkMatch.endsAt - pkMatch.clockOffset : null,
+    };
+    if (pkMatch.status === 'pending') return pkSide === 'a' ? { ...base, phase: 'matching' } : idle;
+    const over = pkMatch.status === 'ended' || (pkMatch.endsAt !== null && Date.now() + pkMatch.clockOffset >= pkMatch.endsAt);
+    if (pkMatch.status === 'active' && !over) return { ...base, phase: 'fighting' };
+    if (pkMatch.status === 'active' || pkMatch.status === 'ended')
+      return { ...base, phase: 'punishment', winner: ours > theirs ? 'us' : ours < theirs ? 'them' : 'draw' };
+    return idle;
+  }, [realPk, state.pk, pkMatch, pkSide, pkReal.opponent]);
+  // Voz entre las dos salas (los anfitriones) y silencio del rival en mi sala.
+  usePkAudio(pkMatch, pkSide, state.room?.host.id === me?.id, pkReal.opponent?.host.id ?? null);
+  // Racha de PK ganados seguidos de cada sala.
+  const [streaks, setStreaks] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!pkMatch) return;
+    void fetchPkStreaks(pkMatch.roomA, pkMatch.roomB).then(setStreaks);
+  }, [pkMatch?.id, pkMatch?.status]);
   // Video de YouTube (solo salas multi-audio): estado compartido por el servidor.
   const roomVideo = useRoomVideo(roomId, state.room?.mode === 'multi_audio', (count, text) => {
     if (count) void actions.applyVideoMode(count, text);
@@ -275,7 +315,7 @@ function RoomScreen() {
           )}
           <ConnectionBanner channelStatus={channelStatus} rtcState={rtc.connectionState} />
           {rtc.fallbackReason ? <Text style={styles.mockNote}>Modo mock RTC · {rtc.fallbackReason}</Text> : null}
-          <PkBar pk={state.pk} host={room.host} />
+          <PkBar pk={pk} host={room.host} ourStreak={streaks[room.id] ?? room.pkStreak ?? 0} theirStreak={pk.opponentRoomId ? streaks[pk.opponentRoomId] ?? 0 : 0} />
           <ScreenSharePanel
             state={state.screenShare}
             meId={me.id}
@@ -310,8 +350,17 @@ function RoomScreen() {
           ) : null}
 
           {room.mode === 'multi_audio' && roomVideo ? <RoomVideoPlayer roomId={room.id} video={roomVideo} canControl={canModerate} /> : null}
-          {state.pk.phase !== 'idle' && state.pk.phase !== 'matching' && state.pk.opponentRoomId && !isVertical ? (
-            <PkStage seats={seats} opponentRoomId={state.pk.opponentRoomId} onSeatPress={onSeatPress} />
+          {pk.phase !== 'idle' && pk.phase !== 'matching' && pk.opponentRoomId && !isVertical ? (
+            <PkStage
+              seats={seats}
+              opponentRoomId={pk.opponentRoomId}
+              onSeatPress={onSeatPress}
+              controls={
+                realPk && isHost && pkMatch && pkMatch.status === 'active' ? (
+                  <PkVoiceControls match={pkMatch} side={pkSide!} onChanged={() => void pkReal.refresh()} />
+                ) : null
+              }
+            />
           ) : state.screenShare.status === 'active' && state.screenShare.userId && !isVertical ? (
             <ScreenShareStage
               state={state.screenShare}
@@ -551,7 +600,7 @@ function RoomScreen() {
           },
           { icon: 'remove-circle', title: 'Minimizar', tone: 'blue', section: 'room', subtitle: 'Seguir en la sala mientras navegas por la app', onPress: () => setTimeout(minimize, 250) },
           { icon: 'albums', title: 'PiP', tone: 'teal', section: 'room', subtitle: 'Ver la sala en una ventana flotante fuera de la app', hidden: !pipSupported(), onPress: () => setTimeout(() => { if (!enterPip()) showToast('Tu teléfono no permite ventana flotante (PiP).', 'error'); }, 300) },
-          { icon: 'flash', title: 'PK', tone: 'orange', section: 'fun', badge: state.pk.phase === 'idle' ? undefined : 'EN VIVO', badgeOn: true, subtitle: 'Enfrenta a otra sala', onPress: () => setTimeout(() => setSheet('pk'), 250) },
+          { icon: 'flash', title: 'PK', tone: 'orange', section: 'fun', badge: pk.phase === 'idle' ? undefined : 'EN VIVO', badgeOn: true, subtitle: 'Enfrenta a otra sala', onPress: () => setTimeout(() => setSheet('pk'), 250) },
           { icon: 'musical-notes', title: 'Música', tone: 'pink', section: 'fun', subtitle: djUser ? `DJ: ${djUser.displayName}` : 'Pon música para todos', onPress: () => setTimeout(() => setSheet('dj'), 250) },
           {
             icon: 'phone-portrait',
@@ -631,15 +680,23 @@ function RoomScreen() {
         onNext={() => void actions.nextTrack()}
         onVolume={(v) => void actions.setDjVolume(v)}
       />
-      <PkControlSheet
-        visible={sheet === 'pk'}
-        onClose={() => setSheet(null)}
-        pk={state.pk}
-        isHost={isHost}
-        onStart={(d) => void actions.startPk(d).then(toast)}
-        onSpin={actions.spinPunishment}
-        onEnd={() => void actions.endPk()}
-      />
+      {realPk && isHost && pk.phase === 'idle' ? (
+        <PkInviteSheet visible={sheet === 'pk'} onClose={() => setSheet(null)} roomId={room.id} onSent={() => void pkReal.refresh()} />
+      ) : (
+        <PkControlSheet
+          visible={sheet === 'pk'}
+          onClose={() => setSheet(null)}
+          pk={pk}
+          isHost={isHost}
+          onStart={(d) => void actions.startPk(d).then(toast)}
+          onSpin={actions.spinPunishment}
+          onEnd={() => {
+            if (realPk && pkMatch) void stopPkMatch(pkMatch.id).then(() => pkReal.refresh());
+            else void actions.endPk();
+          }}
+        />
+      )}
+      <PkInviteDialogs match={pkMatch} side={pkSide} isHost={isHost} opponentTitle={pkReal.opponent?.title ?? 'Otra sala'} onChanged={() => void pkReal.refresh()} />
       <SeatThemeSheet
         visible={sheet === 'seatTheme'}
         onClose={() => setSheet(null)}

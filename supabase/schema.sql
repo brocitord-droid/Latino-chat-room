@@ -2500,3 +2500,197 @@ insert into public.store_items (id, name, kind, ref_id, price_coins, duration_da
   ('s-camframe-royal', 'Cámara Real Latino', 'frame', 'cam-royal', 12000, 30, '👑'),
   ('s-camframe-gold-star', 'Cámara Estrella Dorada', 'frame', 'cam-gold-star', 8000, 30, '⭐')
 on conflict (id) do nothing;
+-- 16. PK real entre dos salas: invitación (aceptar/rechazar), puntos por regalos, voz entre anfitriones y silenciar al rival.
+create table if not exists public.pk_matches (
+  id           uuid primary key default gen_random_uuid(),
+  room_a       uuid not null references public.rooms (id) on delete cascade,
+  room_b       uuid not null references public.rooms (id) on delete cascade,
+  host_a       uuid not null references public.profiles (id) on delete cascade,
+  host_b       uuid not null references public.profiles (id) on delete cascade,
+  status       text not null default 'pending' check (status in ('pending', 'active', 'rejected', 'cancelled', 'ended')),
+  duration_sec int not null default 300 check (duration_sec between 60 and 1800),
+  started_at   timestamptz,
+  ends_at      timestamptz,
+  voice        text not null default 'off' check (voice in ('off', 'requested_a', 'requested_b', 'on')),
+  mute_a       boolean not null default false,
+  mute_b       boolean not null default false,
+  created_at   timestamptz not null default now(),
+  check (room_a <> room_b)
+);
+create index if not exists pk_matches_a_idx on public.pk_matches (room_a, status);
+create index if not exists pk_matches_b_idx on public.pk_matches (room_b, status);
+alter table public.pk_matches enable row level security;
+drop policy if exists "pk_matches_select" on public.pk_matches;
+create policy "pk_matches_select" on public.pk_matches for select to authenticated using (true);
+
+-- Vence invitaciones viejas (2 min) y PK terminados hace rato.
+create or replace function public._pk_housekeeping() returns void language sql security definer set search_path = public as $$
+  update public.pk_matches set status = 'cancelled' where status = 'pending' and created_at < now() - interval '2 minutes';
+  update public.pk_matches set status = 'ended' where status = 'active' and ends_at < now() - interval '3 minutes';
+$$;
+
+create or replace function public.pk_invite(p_from_room uuid, p_to_room uuid, p_duration int)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_from public.rooms;
+  v_to public.rooms;
+  v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  perform public._pk_housekeeping();
+  select * into v_from from public.rooms where id = p_from_room;
+  if not found or v_from.host_id <> auth.uid() then raise exception 'only_host'; end if;
+  select * into v_to from public.rooms where id = p_to_room;
+  if not found or v_to.is_closed then raise exception 'room_closed'; end if;
+  if v_to.is_house or v_from.is_house then raise exception 'house_room'; end if;
+  if exists (select 1 from public.pk_matches where status in ('pending', 'active')
+             and (room_a in (p_from_room, p_to_room) or room_b in (p_from_room, p_to_room))) then
+    raise exception 'busy';
+  end if;
+  insert into public.pk_matches (room_a, room_b, host_a, host_b, duration_sec)
+  values (p_from_room, p_to_room, v_from.host_id, v_to.host_id, greatest(60, least(1800, coalesce(p_duration, 300))))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function public.pk_respond(p_id uuid, p_accept boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v public.pk_matches;
+begin
+  select * into v from public.pk_matches where id = p_id for update;
+  if not found or v.status <> 'pending' then raise exception 'not_pending'; end if;
+  if v.host_b <> auth.uid() then raise exception 'only_host'; end if;
+  if p_accept then
+    update public.pk_matches set status = 'active', started_at = now(), ends_at = now() + make_interval(secs => duration_sec) where id = p_id;
+    update public.rooms set is_pk_active = true where id in (v.room_a, v.room_b);
+  else
+    update public.pk_matches set status = 'rejected' where id = p_id;
+  end if;
+end $$;
+
+create or replace function public.pk_stop(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v public.pk_matches;
+begin
+  select * into v from public.pk_matches where id = p_id for update;
+  if not found then raise exception 'not_found'; end if;
+  if auth.uid() not in (v.host_a, v.host_b) then raise exception 'only_host'; end if;
+  update public.pk_matches set status = case when status = 'pending' then 'cancelled' else 'ended' end,
+         ends_at = case when status = 'active' then least(coalesce(ends_at, now()), now()) else ends_at end,
+         voice = 'off'
+   where id = p_id and status in ('pending', 'active');
+  update public.rooms set is_pk_active = false where id in (v.room_a, v.room_b);
+end $$;
+
+-- Voz entre las dos salas: un anfitrión la pide y el otro acepta o rechaza; cualquiera la corta.
+create or replace function public.pk_voice(p_id uuid, p_action text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v public.pk_matches;
+  me text;
+begin
+  select * into v from public.pk_matches where id = p_id for update;
+  if not found or v.status <> 'active' then raise exception 'not_active'; end if;
+  me := case when auth.uid() = v.host_a then 'a' when auth.uid() = v.host_b then 'b' else null end;
+  if me is null then raise exception 'only_host'; end if;
+  if p_action = 'request' then
+    if v.voice = 'off' then update public.pk_matches set voice = 'requested_' || me where id = p_id; end if;
+  elsif p_action = 'accept' then
+    if v.voice = 'requested_' || (case when me = 'a' then 'b' else 'a' end) then update public.pk_matches set voice = 'on' where id = p_id; end if;
+  elsif p_action in ('reject', 'stop') then
+    update public.pk_matches set voice = 'off' where id = p_id;
+  else
+    raise exception 'bad_action';
+  end if;
+end $$;
+
+-- El anfitrión silencia (o vuelve a oír) al rival en SU sala.
+create or replace function public.pk_mute(p_id uuid, p_muted boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v public.pk_matches;
+begin
+  select * into v from public.pk_matches where id = p_id;
+  if not found then raise exception 'not_found'; end if;
+  if auth.uid() = v.host_a then update public.pk_matches set mute_a = coalesce(p_muted, false) where id = p_id;
+  elsif auth.uid() = v.host_b then update public.pk_matches set mute_b = coalesce(p_muted, false) where id = p_id;
+  else raise exception 'only_host'; end if;
+end $$;
+
+-- PK actual de una sala, con los puntos (regalos recibidos en cada sala durante el PK).
+create or replace function public.pk_current(p_room uuid)
+returns table (
+  id uuid, room_a uuid, room_b uuid, host_a uuid, host_b uuid, status text, duration_sec int,
+  started_at timestamptz, ends_at timestamptz, voice text, mute_a boolean, mute_b boolean,
+  score_a bigint, score_b bigint, now_ms double precision
+) language plpgsql security definer set search_path = public as $$
+begin
+  perform public._pk_housekeeping();
+  return query
+  select b.id, b.room_a, b.room_b, b.host_a, b.host_b, b.status, b.duration_sec, b.started_at, b.ends_at, b.voice, b.mute_a, b.mute_b,
+         coalesce((select sum(g.total_coins) from public.gift_transactions g where g.room_id = b.room_a and b.started_at is not null and g.created_at between b.started_at and b.ends_at), 0)::bigint,
+         coalesce((select sum(g.total_coins) from public.gift_transactions g where g.room_id = b.room_b and b.started_at is not null and g.created_at between b.started_at and b.ends_at), 0)::bigint,
+         (extract(epoch from clock_timestamp()) * 1000)::double precision
+    from public.pk_matches b
+   where (b.room_a = p_room or b.room_b = p_room)
+     and (b.status in ('pending', 'active') or (b.status = 'ended' and b.ends_at > now() - interval '3 minutes'))
+   order by b.created_at desc
+   limit 1;
+end $$;
+
+revoke all on function public._pk_housekeeping() from public, anon, authenticated;
+revoke all on function public.pk_invite(uuid, uuid, int) from public, anon;
+revoke all on function public.pk_respond(uuid, boolean) from public, anon;
+revoke all on function public.pk_stop(uuid) from public, anon;
+revoke all on function public.pk_voice(uuid, text) from public, anon;
+revoke all on function public.pk_mute(uuid, boolean) from public, anon;
+revoke all on function public.pk_current(uuid) from public, anon;
+grant execute on function public.pk_invite(uuid, uuid, int) to authenticated;
+grant execute on function public.pk_respond(uuid, boolean) to authenticated;
+grant execute on function public.pk_stop(uuid) to authenticated;
+grant execute on function public.pk_voice(uuid, text) to authenticated;
+grant execute on function public.pk_mute(uuid, boolean) to authenticated;
+grant execute on function public.pk_current(uuid) to authenticated;
+-- 17. Racha de PK: PK ganados seguidos por sala (al perder vuelve a 0; el empate no la cambia).
+alter table public.rooms add column if not exists pk_streak int not null default 0;
+alter table public.pk_matches add column if not exists settled boolean not null default false;
+
+create or replace function public._pk_settle() returns void language plpgsql security definer set search_path = public as $$
+declare
+  m record;
+  sa bigint;
+  sb bigint;
+begin
+  for m in
+    select * from public.pk_matches
+     where not settled and started_at is not null
+       and (status = 'ended' or (status = 'active' and ends_at <= now()))
+     for update skip locked
+  loop
+    select coalesce(sum(total_coins), 0) into sa from public.gift_transactions where room_id = m.room_a and created_at between m.started_at and m.ends_at;
+    select coalesce(sum(total_coins), 0) into sb from public.gift_transactions where room_id = m.room_b and created_at between m.started_at and m.ends_at;
+    if sa > sb then
+      update public.rooms set pk_streak = pk_streak + 1 where id = m.room_a;
+      update public.rooms set pk_streak = 0 where id = m.room_b;
+    elsif sb > sa then
+      update public.rooms set pk_streak = pk_streak + 1 where id = m.room_b;
+      update public.rooms set pk_streak = 0 where id = m.room_a;
+    end if;
+    update public.pk_matches set settled = true, status = 'ended', voice = 'off' where id = m.id;
+    update public.rooms set is_pk_active = false where id in (m.room_a, m.room_b);
+  end loop;
+end $$;
+
+create or replace function public._pk_housekeeping() returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.pk_matches set status = 'cancelled' where status = 'pending' and created_at < now() - interval '2 minutes';
+  perform public._pk_settle();
+end $$;
+
+-- Rachas actuales de dos salas (para mostrarlas en el PK).
+create or replace function public.pk_streaks(p_a uuid, p_b uuid)
+returns table (room_id uuid, streak int) language sql stable security definer set search_path = public as $$
+  select id, pk_streak from public.rooms where id in (p_a, p_b);
+$$;
+revoke all on function public._pk_settle() from public, anon, authenticated;
+revoke all on function public.pk_streaks(uuid, uuid) from public, anon;
+grant execute on function public.pk_streaks(uuid, uuid) to authenticated;

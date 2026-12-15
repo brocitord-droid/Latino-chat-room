@@ -188,7 +188,7 @@ export const signInWithEmail = async (email: string, password: string): Promise<
   if (!isEmail(email)) return { ok: false, error: 'Escribe un correo válido.' };
   if (!password) return { ok: false, error: 'Escribe tu contraseña.' };
   if (!supabase) return mockLogin(email.split('@')[0]);
-  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
   if (error || !data.session) return { ok: false, error: authError(error?.message ?? '') };
   return { ok: true, profile: await loadOrCreateProfile(data.session.user.id, data.session.user.user_metadata?.display_name) };
 };

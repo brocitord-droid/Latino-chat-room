@@ -121,7 +121,7 @@ async function enter() {
 }
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault(); $('#loginErr').textContent = '';
-  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim().toLowerCase(), password: $('#pw').value });
   if (error) { $('#loginErr').textContent = 'Correo o contraseña incorrectos'; return; }
   enter();
 });

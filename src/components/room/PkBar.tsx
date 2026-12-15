@@ -12,10 +12,13 @@ import { formatDuration, formatNumber } from '@/utils';
 interface PkBarProps {
   pk: PkState;
   host: PublicUser;
+  /** PK ganados seguidos de cada sala. */
+  ourStreak?: number;
+  theirStreak?: number;
 }
 
 /** Marcador PK con barra proporcional, cuenta regresiva y avatares de ambos anfitriones. */
-export const PkBar = ({ pk, host }: PkBarProps) => {
+export const PkBar = ({ pk, host, ourStreak = 0, theirStreak = 0 }: PkBarProps) => {
   const remaining = useCountdown(pk.phase === 'fighting' ? pk.endsAt : null);
   const total = pk.ourScore + pk.theirScore;
   const ratio = total === 0 ? 0.5 : Math.min(0.92, Math.max(0.08, pk.ourScore / total));
@@ -30,14 +33,20 @@ export const PkBar = ({ pk, host }: PkBarProps) => {
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Image source={{ uri: host.avatarUrl }} style={styles.avatar} />
+        <View style={styles.side2}>
+          <Image source={{ uri: host.avatarUrl }} style={styles.avatar} />
+          {ourStreak > 0 ? <Text style={styles.streak}>🔥{ourStreak}</Text> : null}
+        </View>
         <View style={styles.center}>
           <Text style={styles.vs}>⚔️ PK</Text>
           <Text style={styles.timer}>
             {pk.phase === 'matching' ? 'Buscando rival…' : pk.phase === 'fighting' ? formatDuration(remaining) : pk.phase === 'punishment' ? 'Castigo' : 'Fin'}
           </Text>
         </View>
-        {pk.opponentHost ? <Image source={{ uri: pk.opponentHost.avatarUrl }} style={[styles.avatar, { borderColor: '#F43F5E' }]} /> : <View style={styles.avatar} />}
+        <View style={styles.side2}>
+          {theirStreak > 0 ? <Text style={styles.streak}>🔥{theirStreak}</Text> : null}
+          {pk.opponentHost ? <Image source={{ uri: pk.opponentHost.avatarUrl }} style={[styles.avatar, { borderColor: '#F43F5E' }]} /> : <View style={styles.avatar} />}
+        </View>
       </View>
       <View style={styles.bar}>
         <Animated.View style={{ width: anim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }}>
@@ -154,6 +163,8 @@ export const PunishmentWheel = ({ result, onSpin }: { result: string | null; onS
 };
 
 const styles = StyleSheet.create({
+  side2: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 70 },
+  streak: { color: '#FFB020', fontWeight: '900', fontSize: 13 },
   container: { marginHorizontal: 10, marginTop: 6, gap: 4 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   avatar: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: colors.purple, backgroundColor: colors.surface },

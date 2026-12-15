@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Avatar } from '@/components/ui';
@@ -83,7 +83,7 @@ const Half = ({ seats, width, tint, onSeatPress }: { seats: Seat[]; width: numbe
 };
 
 /** PK: las dos salas unidas, mi equipo a la izquierda y el adversario a la derecha. Chat y regalos siguen separados. */
-export const PkStage = ({ seats, opponentRoomId, onSeatPress }: { seats: Seat[]; opponentRoomId: string | null; onSeatPress: (s: Seat) => void }) => {
+export const PkStage = ({ seats, opponentRoomId, onSeatPress, controls }: { seats: Seat[]; opponentRoomId: string | null; onSeatPress: (s: Seat) => void; controls?: ReactNode }) => {
   const { width } = useWindowDimensions();
   const w = Math.min(width, 720);
   const half = Math.floor(w / 2) - 2;
@@ -92,6 +92,7 @@ export const PkStage = ({ seats, opponentRoomId, onSeatPress }: { seats: Seat[];
     <View style={[styles.stage, { width: w }]}>
       <View style={styles.labels}>
         <Text style={[styles.team, { color: '#FFD27A' }]}>Mi equipo</Text>
+        {controls}
         <Text style={[styles.team, { color: '#7DD3FC' }]}>Adversario</Text>
       </View>
       <View style={styles.row}>
@@ -105,7 +106,7 @@ export const PkStage = ({ seats, opponentRoomId, onSeatPress }: { seats: Seat[];
 
 const styles = StyleSheet.create({
   stage: { alignSelf: 'center', marginTop: 4 },
-  labels: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, marginBottom: 2 },
+  labels: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 10, marginBottom: 4 },
   team: { fontWeight: '900', fontSize: 13 },
   row: { flexDirection: 'row', justifyContent: 'center' },
   divider: { width: 4, backgroundColor: 'rgba(255,255,255,0.25)' },

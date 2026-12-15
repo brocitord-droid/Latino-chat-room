@@ -22,6 +22,8 @@ export interface RoomSummary {
   country: string;
   tags: string[];
   viewerCount: number;
+  /** PK ganados seguidos (se reinicia al perder). */
+  pkStreak?: number;
   isLocked: boolean;
   isPkActive: boolean;
   createdAt: string;

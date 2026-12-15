@@ -20,6 +20,7 @@ interface RoomRow {
   tags: string[];
   viewer_count: number;
   is_locked: boolean;
+  pk_streak?: number;
   is_pk_active: boolean;
   announcement: string;
   seat_count: number;
@@ -74,6 +75,7 @@ const roomFromRow = (row: RoomRow, moderatorIds: string[] = [], bannedUserIds: s
   country: row.country,
   tags: row.tags ?? [],
   viewerCount: row.viewer_count,
+  pkStreak: row.pk_streak ?? 0,
   isLocked: row.is_locked,
   isPkActive: row.is_pk_active,
   createdAt: row.created_at,
