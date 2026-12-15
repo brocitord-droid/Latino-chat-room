@@ -20,19 +20,21 @@ export const AnimatedSticker = ({ sticker, size }: { sticker: Sticker; size: num
   if (!sticker.video) {
     return <Animated.Text style={[styles.emoji, { transform: [{ scale }] }]}>{sticker.emoji}</Animated.Text>;
   }
-  const box = Math.round(size * 1.18);
+  // Figura completa (9:16): empieza en el asiento y baja, para no salirse por arriba de la pantalla.
+  const h = Math.round(size * 2.3);
+  const w = Math.round((h * 9) / 16);
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.circle, { width: box, height: box, borderRadius: box / 2, marginLeft: -box / 2, marginTop: -box / 2, transform: [{ scale }] }]}
+      style={[styles.card, { width: w, height: h, marginLeft: -w / 2, marginTop: -size * 0.62, transform: [{ scale }] }]}
     >
-      {sticker.poster ? <Image source={sticker.poster} style={StyleSheet.absoluteFill} /> : null}
-      <StickerVideo source={sticker.video} size={box} />
+      {sticker.poster ? <Image source={sticker.poster} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
+      <StickerVideo source={sticker.video} width={w} height={h} />
     </Animated.View>
   );
 };
 
-const StickerVideo = ({ source, size }: { source: number; size: number }) => {
+const StickerVideo = ({ source, width, height }: { source: number; width: number; height: number }) => {
   const player = useVideoPlayer(source, (p) => {
     p.loop = false;
     p.muted = false;
@@ -47,27 +49,29 @@ const StickerVideo = ({ source, size }: { source: number; size: number }) => {
       }
     }
   });
-  return <VideoView player={player} style={{ width: size, height: size }} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />;
+  return <VideoView player={player} style={{ position: 'absolute', left: 0, top: 0, width, height }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} />;
 };
 
 /** Vista previa en el selector (imagen fija). */
 export const StickerThumb = ({ sticker, size }: { sticker: Sticker; size: number }) =>
   sticker.poster ? (
-    <Animated.Image source={sticker.poster} style={{ width: size, height: size, borderRadius: size / 2 }} />
+    <Animated.Image source={sticker.poster} style={{ width: (size * 9) / 16 * 1.25, height: size * 1.25, borderRadius: 10 }} />
   ) : (
     <Text style={{ fontSize: size * 0.6 }}>{sticker.emoji}</Text>
   );
 
 const styles = StyleSheet.create({
-  circle: {
+  card: {
     position: 'absolute',
     left: '50%',
     top: '50%',
     overflow: 'hidden',
+    borderRadius: 14,
     backgroundColor: '#0B0B0B',
-    borderWidth: 2,
-    borderColor: '#F5C542',
-    zIndex: 5,
+    borderWidth: 1.5,
+    borderColor: 'rgba(245,197,66,0.9)',
+    zIndex: 50,
+    elevation: 12,
   },
   emoji: { position: 'absolute', alignSelf: 'center', top: '20%', fontSize: 30 },
 });

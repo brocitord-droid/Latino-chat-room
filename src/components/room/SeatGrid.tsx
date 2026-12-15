@@ -61,7 +61,7 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
         }}
       >
         {seats.map((seat) => (
-          <View key={seat.index} style={{ width: seatWidth, alignItems: 'center' }} onLayout={register(seat.index)}>
+          <View key={seat.index} style={{ width: seatWidth, alignItems: 'center', zIndex: seat.stickerId ? 20 : 0, elevation: seat.stickerId ? 20 : 0 }} onLayout={register(seat.index)}>
             <SeatItem
               seat={seat}
               volume={seat.user ? volumes[seat.user.id] ?? 0 : 0}
@@ -124,7 +124,7 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress }: S
         user ? `Asiento de ${hidden ? 'usuario oculto' : user.displayName}${seat.isMuted ? ', silenciado' : ''}` : `Asiento ${seat.index + 1} ${seat.isLocked ? 'cerrado' : 'libre'}`
       }
     >
-      <View>
+      <View style={sticker ? styles.stickerOn : undefined}>
         {user ? (
           <Avatar
             uri={hidden ? HIDDEN_AVATAR : user.avatarUrl}
@@ -205,6 +205,7 @@ const styles = StyleSheet.create({
   container: { paddingHorizontal: 12, paddingTop: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6 },
   seat: { alignItems: 'center', width: '100%' },
+  stickerOn: { zIndex: 30, elevation: 30 },
   empty: {
     alignItems: 'center',
     justifyContent: 'center',

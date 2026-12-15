@@ -156,7 +156,7 @@ export const ExpressionSheet = ({
               }}
               style={[styles.sticker, (!seated || locked) && { opacity: 0.4 }]}
             >
-              <StickerThumb sticker={s} size={52} />
+              <StickerThumb sticker={s} size={64} />
               <Text style={styles.stickerLabel}>{locked ? '🔒 VIP' : s.label}</Text>
             </Pressable>
           );
