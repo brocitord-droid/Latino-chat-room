@@ -21,6 +21,9 @@ interface ScreenProps {
 }
 
 /** Contenedor de pantalla con fondo degradado oscuro, cabecera opcional y safe area. */
+/** Ancho máximo del contenido en pantallas grandes (tablets). */
+export const MAX_CONTENT = 720;
+
 export const Screen = ({ children, title, back, right, scroll, edges = ['top'], contentStyle, refreshControl }: ScreenProps) => (
   <View style={styles.root}>
     <LinearGradient colors={gradients.background} style={StyleSheet.absoluteFill} />
@@ -39,7 +42,7 @@ export const Screen = ({ children, title, back, right, scroll, edges = ['top'], 
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.flex, contentStyle]}>{children}</View>
+        <View style={[styles.flex, styles.capped, contentStyle]}>{children}</View>
       )}
     </SafeAreaView>
   </View>
@@ -69,8 +72,10 @@ export const Header = ({ title, back, right }: { title?: string; back?: boolean;
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background, overflow: 'hidden' },
   flex: { flex: 1 },
-  scrollContent: { padding: spacing.lg, paddingBottom: 120, gap: spacing.md },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, height: 52 },
+  // En tablets el contenido se centra con un ancho máximo (en teléfonos ocupa todo el ancho).
+  scrollContent: { padding: spacing.lg, paddingBottom: 120, gap: spacing.md, width: '100%', maxWidth: MAX_CONTENT, alignSelf: 'center' },
+  capped: { width: '100%', maxWidth: MAX_CONTENT, alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, height: 52, width: '100%', maxWidth: MAX_CONTENT, alignSelf: 'center' },
   headerSide: { minWidth: 72, flexDirection: 'row', alignItems: 'center' },
   headerRight: { justifyContent: 'flex-end', gap: 8 },
   headerTitle: { ...typography.h3, flex: 1, textAlign: 'center' },

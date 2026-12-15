@@ -103,7 +103,9 @@ export type RoomAction =
   | { type: 'dismiss_entrance' }
   | { type: 'translated'; messageId: string; text: string }
   | { type: 'dj_progress'; positionSec: number }
-  | { type: 'sweep'; now: number };
+  | { type: 'sweep'; now: number }
+  /** Modo video (multi-audio): cambia los asientos sin pasar por el canal y deja un aviso en el chat. */
+  | { type: 'video_mode'; seatCount: number; text: string | null };
 
 const MAX_MESSAGES = 150;
 const STICKER_MS = 4000;
@@ -436,6 +438,17 @@ export const roomReducer = (state: RoomViewState, action: RoomAction): RoomViewS
         ...state,
         messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, translatedText: action.text } : m)),
       };
+    case 'video_mode': {
+      if (!state.room) return state;
+      const seatCount = action.seatCount;
+      const same = state.room.seatCount === seatCount && state.seats.length === seatCount;
+      return {
+        ...state,
+        room: same ? state.room : { ...state.room, seatCount },
+        seats: same ? state.seats : resizeSeats(state.seats, seatCount),
+        messages: action.text ? pushMessage(state, system(state.room.id, action.text)) : state.messages,
+      };
+    }
     case 'dj_progress':
       return { ...state, dj: { ...state.dj, positionSec: action.positionSec } };
     case 'sweep': {

@@ -29,7 +29,7 @@ export default function EditProfileScreen() {
   const { width } = useWindowDimensions();
   if (!user) return null;
   const covers = user.coverUrls ?? [];
-  const slot = (width - 32 - 32 - 16) / 3;
+  const slot = (Math.min(width, 720) - 32 - 32 - 16) / 3;
   const isTeamFree = user.teamRole === 'owner' || user.teamRole === 'admin';
   const idClean = newId.trim().toUpperCase();
   const idPrice = isTeamFree ? 0 : displayIdPrice(Math.max(4, idClean.length));

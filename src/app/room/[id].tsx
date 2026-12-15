@@ -25,6 +25,9 @@ import { EmptySeatSheet, ExpressionSheet, MembersSheet, MoreSheet, RoomSettingsS
 import { RtcVideoView } from '@/components/room/RtcVideoView';
 import { ScreenSharePanel } from '@/components/room/ScreenShare';
 import { SeatGrid } from '@/components/room/SeatGrid';
+import { RoomVideoPlayer } from '@/components/room/RoomVideoPlayer';
+import { VideoPickerSheet } from '@/components/room/VideoPickerSheet';
+import { useRoomVideo } from '@/hooks/useRoomVideo';
 import { SeatThemeSheet } from '@/components/room/SeatThemePicker';
 import { UserActionSheet } from '@/components/room/UserActionSheet';
 import { Button, EmptyState, PressableScale, Screen, showToast } from '@/components/ui';
@@ -50,6 +53,7 @@ type SheetName =
   | 'games'
   | 'seatTheme'
   | 'helpReport'
+  | 'video'
   | null;
 
 export default function RoomScreen() {
@@ -57,6 +61,10 @@ export default function RoomScreen() {
   const roomId = String(id);
   const { state, me, myRole, mySeatIndex, canModerate, canConfigure, volumes, channelStatus, micOn, cameraOn, actions } = useRoom(roomId);
   const rtc = useRtcState();
+  // Video de YouTube (solo salas multi-audio): estado compartido por el servidor.
+  const roomVideo = useRoomVideo(roomId, state.room?.mode === 'multi_audio', (count, text) => {
+    if (count) void actions.applyVideoMode(count, text);
+  });
 
   const [sheet, setSheet] = useState<SheetName>(null);
   const [selectedUser, setSelectedUser] = useState<PublicUser | null>(null);
@@ -255,8 +263,9 @@ export default function RoomScreen() {
             </Pressable>
           ) : null}
 
+          {room.mode === 'multi_audio' && roomVideo ? <RoomVideoPlayer roomId={room.id} video={roomVideo} canControl={canModerate} /> : null}
           {room.mode === 'multi_audio' ? (
-            <SeatGrid compact={gameOpen} seatTheme={room.seatTheme} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} />
+            <SeatGrid compact={gameOpen} dense={!!roomVideo} seatTheme={room.seatTheme} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} />
           ) : room.mode === 'multi_camera' ? (
             <CameraGrid compact={gameOpen} seatTheme={room.seatTheme} roomId={room.id} seats={seats} meId={me.id} volumes={volumes} hostId={room.host.id} onSeatPress={onSeatPress} />
           ) : (
@@ -316,6 +325,8 @@ export default function RoomScreen() {
               setSheet('gift');
             }}
             onMore={() => setSheet('more')}
+            onVideo={room.mode === 'multi_audio' && canModerate ? () => setSheet('video') : undefined}
+            videoOn={!!roomVideo}
             onPhoto={
               room.allowPhotos || canModerate
                 ? () =>
@@ -446,6 +457,7 @@ export default function RoomScreen() {
                 : 'Solo el anfitrión o un administrador puede abrir una mesa',
             onPress: () => setTimeout(() => setSheet('games'), 250),
           },
+          { icon: 'logo-youtube', title: 'Video', tone: 'red', section: 'fun', badge: roomVideo ? 'ON' : undefined, badgeOn: true, subtitle: 'Pon un video de YouTube para todos', hidden: !(room.mode === 'multi_audio' && canModerate), onPress: () => setTimeout(() => setSheet('video'), 250) },
           { icon: 'flash', title: 'PK', tone: 'orange', section: 'fun', badge: state.pk.phase === 'idle' ? undefined : 'EN VIVO', badgeOn: true, subtitle: 'Enfrenta a otra sala', onPress: () => setTimeout(() => setSheet('pk'), 250) },
           { icon: 'musical-notes', title: 'Música', tone: 'pink', section: 'fun', subtitle: djUser ? `DJ: ${djUser.displayName}` : 'Pon música para todos', onPress: () => setTimeout(() => setSheet('dj'), 250) },
           {
@@ -564,6 +576,9 @@ export default function RoomScreen() {
         }}
       />
       <HelpReportSheet visible={sheet === 'helpReport'} onClose={() => setSheet(null)} />
+      {room.mode === 'multi_audio' && canModerate ? (
+        <VideoPickerSheet visible={sheet === 'video'} onClose={() => setSheet(null)} roomId={room.id} current={roomVideo} roomSeatCount={room.seatCount} meId={me.id} />
+      ) : null}
       <ReportModal
         visible={sheet === 'report'}
         user={reportTarget?.user ?? null}

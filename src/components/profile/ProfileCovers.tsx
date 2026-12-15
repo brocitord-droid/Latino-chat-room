@@ -33,7 +33,8 @@ export const ProfileHero = ({
   right?: ReactNode;
   children: ReactNode;
 }) => {
-  const { width } = useWindowDimensions();
+  const { width: winW } = useWindowDimensions();
+  const [width, setWidth] = useState(winW);
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState(0);
   const [height, setHeight] = useState(420);
@@ -41,7 +42,7 @@ export const ProfileHero = ({
   const current = Math.min(page, Math.max(0, urls.length - 1));
 
   return (
-    <View style={[styles.hero, { width, minHeight: has ? 430 : undefined }]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+    <View style={[styles.hero, { minHeight: has ? 430 : undefined }]} onLayout={(e) => { setHeight(e.nativeEvent.layout.height); setWidth(e.nativeEvent.layout.width); }}>
       {has ? (
         <ScrollView
           horizontal

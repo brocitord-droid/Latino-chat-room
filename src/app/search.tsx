@@ -84,7 +84,7 @@ export default function SearchScreen() {
           <SectionTitle title={`Salas (${results.rooms.length})`} />
           <View style={styles.rooms}>
             {results.rooms.map((r) => (
-              <RoomCard key={r.id} room={r} width={(width - 32 - 10) / 2} />
+              <RoomCard key={r.id} room={r} width={(Math.min(width, 720) - 32 - 10) / 2} />
             ))}
           </View>
           {!loading && results.users.length === 0 && results.rooms.length === 0 ? <EmptyState icon="search" title="Sin resultados" /> : null}

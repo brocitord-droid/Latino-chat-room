@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View, useWindow
 
 import { RoomCard } from '@/components/RoomCard';
 import { Chip, CoinAmount, EmptyState, FadeIn, IconButton, PressableScale, Screen, Skeleton, showToast } from '@/components/ui';
+import { MAX_CONTENT } from '@/components/ui/Screen';
 import { useAsync } from '@/hooks/useAsync';
 import { canClaimDailyChest, claimDailyChest } from '@/services/economyService';
 import { listRooms } from '@/services/roomService';
@@ -33,7 +34,10 @@ export default function RoomsScreen() {
   const unread = useApp((s) => s.notifications.filter((n) => !n.read).length);
   useApp((s) => s.dailyChest.lastClaimDate); // re-render al reclamar
   const rooms = useAsync(() => listRooms(filter === 'all' ? undefined : { mode: filter }), [filter]);
-  const cardWidth = (width - 16 * 2 - 10) / 2;
+  // Teléfono: 2 columnas. Tablet: 3 columnas dentro del ancho máximo.
+  const contentW = Math.min(width, MAX_CONTENT);
+  const cols = contentW >= 600 ? 3 : 2;
+  const cardWidth = (contentW - 16 * 2 - 10 * (cols - 1)) / cols;
   const chestReady = canClaimDailyChest();
 
   return (
@@ -49,7 +53,8 @@ export default function RoomsScreen() {
       <FlatList
         data={rooms.data ?? []}
         keyExtractor={(r) => r.id}
-        numColumns={2}
+        key={`cols-${cols}`}
+        numColumns={cols}
         columnWrapperStyle={{ gap: 10 }}
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={rooms.loading && !!rooms.data} onRefresh={rooms.reload} tintColor={colors.gold} />}

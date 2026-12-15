@@ -189,3 +189,28 @@ export interface SeatThemeState {
   id: SeatThemeId;
   expiresAt: number | null;
 }
+
+/** Resultado de búsqueda de YouTube. */
+export interface VideoItem {
+  videoId: string;
+  title: string;
+  channel: string;
+  thumbnail: string;
+  durationText: string;
+  durationSec: number;
+  isLive: boolean;
+}
+
+/** Video puesto en una sala multi-audio (estado compartido; cada teléfono lo reproduce sincronizado). */
+export interface RoomVideo extends VideoItem {
+  playing: boolean;
+  /** Posición (s) en el momento `updatedAt`. */
+  positionSec: number;
+  /** Hora del servidor (ms) del último cambio. */
+  updatedAt: number;
+  seatCount: number;
+  prevSeatCount: number;
+  setBy: string | null;
+}
+
+export const VIDEO_SEAT_COUNTS = [4, 6, 8, 10] as const;

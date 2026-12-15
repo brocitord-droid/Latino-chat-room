@@ -2298,3 +2298,104 @@ end;
 $$;
 revoke all on function public.delete_my_account(text) from public, anon;
 grant execute on function public.delete_my_account(text) to authenticated;
+-- 12. Video de YouTube en salas multi-audio (sincronizado, solo anfitrión o moderador).
+alter table public.rooms drop constraint if exists rooms_seat_count_chk;
+alter table public.rooms add constraint rooms_seat_count_chk check (
+  (mode = 'multi_audio'   and seat_count in (4, 5, 6, 8, 10, 15, 20)) or
+  (mode = 'multi_camera'  and seat_count in (4, 8, 12, 15)) or
+  (mode = 'vertical_live' and seat_count = 1)
+);
+
+create table if not exists public.room_video (
+  room_id         uuid primary key references public.rooms (id) on delete cascade,
+  video_id        text not null check (video_id ~ '^[A-Za-z0-9_-]{6,20}$'),
+  title           text not null default '' check (char_length(title) <= 200),
+  channel         text not null default '' check (char_length(channel) <= 120),
+  thumbnail       text not null default '' check (char_length(thumbnail) <= 400),
+  duration_sec    int not null default 0,
+  is_live         boolean not null default false,
+  playing         boolean not null default true,
+  position_sec    double precision not null default 0,
+  seat_count      int not null check (seat_count in (4, 6, 8, 10)),
+  prev_seat_count int not null default 10,
+  set_by          uuid references public.profiles (id) on delete set null,
+  updated_at      timestamptz not null default now()
+);
+alter table public.room_video enable row level security;
+drop policy if exists "room_video_select" on public.room_video;
+create policy "room_video_select" on public.room_video for select to authenticated using (true);
+-- Sin políticas de escritura: solo las funciones de abajo (que comprueban anfitrión o moderador) la cambian.
+
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'room_video') then
+    alter publication supabase_realtime add table public.room_video;
+  end if;
+end $$;
+alter table public.room_video replica identity full;
+
+create or replace function public.server_now_ms() returns double precision
+language sql stable set search_path = public as $$ select extract(epoch from clock_timestamp()) * 1000 $$;
+
+create or replace function public.room_video_set(
+  p_room_id uuid, p_video_id text, p_title text, p_channel text, p_thumbnail text,
+  p_duration_sec int, p_is_live boolean, p_seat_count int
+) returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_room public.rooms;
+  v_prev int;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  select * into v_room from public.rooms where id = p_room_id for update;
+  if not found or v_room.is_closed then raise exception 'room_not_found'; end if;
+  if not public.is_room_staff(p_room_id) then raise exception 'only_staff'; end if;
+  if v_room.mode <> 'multi_audio' then raise exception 'only_multi_audio'; end if;
+  if p_seat_count not in (4, 6, 8, 10) then raise exception 'invalid_seats'; end if;
+  select prev_seat_count into v_prev from public.room_video where room_id = p_room_id;
+  v_prev := coalesce(v_prev, case when v_room.seat_count in (5, 10, 15, 20) then v_room.seat_count else 10 end);
+
+  insert into public.room_video (room_id, video_id, title, channel, thumbnail, duration_sec, is_live, playing, position_sec, seat_count, prev_seat_count, set_by, updated_at)
+  values (p_room_id, p_video_id, left(coalesce(p_title, ''), 200), left(coalesce(p_channel, ''), 120), left(coalesce(p_thumbnail, ''), 400),
+          greatest(coalesce(p_duration_sec, 0), 0), coalesce(p_is_live, false), true, 0, p_seat_count, v_prev, auth.uid(), clock_timestamp())
+  on conflict (room_id) do update set
+    video_id = excluded.video_id, title = excluded.title, channel = excluded.channel, thumbnail = excluded.thumbnail,
+    duration_sec = excluded.duration_sec, is_live = excluded.is_live, playing = true, position_sec = 0,
+    seat_count = excluded.seat_count, set_by = excluded.set_by, updated_at = clock_timestamp();
+
+  -- Asientos: la sala queda con 4, 6, 8 o 10; los de más se quitan.
+  update public.rooms set seat_count = p_seat_count where id = p_room_id;
+  delete from public.room_seats where room_id = p_room_id and seat_index >= p_seat_count;
+end $$;
+
+create or replace function public.room_video_control(p_room_id uuid, p_playing boolean, p_position_sec double precision)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if not public.is_room_staff(p_room_id) then raise exception 'only_staff'; end if;
+  update public.room_video
+     set playing = coalesce(p_playing, playing),
+         position_sec = greatest(coalesce(p_position_sec, 0), 0),
+         updated_at = clock_timestamp()
+   where room_id = p_room_id;
+  if not found then raise exception 'no_video'; end if;
+end $$;
+
+create or replace function public.room_video_clear(p_room_id uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_prev int;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if not public.is_room_staff(p_room_id) then raise exception 'only_staff'; end if;
+  delete from public.room_video where room_id = p_room_id returning prev_seat_count into v_prev;
+  if v_prev is null then return null; end if;
+  update public.rooms set seat_count = v_prev where id = p_room_id and mode = 'multi_audio';
+  return v_prev;
+end $$;
+
+revoke all on function public.room_video_set(uuid, text, text, text, text, int, boolean, int) from public, anon;
+revoke all on function public.room_video_control(uuid, boolean, double precision) from public, anon;
+revoke all on function public.room_video_clear(uuid) from public, anon;
+grant execute on function public.room_video_set(uuid, text, text, text, text, int, boolean, int) to authenticated;
+grant execute on function public.room_video_control(uuid, boolean, double precision) to authenticated;
+grant execute on function public.room_video_clear(uuid) to authenticated;
+grant execute on function public.server_now_ms() to authenticated;

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { IconButton, PressableScale, PulseRing } from '@/components/ui';
 import { colors, gradients, radius } from '@/theme';
@@ -20,6 +20,9 @@ interface RoomControlsProps {
   onExpressions: () => void;
   onGift: () => void;
   onMore: () => void;
+  /** Botón Video (solo anfitrión o moderador en salas multi-audio). */
+  onVideo?: () => void;
+  videoOn?: boolean;
   /** Botón de foto (solo si el anfitrión permite fotos). */
   onPhoto?: () => void;
   onLeaveSeat: () => void;
@@ -43,6 +46,8 @@ export const RoomControls = ({
   onExpressions,
   onGift,
   onMore,
+  onVideo,
+  videoOn,
   onPhoto,
   onLeaveSeat,
   unreadBadge,
@@ -50,6 +55,9 @@ export const RoomControls = ({
   onCancelReply,
 }: RoomControlsProps) => {
   const [text, setText] = useState('');
+  const { width } = useWindowDimensions();
+  // En teléfonos angostos los botones son un poco más chicos para que quepa la caja de texto.
+  const btn = width < 420 ? 34 : 40;
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   // Al elegir "Responder", el cursor va directo a la caja de texto.
@@ -94,6 +102,11 @@ export const RoomControls = ({
           onSubmitEditing={submit}
           maxLength={300}
         />
+        {onPhoto && !text ? (
+          <Pressable onPress={onPhoto} hitSlop={8} accessibilityLabel="Enviar foto" style={styles.inPhoto}>
+            <Ionicons name="image" size={18} color={colors.textSecondary} />
+          </Pressable>
+        ) : null}
         <Pressable onPress={submit} hitSlop={8} accessibilityLabel="Enviar mensaje">
           <Ionicons name="send" size={18} color={text.trim() ? colors.gold : colors.textMuted} />
         </Pressable>
@@ -101,28 +114,29 @@ export const RoomControls = ({
       {seated ? (
         <>
           <IconButton
+            size={btn}
             icon={isMuted ? 'mic-off-circle' : micOn ? 'mic' : 'mic-off'}
             active={micOn}
             color={isMuted ? colors.danger : colors.text}
             label="Micrófono"
             onPress={onToggleMic}
           />
-          {showCamera ? <IconButton icon={cameraOn ? 'videocam' : 'videocam-off'} active={cameraOn} label="Cámara" onPress={onToggleCamera} /> : null}
-          {showCamera && cameraOn ? <IconButton icon="camera-reverse" label="Cambiar cámara" onPress={onSwitchCamera} /> : null}
+          {showCamera ? <IconButton size={btn} icon={cameraOn ? 'videocam' : 'videocam-off'} active={cameraOn} label="Cámara" onPress={onToggleCamera} /> : null}
+          {showCamera && cameraOn ? <IconButton size={btn} icon="camera-reverse" label="Cambiar cámara" onPress={onSwitchCamera} /> : null}
         </>
       ) : null}
-      {onPhoto ? <IconButton icon="image" label="Enviar foto" onPress={onPhoto} /> : null}
-      <IconButton icon="happy" label="Expresiones" onPress={onExpressions} />
-      <View style={styles.giftHolder}>
-        <PulseRing size={40} color={colors.gold} />
+      {onVideo ? <IconButton size={btn} icon="logo-youtube" label="Video" color={videoOn ? '#FF3B4A' : colors.text} active={videoOn} onPress={onVideo} /> : null}
+      <IconButton size={btn} icon="happy" label="Expresiones" onPress={onExpressions} />
+      <View style={[styles.giftHolder, { width: btn, height: btn }]}>
+        <PulseRing size={btn} color={colors.gold} />
         <PressableScale onPress={onGift} accessibilityRole="button" accessibilityLabel="Regalos" scaleTo={0.86} haptic="medium" style={styles.giftWrap}>
-          <LinearGradient colors={gradients.royal} style={styles.gift}>
+          <LinearGradient colors={gradients.royal} style={[styles.gift, { width: btn, height: btn }]}>
             <Ionicons name="gift" size={20} color="#fff" />
           </LinearGradient>
         </PressableScale>
       </View>
-      <IconButton icon="ellipsis-horizontal" label="Más opciones" onPress={onMore} badge={unreadBadge} />
-      {seated ? <IconButton icon="arrow-down" label="Bajar del asiento" onPress={onLeaveSeat} /> : null}
+      <IconButton size={btn} icon="ellipsis-horizontal" label="Más opciones" onPress={onMore} badge={unreadBadge} />
+      {seated ? <IconButton size={btn} icon="arrow-down" label="Bajar del asiento" onPress={onLeaveSeat} /> : null}
     </View>
     </View>
   );
@@ -145,9 +159,10 @@ const styles = StyleSheet.create({
   replyBody: { flex: 1, minWidth: 0 },
   replyName: { color: colors.goldLight, fontSize: 12, fontWeight: '800' },
   replyText: { color: colors.textSecondary, fontSize: 12 },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 8 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8 },
   inputWrap: {
     flex: 1,
+    minWidth: 110,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.12)',
@@ -157,6 +172,7 @@ const styles = StyleSheet.create({
     borderColor: colors.glassBorder,
     height: 40,
   },
+  inPhoto: { marginRight: 10 },
   input: { flex: 1, minWidth: 0, color: colors.text, fontSize: 14, paddingVertical: 0, marginRight: 8 },
   giftHolder: { width: 40, height: 40 },
   giftWrap: { borderRadius: 20, overflow: 'hidden' },

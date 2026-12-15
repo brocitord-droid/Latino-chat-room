@@ -20,6 +20,8 @@ interface SeatGridProps {
   onSeatPress: (seat: Seat) => void;
   /** Modo compacto (hay un juego abierto): anfitrión + una fila de 5 asientos. */
   compact?: boolean;
+  /** Hay un video arriba: todos los asientos, más pequeños. */
+  dense?: boolean;
   /** Tema de asientos de la sala (comprado por el anfitrión). */
   seatTheme?: SeatThemeState;
 }
@@ -27,7 +29,7 @@ interface SeatGridProps {
 type Point = { x: number; y: number };
 
 /** Cuadrícula multi-audio (5/10/15/20 asientos) con anillos de voz, pegatinas, reacciones e interacciones. */
-export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, interactions, onSeatPress, compact, seatTheme }: SeatGridProps) => {
+export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, interactions, onSeatPress, compact, dense, seatTheme }: SeatGridProps) => {
   const theme = activeSeatTheme(seatTheme);
   // En modo compacto (juego abierto) se muestra una sola fila de 5 asientos, anfitrión incluido.
   const seats = compact ? allSeats.slice(0, 5) : allSeats;
@@ -40,7 +42,7 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
   const seatWidth = '20%' as const;
   const cell = (width - 24) / 5;
   // El anfitrión ocupa un asiento más de la cuadrícula, con el mismo tamaño que los demás.
-  const avatarSize = Math.min(compact ? 42 : seats.length > 15 ? 40 : seats.length > 10 ? 44 : 50, Math.floor(cell - 22));
+  const avatarSize = Math.min(compact ? 42 : dense ? 38 : seats.length > 15 ? 40 : seats.length > 10 ? 44 : 50, Math.floor(cell - 22));
 
   const register = (index: number) => (e: LayoutChangeEvent) => {
     const { x, y, width: w, height: h } = e.nativeEvent.layout;

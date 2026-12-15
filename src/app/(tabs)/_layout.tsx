@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs } from 'expo-router/js-tabs';
-import { Platform, StyleSheet, View, type ColorValue } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PulseRing, tapFeedback, type IconName } from '@/components/ui';
@@ -50,6 +50,7 @@ const GlassTabBackground = () => (
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const unread = useApp((s) => s.notifications.filter((n) => !n.read).length);
 
   return (
@@ -61,7 +62,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.gold,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
-        tabBarStyle: [styles.tabBar, { bottom: Math.max(insets.bottom, 10), height: 66 }],
+        tabBarStyle: [styles.tabBar, { bottom: Math.max(insets.bottom, 10), height: 66 }, width > 760 ? { left: (width - 720) / 2, right: (width - 720) / 2 } : null],
         tabBarItemStyle: styles.tabItem,
         tabBarBackground: () => <GlassTabBackground />,
       }}

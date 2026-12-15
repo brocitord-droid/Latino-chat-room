@@ -2,10 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, GlassView, PressableScale, TextField, showToast } from '@/components/ui';
+import { POLICY_SECTIONS, POLICY_UPDATED } from '@/constants/policy';
 import { TEXTURES } from '@/constants/textures';
 import {
   resetPassword,
@@ -34,6 +35,7 @@ export const AuthScreen = () => {
   const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; info?: boolean } | null>(null);
+  const [showPolicy, setShowPolicy] = useState(false);
 
   const run = async (key: string, fn: () => Promise<AuthResult | { ok: true; sent: true }>) => {
     setBusy(key);
@@ -211,11 +213,42 @@ export const AuthScreen = () => {
                 </Text>
               </Pressable>
             ) : null}
-            <Text style={styles.legal}>Al continuar aceptas las normas de la comunidad. Debes tener 18 años o más.</Text>
+            <Text style={styles.legal}>
+              Al continuar aceptas la{' '}
+              <Text style={styles.legalLink} onPress={() => setShowPolicy(true)} accessibilityRole="link">
+                Política de privacidad, seguridad y términos de uso
+              </Text>
+              . Debes tener 18 años o más.
+            </Text>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
       <LinearGradient colors={['transparent', 'rgba(0,0,0,0.35)']} style={styles.bottomFade} pointerEvents="none" />
+      <Modal visible={showPolicy} animationType="slide" onRequestClose={() => setShowPolicy(false)}>
+        <View style={styles.policyRoot}>
+          <SafeAreaView style={styles.flex}>
+            <View style={styles.policyHead}>
+              <Text style={styles.policyTitle}>Privacidad, seguridad y términos</Text>
+              <Pressable onPress={() => setShowPolicy(false)} hitSlop={10} accessibilityLabel="Cerrar">
+                <Ionicons name="close" size={26} color={colors.text} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={styles.policyBody}>
+              <Text style={styles.policyDate}>Última actualización: {POLICY_UPDATED}</Text>
+              {POLICY_SECTIONS.map((sec) => (
+                <View key={sec.title} style={styles.policySec}>
+                  <Text style={styles.policyH}>{sec.title}</Text>
+                  {sec.body.map((b) => (
+                    <Text key={b} style={styles.policyP}>
+                      • {b}
+                    </Text>
+                  ))}
+                </View>
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -250,5 +283,14 @@ const styles = StyleSheet.create({
   switch: { alignSelf: 'center', padding: 6 },
   switchText: { color: colors.textSecondary },
   legal: { color: colors.textMuted, fontSize: 11, textAlign: 'center' },
+  legalLink: { color: colors.goldLight, fontWeight: '800', textDecorationLine: 'underline' },
+  policyRoot: { flex: 1, backgroundColor: colors.background },
+  policyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 54 },
+  policyTitle: { color: colors.text, fontSize: 17, fontWeight: '900', flex: 1 },
+  policyBody: { padding: 16, paddingBottom: 40, gap: 14, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  policyDate: { color: colors.textMuted, fontSize: 12 },
+  policySec: { gap: 6 },
+  policyH: { color: colors.goldLight, fontWeight: '800', fontSize: 15 },
+  policyP: { color: colors.text, lineHeight: 20 },
   bottomFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 80 },
 });

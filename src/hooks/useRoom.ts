@@ -450,6 +450,16 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         return true;
       },
 
+      /** Aplica los asientos del modo video (los decide el servidor). Si mi asiento desaparece, apago micro y cámara. */
+      applyVideoMode: async (seatCount: number, text: string | null) => {
+        const seat = mySeat();
+        if (seat && seat.index >= seatCount) {
+          await rtcService.setMic(false);
+          await rtcService.setCamera(false);
+        }
+        dispatch({ type: 'video_mode', seatCount, text });
+      },
+
       leaveSeat: async () => {
         const { room, me } = ctx();
         const seat = mySeat();
