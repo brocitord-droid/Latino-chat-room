@@ -1,12 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar, Button, Chip, CountryFlag, LevelBadge, ListRow, RoleBadge, Sheet, VipBadge, showToast } from '@/components/ui';
+import { Avatar, Chip, CountryFlag, LevelBadge, ListRow, RoleBadge, Sheet, VipBadge, showToast } from '@/components/ui';
 import { SEAT_INTERACTIONS } from '@/constants/catalog';
+import { shownId } from '@/constants/profileId';
+import { useAsync } from '@/hooks/useAsync';
 import { block } from '@/services/moderationService';
-import { followUser } from '@/services/socialService';
+import { fetchProfileCard, followUser } from '@/services/socialService';
 import { toggleFollow, useApp } from '@/store/appStore';
-import { colors } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
+import { formatNumber } from '@/utils';
 import type { PublicUser, RoomRole, Seat } from '@/types';
 
 export interface UserSheetActions {
@@ -38,7 +44,9 @@ interface UserActionSheetProps {
 /** Tarjeta de usuario dentro de la sala con interacción, moderación, bloqueo y reporte. */
 export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myRole, targetRole, iAmSeated, actions }: UserActionSheetProps) => {
   const following = useApp((s) => (user ? s.followingIds.includes(user.id) : false));
+  const card = useAsync(() => (user && visible ? fetchProfileCard(user.id) : Promise.resolve(null)), [user?.id, visible]);
   if (!user) return null;
+  const c = card.data;
   const isMe = user.id === meId;
   const canModerate = (myRole === 'host' || myRole === 'moderator') && !isMe && targetRole !== 'host';
   const freeSeats = seats.filter((s) => !s.user && !s.isLocked);
@@ -56,34 +64,87 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
 
   return (
     <Sheet visible={visible} onClose={onClose} maxHeight="85%">
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
+        {/* Cabecera: GIF/imagen de fondo que pone el equipo desde el panel (o el degradado de la app). */}
+        <View style={styles.cover}>
+          {c?.cardBgUrl ? (
+            <Image source={{ uri: c.cardBgUrl }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
+          ) : (
+            <LinearGradient colors={['#2A0F55', '#6D28D9', '#B45309']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          )}
+          <LinearGradient colors={['transparent', 'rgba(20,7,38,0.85)']} style={styles.coverFade} />
+          {!isMe ? (
+            <Pressable onPress={run(() => actions.report(user))} style={styles.reportBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel="Reportar">
+              <Ionicons name="flag" size={13} color="#fff" />
+              <Text style={styles.reportTxt}>Reportar</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
         <View style={styles.head}>
-          <Avatar uri={user.avatarUrl} size={72} frameId={user.frameId} />
+          <View style={styles.avatarWrap}>
+            <Avatar uri={user.avatarUrl} size={96} frameId={user.frameId} />
+          </View>
           <View style={styles.nameRow}>
-            <Text style={styles.name}>{user.displayName}</Text>
+            <Text style={styles.name} numberOfLines={1}>
+              {user.displayName}
+            </Text>
             <CountryFlag code={user.country} />
           </View>
+          <Text style={styles.idTxt}>ID: {shownId({ id: user.id, displayId: c?.displayId })}</Text>
           <View style={styles.badges}>
             <LevelBadge level={user.level} />
             <VipBadge tier={user.vipTier} />
             <RoleBadge role={targetRole} />
           </View>
+          {c?.badges.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.special}>
+              {c.badges.map((b) => (
+                <View key={b.name} style={styles.specialChip}>
+                  <Image source={{ uri: b.imageUrl }} style={{ width: 22, height: 22 }} contentFit="contain" />
+                  <Text style={styles.specialTxt}>{b.name}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          ) : null}
+        </View>
+
+        <View style={styles.stats}>
+          {[
+            ['Seguidores', c?.followers],
+            ['Siguiendo', c?.following],
+            ['Recibido 💎', c?.received],
+            ['Enviado 🪙', c?.sent],
+          ].map(([label, value]) => (
+            <View key={String(label)} style={styles.stat}>
+              <Text style={styles.statNum}>{value == null ? '—' : formatNumber(Number(value))}</Text>
+              <Text style={styles.statLbl}>{label}</Text>
+            </View>
+          ))}
         </View>
 
         {!isMe ? (
           <View style={styles.buttons}>
-            <Button
-              small
-              title={following ? 'Siguiendo' : 'Seguir'}
-              icon={following ? 'checkmark' : 'person-add'}
-              variant={following ? 'ghost' : 'purple'}
+            <Pressable
+              style={{ flex: 1 }}
               onPress={() => {
                 toggleFollow(user.id);
                 void followUser(user.id, !following);
               }}
-            />
-            <Button small title="Mensaje" icon="chatbubble" variant="ghost" onPress={run(() => router.push(`/chat/${user.id}`))} />
-            <Button small title="Regalo" icon="gift" onPress={run(() => actions.sendGiftTo(user))} />
+              accessibilityRole="button"
+            >
+              <LinearGradient colors={following ? ['#4B3A6B', '#3A2C55'] : [colors.goldLight, colors.gold]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.pill}>
+                <Ionicons name={following ? 'checkmark' : 'add'} size={20} color={following ? '#fff' : '#2A1A00'} />
+                <Text style={[styles.pillTxt, { color: following ? '#fff' : '#2A1A00' }]}>{following ? 'Siguiendo' : 'Seguir'}</Text>
+              </LinearGradient>
+            </Pressable>
+            <Pressable style={[styles.pill, styles.pillOutline]} onPress={run(() => router.push(`/chat/${user.id}`))} accessibilityRole="button">
+              <Ionicons name="chatbubble-ellipses" size={18} color={colors.goldLight} />
+              <Text style={[styles.pillTxt, { color: colors.goldLight }]}>Chat</Text>
+            </Pressable>
+            <Pressable style={styles.giftBtn} onPress={run(() => actions.sendGiftTo(user))} accessibilityRole="button" accessibilityLabel="Enviar regalo">
+              <Ionicons name="gift" size={22} color="#fff" />
+            </Pressable>
           </View>
         ) : null}
 
@@ -145,7 +206,6 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
                 showToast('Usuario bloqueado', 'success');
               })}
             />
-            <ListRow icon="flag" danger title="Reportar" onPress={run(() => actions.report(user))} />
           </View>
         ) : null}
         <ListRow icon="person-circle" title="Ver perfil completo" onPress={run(() => router.push(`/user/${user.id}`))} />
@@ -155,11 +215,29 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
 };
 
 const styles = StyleSheet.create({
-  head: { alignItems: 'center', gap: 6 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { color: colors.text, fontSize: 20, fontWeight: '800' },
-  badges: { flexDirection: 'row', gap: 6 },
-  buttons: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 12 },
+  scroll: { marginHorizontal: -spacing.lg, marginTop: -(spacing.sm * 2 + 5), borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  cover: { height: 130, marginHorizontal: -spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, overflow: 'hidden' },
+  coverFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
+  reportBtn: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.4)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
+  reportTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  head: { alignItems: 'center', gap: 5, marginTop: -54 },
+  avatarWrap: { borderRadius: 60, padding: 3, backgroundColor: 'rgba(20,7,38,0.6)' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '90%' },
+  name: { color: colors.text, fontSize: 21, fontWeight: '900', flexShrink: 1 },
+  idTxt: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  badges: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' },
+  special: { gap: 8, paddingHorizontal: 4, paddingTop: 4 },
+  specialChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(245,197,66,0.14)', borderWidth: 1, borderColor: colors.glassGoldBorder },
+  specialTxt: { color: colors.goldLight, fontWeight: '800', fontSize: 12 },
+  stats: { flexDirection: 'row', marginTop: 14, paddingVertical: 10, borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: colors.glassBorder },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statNum: { color: colors.text, fontSize: 19, fontWeight: '900' },
+  statLbl: { color: colors.textMuted, fontSize: 11 },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 14 },
+  pill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, borderRadius: 23, paddingHorizontal: 16 },
+  pillOutline: { flex: 1, borderWidth: 1.5, borderColor: colors.gold, backgroundColor: 'rgba(245,197,66,0.08)' },
+  pillTxt: { fontSize: 16, fontWeight: '900' },
+  giftBtn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D946EF' },
   section: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder, paddingTop: 8, marginTop: 4 },
   sectionTitle: { color: colors.gold, fontWeight: '800', marginBottom: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

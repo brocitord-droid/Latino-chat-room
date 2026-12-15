@@ -284,7 +284,7 @@ const VIEWS = {
 
   async porid() {
     $('#view').innerHTML = `<form class="glass" style="padding:16px" id="fId"><h2 style="margin-top:0">🎯 Buscar cuenta por ID</h2>
-      <p class="mut">Escribe el ID que se ve en el perfil (los 8 caracteres o el ID personalizado). Desde ahí das monedas, VIP, marcos e insignias personalizadas.</p>
+      <p class="mut">Escribe el ID que se ve en el perfil (los 8 caracteres o el ID personalizado). Desde ahí das monedas, VIP, marcos, insignias personalizadas y el fondo GIF de su tarjeta de perfil.</p>
       <div class="row"><input name="q" required placeholder="Ej.: E0FE465F" style="max-width:260px;text-transform:uppercase"><button class="btn">Buscar</button></div></form><div id="idRes" style="margin-top:12px"></div>`;
     $('#fId').onsubmit = async (e) => { e.preventDefault(); const q = e.target.q.value.trim();
       const list = await act(() => rpc('admin_find_user', { p_q: q }));
@@ -354,6 +354,8 @@ async function manage(u, done) {
     <div class="two">
       <div><label>Dar marco (perfil o cámara)</label><select id="mFrame">${(frames.data || []).map((f) => `<option value="${f.id}">${esc(f.name)}${String(f.ref_id).startsWith('cam-') ? ' (cámara)' : ''}</option>`).join('')}</select>
         <div class="row" style="margin-top:6px"><input id="mFrameDays" type="number" value="30" min="1" style="max-width:90px"><span class="mut">días</span><button class="btn sm" id="mFrameOk">Dar marco</button></div></div>
+      <div><label>Fondo de su tarjeta de perfil (GIF, WEBP o imagen)</label><input id="mCardBg" type="file" accept="image/*">
+        <p class="row"><button class="btn sm" id="mCardOk">Poner fondo</button><button class="btn ghost sm" id="mCardDel">Quitar fondo</button></p></div>
       <div><label>Insignia personalizada (nueva)</label><input id="mCbName" maxlength="30" placeholder="Nombre de la insignia"><input id="mCbImg" type="file" accept="image/*" style="margin-top:6px">
         <p><button class="btn sm" id="mCbOk">Crear y dar a esta cuenta</button></p></div>
     </div>
@@ -366,6 +368,11 @@ async function manage(u, done) {
   on('#mCoinsOk', async () => { const n = parseInt($('#mCoins').value, 10); if (!n) return toast('Escribe una cantidad', true); const bal = await act(() => rpc('admin_grant_coins', { p_user: u.id, p_amount: n, p_reason: $('#mWhy').value }), 'Monedas aplicadas'); toast(`Nuevo saldo: ${num(bal)} 🪙`); done && done(); });
   on('#mVipOk', async () => { const t = $('#mVip').value; await act(() => rpc('admin_grant_vip', { p_user: u.id, p_tier: t }), `${t.toUpperCase()} activado por 30 días`); done && done(); });
   on('#mFrameOk', async () => { await act(() => rpc('admin_give_frame', { p_user: u.id, p_item: $('#mFrame').value, p_days: +$('#mFrameDays').value || 30 }), 'Marco entregado y puesto'); });
+  on('#mCardOk', async () => { const file = $('#mCardBg').files[0]; if (!file) return toast('Elige el GIF o la imagen', true);
+    await act(async () => { const path = `cards/${u.id}-${Date.now()}.${(file.name.split('.').pop() || 'gif').toLowerCase()}`;
+      const up = await sb.storage.from('catalog').upload(path, file, { contentType: file.type, upsert: false }); if (up.error) throw up.error;
+      await rpc('admin_set_card_bg', { p_user: u.id, p_url: sb.storage.from('catalog').getPublicUrl(path).data.publicUrl }); }, 'Fondo de tarjeta puesto'); });
+  on('#mCardDel', async () => { await act(() => rpc('admin_set_card_bg', { p_user: u.id, p_url: null }), 'Fondo quitado'); });
   on('#mCbOk', async () => { const name = $('#mCbName').value.trim(); const file = $('#mCbImg').files[0];
     if (!name || !file) return toast('Escribe el nombre y elige la imagen', true);
     await act(async () => { const id = 'cb-' + Date.now().toString(36); const path = `badges/${id}-${(file.name || 'insignia').replace(/[^a-zA-Z0-9.]+/g, '-')}`;

@@ -41,7 +41,7 @@ export default function RoomsScreen() {
 
   return (
     <Screen
-      left={<AnimatedLogo size={64} />}
+      left={<AnimatedLogo size={70} />}
       right={
         <>
           <IconButton icon="trophy" size={36} color="#F5C542" label="Ranking" onPress={() => router.push('/ranking')} />

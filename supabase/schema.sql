@@ -2769,3 +2769,31 @@ grant execute on function public.admin_save_banner(uuid, text, text, text, int, 
 grant execute on function public.admin_delete_banner(uuid) to authenticated;
 grant execute on function public.admin_find_user(text) to authenticated;
 grant execute on function public.admin_give_frame(uuid, text, int) to authenticated;
+-- 19. Tarjeta de perfil: fondo GIF que pone el equipo por ID + estadísticas públicas.
+alter table public.profiles add column if not exists card_bg_url text;
+
+create or replace function public.profile_card(p_user uuid) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'display_id', p.display_id,
+    'card_bg_url', p.card_bg_url,
+    'followers', (select count(*) from public.follows f where f.following_id = p.id),
+    'following', (select count(*) from public.follows f where f.follower_id = p.id),
+    'received', coalesce((select sum(total_coins) from public.gift_transactions g where g.receiver_id = p.id), 0),
+    'sent', coalesce((select sum(total_coins) from public.gift_transactions g where g.sender_id = p.id), 0),
+    'badges', coalesce((select json_agg(json_build_object('name', b.name, 'image_url', b.image_url)) from public.user_badges ub join public.badges b on b.id = ub.badge_id where ub.user_id = p.id), '[]'::json))
+  from public.profiles p where p.id = p_user;
+$$;
+
+create or replace function public.admin_set_card_bg(p_user uuid, p_url text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._need_team(true);
+  update public.profiles set card_bg_url = nullif(p_url, '') where id = p_user;
+  perform public._audit('fondo de tarjeta', p_user, coalesce(p_url, 'quitado'));
+end $$;
+
+revoke all on function public.profile_card(uuid) from public, anon;
+revoke all on function public.admin_set_card_bg(uuid, text) from public, anon;
+grant execute on function public.profile_card(uuid) to authenticated;
+grant execute on function public.admin_set_card_bg(uuid, text) to authenticated;

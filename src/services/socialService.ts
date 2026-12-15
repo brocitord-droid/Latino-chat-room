@@ -422,3 +422,34 @@ export const sendCoupleRequest = async (targetId: string): Promise<void> => {
   const { error } = await supabase.from('couple_requests').insert({ from_id: data.user.id, to_id: targetId });
   if (error) throw error;
 };
+
+export interface ProfileCardData {
+  displayId: string | null;
+  cardBgUrl: string | null;
+  followers: number;
+  following: number;
+  received: number;
+  sent: number;
+  badges: { name: string; imageUrl: string }[];
+}
+
+/** Datos de la tarjeta de perfil (fondo puesto por el equipo, seguidores y regalos). */
+export const fetchProfileCard = async (userId: string): Promise<ProfileCardData> => {
+  const empty: ProfileCardData = { displayId: null, cardBgUrl: null, followers: 0, following: 0, received: 0, sent: 0, badges: [] };
+  if (!supabase) {
+    const n = userId.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+    return { ...empty, followers: (n * 37) % 2400, following: (n * 13) % 300, received: (n * 991) % 1500000, sent: (n * 577) % 400000 };
+  }
+  const { data } = await supabase.rpc('profile_card', { p_user: userId });
+  if (!data) return empty;
+  const d = data as { display_id: string | null; card_bg_url: string | null; followers: number; following: number; received: number; sent: number; badges: { name: string; image_url: string }[] };
+  return {
+    displayId: d.display_id,
+    cardBgUrl: d.card_bg_url,
+    followers: Number(d.followers),
+    following: Number(d.following),
+    received: Number(d.received),
+    sent: Number(d.sent),
+    badges: (d.badges ?? []).map((b) => ({ name: b.name, imageUrl: b.image_url })),
+  };
+};
