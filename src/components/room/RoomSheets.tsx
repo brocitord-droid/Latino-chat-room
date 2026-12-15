@@ -4,6 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { RankingAvatar } from '@/components/RankingAvatar';
 import { Avatar, Button, Chip, CoinAmount, EmptyState, GlassIcon, LevelBadge, ListRow, PressableScale, RoleBadge, Sheet, TextField, VipBadge, type GlassTone, type IconName } from '@/components/ui';
 import { REACTIONS, SEAT_STICKERS, meetsVip } from '@/constants/catalog';
+import { StickerThumb } from './AnimatedSticker';
 import { useApp } from '@/store/appStore';
 import { colors, radius } from '@/theme';
 import { CAMERA_COUNTS, seatCountLabel } from '@/constants/cameraLayouts';
@@ -141,7 +142,7 @@ export const ExpressionSheet = ({
   return (
     <Sheet visible={visible} onClose={onClose} title="Expresiones">
       {!seated ? <Text style={styles.info}>Las pegatinas y reacciones son exclusivas para usuarios sentados. ¡Súbete a un asiento!</Text> : null}
-      <Text style={styles.label}>Pegatinas exclusivas de asiento</Text>
+      <Text style={styles.label}>Pegatinas animadas con sonido 🔊</Text>
       <View style={styles.grid}>
         {SEAT_STICKERS.map((s) => {
           const locked = !meetsVip(vipTier, s.vipOnly);
@@ -155,7 +156,7 @@ export const ExpressionSheet = ({
               }}
               style={[styles.sticker, (!seated || locked) && { opacity: 0.4 }]}
             >
-              <Text style={styles.stickerEmoji}>{s.emoji}</Text>
+              <StickerThumb sticker={s} size={52} />
               <Text style={styles.stickerLabel}>{locked ? '🔒 VIP' : s.label}</Text>
             </Pressable>
           );
@@ -331,7 +332,7 @@ const styles = StyleSheet.create({
   rank: { width: 22, textAlign: 'center', color: colors.textMuted, fontWeight: '900', fontSize: 16 },
   label: { color: colors.gold, fontWeight: '800', marginVertical: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  sticker: { width: '22%', alignItems: 'center', padding: 8, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)' },
+  sticker: { width: '30%', alignItems: 'center', gap: 4, padding: 8, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)' },
   stickerEmoji: { fontSize: 30 },
   stickerLabel: { color: colors.textSecondary, fontSize: 10 },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },

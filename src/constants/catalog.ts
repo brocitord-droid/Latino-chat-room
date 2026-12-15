@@ -52,22 +52,19 @@ export interface Sticker {
   emoji: string;
   label: string;
   vipOnly?: VipTier;
+  /** Pegatina animada con sonido (video corto). */
+  video?: number;
+  /** Imagen fija para el selector. */
+  poster?: number;
 }
 
-/** Pegatinas exclusivas: solo usuarios sentados pueden enviarlas sobre su asiento. */
+/** Pegatinas de asiento: dragones animados con sonido. Solo usuarios sentados pueden enviarlas sobre su asiento. */
 export const SEAT_STICKERS: Sticker[] = [
-  { id: 'fire', emoji: '🔥', label: 'Fuego' },
-  { id: 'laugh', emoji: '🤣', label: 'Risa' },
-  { id: 'love', emoji: '😍', label: 'Enamorado' },
-  { id: 'cool', emoji: '😎', label: 'Cool' },
-  { id: 'clap', emoji: '👏', label: 'Aplausos' },
-  { id: 'party', emoji: '🥳', label: 'Fiesta' },
-  { id: 'cry', emoji: '😭', label: 'Llorando' },
-  { id: 'angry', emoji: '😡', label: 'Enojado' },
-  { id: 'mic', emoji: '🎤', label: 'Cantando' },
-  { id: 'sleep', emoji: '😴', label: 'Dormido' },
-  { id: 'gold-crown', emoji: '👑', label: 'Rey', vipOnly: 'vip1' },
-  { id: 'gem', emoji: '💎', label: 'Diamante', vipOnly: 'svip1' },
+  { id: 'dragon-hola', emoji: '👋', label: 'Hola', video: require('../../assets/stickers/hola.mp4'), poster: require('../../assets/stickers/hola.webp') },
+  { id: 'dragon-saludo', emoji: '🙌', label: 'Saludo', video: require('../../assets/stickers/saludo.mp4'), poster: require('../../assets/stickers/saludo.webp') },
+  { id: 'dragon-genial', emoji: '👍', label: 'Genial', video: require('../../assets/stickers/genial.mp4'), poster: require('../../assets/stickers/genial.webp') },
+  { id: 'dragon-beso', emoji: '😘', label: 'Beso', video: require('../../assets/stickers/beso.mp4'), poster: require('../../assets/stickers/beso.webp') },
+  { id: 'dragon-amor', emoji: '❤️', label: 'Amor', video: require('../../assets/stickers/amor.mp4'), poster: require('../../assets/stickers/amor.webp') },
 ];
 
 export const REACTIONS = ['❤️', '😂', '👏', '🔥', '😮', '🎉', '💯', '🙌'] as const;

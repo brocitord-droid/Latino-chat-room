@@ -4,6 +4,7 @@ import { Animated, Image, StyleSheet, Text, View, useWindowDimensions, type Layo
 
 import { Avatar, PressableScale } from '@/components/ui';
 import { SEAT_STICKERS } from '@/constants/catalog';
+import { AnimatedSticker } from './AnimatedSticker';
 import { activeSeatTheme, type SeatTheme } from '@/constants/seatImages';
 import type { SeatInteraction } from '@/hooks/roomReducer';
 import { useApp } from '@/store/appStore';
@@ -145,7 +146,7 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress }: S
             <Ionicons name="mic-off" size={10} color="#fff" />
           </View>
         ) : null}
-        {sticker ? <StickerPop emoji={sticker.emoji} key={`${seat.stickerExpiresAt}`} /> : null}
+        {sticker ? <AnimatedSticker sticker={sticker} size={size} key={`${seat.stickerExpiresAt}`} /> : null}
         {seat.reaction ? <ReactionFloat emoji={seat.reaction} key={`${seat.reactionExpiresAt}`} /> : null}
       </View>
       <Text style={[styles.name, isHost && { color: colors.gold }]} numberOfLines={1}>
@@ -153,17 +154,6 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress }: S
       </Text>
     </PressableScale>
   );
-};
-
-const StickerPop = ({ emoji }: { emoji: string }) => {
-  const scale = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.sequence([
-      Animated.spring(scale, { toValue: 1.2, useNativeDriver: true, friction: 4 }),
-      Animated.spring(scale, { toValue: 1, useNativeDriver: true }),
-    ]).start();
-  }, [scale]);
-  return <Animated.Text style={[styles.sticker, { transform: [{ scale }] }]}>{emoji}</Animated.Text>;
 };
 
 const ReactionFloat = ({ emoji }: { emoji: string }) => {
