@@ -2777,6 +2777,7 @@ language sql stable security definer set search_path = public as $$
   select json_build_object(
     'display_id', p.display_id,
     'card_bg_url', p.card_bg_url,
+    'gender', p.gender,
     'followers', (select count(*) from public.follows f where f.following_id = p.id),
     'following', (select count(*) from public.follows f where f.follower_id = p.id),
     'received', coalesce((select sum(total_coins) from public.gift_transactions g where g.receiver_id = p.id), 0),

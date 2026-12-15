@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -45,10 +46,15 @@ interface UserActionSheetProps {
 /** Tarjeta de usuario dentro de la sala con interacción, moderación, bloqueo y reporte. */
 export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myRole, targetRole, iAmSeated, actions }: UserActionSheetProps) => {
   const insets = useSafeAreaInsets();
+  const [more, setMore] = useState(false);
   const following = useApp((s) => (user ? s.followingIds.includes(user.id) : false));
   const card = useAsync(() => (user && visible ? fetchProfileCard(user.id) : Promise.resolve(null)), [user?.id, visible]);
+  useEffect(() => {
+    if (!visible) setMore(false);
+  }, [visible]);
   if (!user) return null;
   const c = card.data;
+  const g = GENDER[c?.gender ?? 'other'];
   const isMe = user.id === meId;
   const canModerate = (myRole === 'host' || myRole === 'moderator') && !isMe && targetRole !== 'host';
   const freeSeats = seats.filter((s) => !s.user && !s.isLocked);
@@ -71,16 +77,39 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
         <Pressable style={styles.cover} onPress={onClose} accessible={false}>
           {/* Sin GIF, esta franja es 100% transparente y se ve la sala detrás. */}
           {c?.cardBgUrl ? <Image source={{ uri: c.cardBgUrl }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay /> : null}
-          {!isMe ? (
-            <Pressable onPress={run(() => actions.report(user))} style={styles.reportBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel="Reportar">
-              <Ionicons name="flag" size={13} color="#fff" />
-              <Text style={styles.reportTxt}>Reportar</Text>
-            </Pressable>
-          ) : null}
         </Pressable>
 
         <View>
-        <GlassView intensity={60} variant="purple" style={[styles.body, { paddingBottom: insets.bottom + spacing.md }]}>
+        <GlassView intensity={70} variant="purple" style={[styles.body, { paddingBottom: insets.bottom + spacing.md }]}>
+        {/* Dentro de la tarjeta: Reportar a la izquierda y (?) con más opciones a la derecha. */}
+        <View style={styles.topBar}>
+          {!isMe ? (
+            <Pressable onPress={run(() => actions.report(user))} style={styles.chipBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel="Reportar">
+              <Ionicons name="flag" size={13} color="#fff" />
+              <Text style={styles.chipTxt}>Reportar</Text>
+            </Pressable>
+          ) : <View />}
+          <Pressable onPress={() => setMore((v) => !v)} style={styles.qBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel="Más opciones">
+            <Text style={styles.qTxt}>?</Text>
+          </Pressable>
+        </View>
+        {more ? (
+          <View style={styles.moreMenu}>
+            {!isMe ? (
+              <ListRow
+                icon="hand-left"
+                danger
+                title="Bloquear"
+                subtitle="No verás sus mensajes ni podrá escribirte"
+                onPress={confirm('Bloquear', `¿Bloquear a ${user.displayName}?`, () => {
+                  void block(user.id);
+                  showToast('Usuario bloqueado', 'success');
+                })}
+              />
+            ) : null}
+            <ListRow icon="person-circle" title="Ver perfil completo" onPress={run(() => router.push(`/user/${user.id}`))} />
+          </View>
+        ) : null}
         <View style={styles.head}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>
@@ -90,6 +119,10 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
           </View>
           <Text style={styles.idTxt}>ID: {shownId({ id: user.id, displayId: c?.displayId })}</Text>
           <View style={styles.badges}>
+            <View style={[styles.gender, { backgroundColor: g.bg }]}>
+              <Ionicons name={g.icon} size={12} color="#fff" />
+              <Text style={styles.genderTxt}>{g.label}</Text>
+            </View>
             <LevelBadge level={user.level} />
             <VipBadge tier={user.vipTier} />
             <RoleBadge role={targetRole} />
@@ -191,21 +224,6 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
           </View>
         ) : null}
 
-        {!isMe ? (
-          <View style={styles.section}>
-            <ListRow
-              icon="hand-left"
-              danger
-              title="Bloquear"
-              subtitle="No verás sus mensajes ni podrá escribirte"
-              onPress={confirm('Bloquear', `¿Bloquear a ${user.displayName}?`, () => {
-                void block(user.id);
-                showToast('Usuario bloqueado', 'success');
-              })}
-            />
-          </View>
-        ) : null}
-        <ListRow icon="person-circle" title="Ver perfil completo" onPress={run(() => router.push(`/user/${user.id}`))} />
         </GlassView>
         <View style={styles.avatarWrap} pointerEvents="none">
           <Avatar uri={user.avatarUrl} size={96} frameId={user.frameId} />
@@ -216,9 +234,23 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
   );
 };
 
+const GENDER = {
+  male: { label: 'Hombre', icon: 'male' as const, bg: '#3B82F6' },
+  female: { label: 'Mujer', icon: 'female' as const, bg: '#EC4899' },
+  other: { label: 'Ambos', icon: 'male-female' as const, bg: '#8B5CF6' },
+};
+
 const styles = StyleSheet.create({
+  topBar: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', zIndex: 2 },
+  chipBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  chipTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  qBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+  qTxt: { color: '#fff', fontSize: 17, fontWeight: '900' },
+  moreMenu: { position: 'absolute', top: 50, right: 12, width: 260, zIndex: 3, borderRadius: radius.lg, padding: 6, backgroundColor: '#22103F', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  gender: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  genderTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
   cover: { height: 110, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, overflow: 'hidden', marginBottom: -radius.xl },
-  body: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingHorizontal: spacing.lg, paddingTop: 58 },
+  body: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingHorizontal: spacing.lg, paddingTop: 58, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(30,12,60,0.82)' },
   reportBtn: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.4)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   reportTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
   head: { alignItems: 'center', gap: 5 },

@@ -140,7 +140,7 @@ export const ExpressionSheet = ({
 }) => {
   const vipTier = useApp((s) => s.user?.vipTier ?? 'none');
   return (
-    <Sheet visible={visible} onClose={onClose} title="Expresiones">
+    <Sheet visible={visible} onClose={onClose} title="Expresiones" scroll maxHeight="80%">
       {!seated ? <Text style={styles.info}>Las pegatinas y reacciones son exclusivas para usuarios sentados. ¡Súbete a un asiento!</Text> : null}
       <Text style={styles.label}>Pegatinas animadas con sonido 🔊</Text>
       <View style={styles.grid}>

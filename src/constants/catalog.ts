@@ -67,6 +67,14 @@ export const SEAT_STICKERS: Sticker[] = [
   { id: 'dragon-genial', emoji: '👍', label: 'Genial', animation: require('../../assets/stickers/genial.webp'), sound: require('../../assets/stickers/genial.m4a'), poster: require('../../assets/stickers/genial-poster.webp') },
   { id: 'dragon-beso', emoji: '😘', label: 'Beso', animation: require('../../assets/stickers/beso.webp'), sound: require('../../assets/stickers/beso.m4a'), poster: require('../../assets/stickers/beso-poster.webp') },
   { id: 'dragon-amor', emoji: '❤️', label: 'Amor', animation: require('../../assets/stickers/amor.webp'), sound: require('../../assets/stickers/amor.m4a'), poster: require('../../assets/stickers/amor-poster.webp') },
+  { id: 'dragon-enojado', emoji: '😤', label: 'Enojado', animation: require('../../assets/stickers/enojado.webp'), sound: require('../../assets/stickers/enojado.m4a'), poster: require('../../assets/stickers/enojado-poster.webp') },
+  { id: 'dragon-enojada', emoji: '😠', label: 'Enojada', animation: require('../../assets/stickers/enojada.webp'), sound: require('../../assets/stickers/enojada.m4a'), poster: require('../../assets/stickers/enojada-poster.webp') },
+  { id: 'dragon-pensando', emoji: '🤔', label: 'Pensando', animation: require('../../assets/stickers/pensando.webp'), sound: require('../../assets/stickers/pensando.m4a'), poster: require('../../assets/stickers/pensando-poster.webp') },
+  { id: 'dragon-pensativa', emoji: '🤨', label: 'Pensativa', animation: require('../../assets/stickers/pensativa.webp'), sound: require('../../assets/stickers/pensativa.m4a'), poster: require('../../assets/stickers/pensativa-poster.webp') },
+  { id: 'dragon-sorpresa', emoji: '😮', label: 'Sorpresa', animation: require('../../assets/stickers/sorpresa.webp'), sound: require('../../assets/stickers/sorpresa.m4a'), poster: require('../../assets/stickers/sorpresa-poster.webp') },
+  { id: 'dragon-fiesta', emoji: '🎉', label: 'Fiesta', animation: require('../../assets/stickers/fiesta.webp'), sound: require('../../assets/stickers/fiesta.m4a'), poster: require('../../assets/stickers/fiesta-poster.webp') },
+  { id: 'dragon-guino', emoji: '😉', label: 'Guiño', animation: require('../../assets/stickers/guino.webp'), sound: require('../../assets/stickers/guino.m4a'), poster: require('../../assets/stickers/guino-poster.webp') },
+  { id: 'dragon-dormido', emoji: '😴', label: 'Dormido', animation: require('../../assets/stickers/dormido.webp'), sound: require('../../assets/stickers/dormido.m4a'), poster: require('../../assets/stickers/dormido-poster.webp') },
 ];
 
 export const REACTIONS = ['❤️', '😂', '👏', '🔥', '😮', '🎉', '💯', '🙌'] as const;
