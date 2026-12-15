@@ -65,6 +65,8 @@ jobs:
             printf '%s' "$KEYSTORE_B64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > "$RUNNER_TEMP/upload.jks" 2>/dev/null || true
             PW_CLEAN=$(printf '%s' "$LCR_PW" | tr -d ' \r\n\t')
             echo "::add-mask::$PW_CLEAN"
+            B64_LEN=$(printf '%s' "$KEYSTORE_B64" | tr -cd 'A-Za-z0-9+/=' | wc -c)
+            echo "Diagnóstico: texto de la clave = $B64_LEN caracteres (debe ser 5812), archivo = $(stat -c %s "$RUNNER_TEMP/upload.jks") bytes (debe ser 4358), huella = $(sha256sum "$RUNNER_TEMP/upload.jks" | cut -c1-12), contraseña = ${#PW_CLEAN} caracteres (debe ser 28)."
             if keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storetype PKCS12 -storepass "$PW_CLEAN" -alias latino-upload >/dev/null 2>&1; then
               echo "LCR_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks" >> $GITHUB_ENV
               echo "LCR_PW_CLEAN=$PW_CLEAN" >> $GITHUB_ENV
