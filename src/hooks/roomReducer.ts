@@ -113,7 +113,8 @@ export type RoomAction =
   /** Modo video (multi-audio): cambia los asientos sin pasar por el canal y deja un aviso en el chat. */
   | { type: 'video_mode'; seatCount: number; text: string | null };
 
-const MAX_MESSAGES = 150;
+// El chat de la sala guarda los últimos 30 mensajes: al llegar el 31 se borra el más viejo.
+const MAX_MESSAGES = 30;
 const STICKER_MS = 4000;
 const REACTION_MS = 2500;
 const INTERACTION_MS = 1800;
@@ -438,7 +439,7 @@ export const roomReducer = (state: RoomViewState, action: RoomAction): RoomViewS
           ...action.messages,
           system(action.room.id, `📢 ${action.room.announcement}`),
           ...(action.room.kind === 'reports' ? [system(action.room.id, REPORTS_WELCOME)] : []),
-        ],
+        ].slice(-MAX_MESSAGES),
         donors: Object.fromEntries(action.donors.map((d) => [d.user.id, d])),
         pk: action.room.isPkActive ? state.pk : initialPk,
       };

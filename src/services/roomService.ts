@@ -363,7 +363,7 @@ export const fetchRecentChat = async (roomId: string): Promise<ChatMessage[]> =>
     .select('id, room_id, kind, text, language, created_at, image_url, reply_to_id, reply_user_name, reply_text, user:profiles(id, display_name, avatar_url, level, vip_tier, frame_id, country)')
     .eq('room_id', roomId)
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(30);
   if (error) return [];
   type Row = { id: string; room_id: string; kind: ChatMessage['kind']; text: string; language: string; created_at: string; image_url: string | null; reply_to_id: string | null; reply_user_name: string | null; reply_text: string | null; user: NonNullable<RoomRow['host']> | NonNullable<RoomRow['host']>[] | null };
   return (data as unknown as Row[])
