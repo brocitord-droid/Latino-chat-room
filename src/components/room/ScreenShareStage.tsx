@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, Platform } from 'react-native';
 
 import { Avatar } from '@/components/ui';
 import { rtcService } from '@/services/rtcService';
@@ -14,7 +14,10 @@ const ScreenVideo = ({ sharerId, mine }: { sharerId: string; mine: boolean }) =>
   let RtcSurfaceView: any = null;
   if (rtcService.provider === 'agora') {
     try {
-      RtcSurfaceView = require('react-native-agora').RtcSurfaceView;
+      // Android: TextureView (se dibuja dentro de la app, así los dados y la ruleta quedan por encima).
+      // iOS no tiene TextureView: usa SurfaceView.
+      const agora = require('react-native-agora');
+      RtcSurfaceView = Platform.OS === 'android' && agora.RtcTextureView ? agora.RtcTextureView : agora.RtcSurfaceView;
     } catch {
       RtcSurfaceView = null;
     }
@@ -33,7 +36,7 @@ const ScreenVideo = ({ sharerId, mine }: { sharerId: string; mine: boolean }) =>
       style={StyleSheet.absoluteFill}
       // sourceType 2 = captura de pantalla local; renderMode 2 = ajustar sin recortar.
       canvas={mine ? { uid: 0, sourceType: 2, renderMode: 2 } : { uid: rtcService.numericUidFor(sharerId), renderMode: 2 }}
-      zOrderMediaOverlay
+      zOrderMediaOverlay={Platform.OS !== 'android'}
     />
   );
 };

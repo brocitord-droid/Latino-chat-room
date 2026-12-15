@@ -273,8 +273,9 @@ const VIEWS = {
     const kindSel = $('#fItem [name=kind]');
     kindSel.onchange = () => { $('#img2Box').classList.toggle('hide', kindSel.value !== 'seat_theme'); $('#colorBox').classList.toggle('hide', kindSel.value !== 'bubble'); $('#lImg').textContent = kindSel.value === 'seat_theme' ? 'Imagen del asiento abierto' : 'Imagen'; };
     $('#fGift').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
+      if (!(parseInt(f.price.value, 10) >= 1)) { toast('El precio debe ser de al menos 1 moneda (número entero)', true); return; }
       await act(async () => { const img = await upload(f.img.files[0], 'gifts');
-        await rpc('admin_add_gift', { p_id: slug(f.name.value), p_name: f.name.value, p_emoji: f.emoji.value, p_price: +f.price.value, p_category: f.category.value, p_animation: f.animation.value, p_image: img }); }, 'Regalo agregado: ya aparece en la app'); f.reset(); };
+        await rpc('admin_add_gift', { p_id: slug(f.name.value), p_name: f.name.value, p_emoji: f.emoji.value, p_price: parseInt(f.price.value, 10), p_category: f.category.value, p_animation: f.animation.value, p_image: img }); }, 'Regalo agregado: ya aparece en la app'); f.reset(); };
     $('#fItem').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
       await act(async () => { const img = await upload(f.img.files[0], f.kind.value); const img2 = f.kind.value === 'seat_theme' ? await upload(f.img2.files[0], 'seat_theme') : null;
         await rpc('admin_add_item', { p_kind: f.kind.value, p_ref: slug(f.name.value), p_name: f.name.value, p_price: +f.price.value, p_days: +f.days.value || 30, p_image: img, p_image2: img2, p_color: f.kind.value === 'bubble' ? f.color.value : null }); }, 'Agregado a la tienda'); f.reset(); };

@@ -15,6 +15,8 @@ html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;h
   box-shadow:inset 0 0 0 2px #3a2200,inset 0 0 0 4px rgba(255,224,138,.55),inset 0 0 14px rgba(0,0,0,.7)}
 .face:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(10,4,20,.15),rgba(10,4,20,.55));}
 .face:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.35),rgba(255,255,255,0) 40%,rgba(0,0,0,0) 60%,rgba(0,0,0,.35))}
+.core{position:absolute;inset:0;border-radius:6%;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  background:linear-gradient(135deg,#ffe08a,#c8901e 45%,#6b4208)}
 .pip{position:absolute;width:22%;height:22%;margin:-11% 0 0 -11%;border-radius:50%;z-index:2;box-sizing:border-box;
   background:radial-gradient(circle at 35% 30%,#fffbe0 0,#ffe08a 28%,#f5c542 55%,#a8650a 100%);
   border:2px solid #140700;box-shadow:0 0 0 1px rgba(255,240,180,.6),0 0 6px rgba(255,215,90,.95)}
@@ -88,6 +90,8 @@ const JS = `
     var die=el('die');die.style.width=S+'px';die.style.height=S+'px';
     var tilt=el('tilt',die);tilt.style.width=S+'px';tilt.style.height=S+'px';
     var cube=el('cube',tilt);
+    // Núcleo dorado: rellena las esquinas redondeadas para que el cubo se vea sólido (3D) por todos lados.
+    for(var c=1;c<=6;c++){var core=el('core',cube);core.style.transform=FACE_T[c]+' translateZ('+(S/2-1.5)+'px)';}
     for(var f=1;f<=6;f++){
       var face=el('face',cube);
       if(LOGO)face.style.backgroundImage='url('+LOGO+')';
@@ -157,11 +161,11 @@ const JS = `
       dice.forEach(function(k){k.d.cube.style.transform='rotateX('+k.rot.x+'deg) rotateY('+k.rot.y+'deg) rotateZ('+k.rot.z+'deg)';});
       burst(cx,floor-S*.9,dbl?26:14,dbl);click(true);
       post({type:'done',id:cmd.id,values:vals,sum:sum,doubles:dbl,seatIndex:cmd.seatIndex,userName:cmd.userName});
-      // Desaparecen 0.59 s después del resultado (el resultado queda solo en el chat).
+      // Se quedan 2 s mostrando el resultado y luego desaparecen (el resultado queda en el chat).
       setTimeout(function(){dice.forEach(function(k){
-        if(k.d.die.animate)k.d.die.animate([{opacity:1},{opacity:0}],{duration:340,fill:'forwards'});else k.d.die.style.opacity='0';
-        k.d.shadow.style.transition='opacity .34s';k.d.shadow.style.opacity='0';});},250);
-      setTimeout(function(){dice.forEach(function(k){k.d.die.remove();k.d.shadow.remove();});post({type:'cleared',id:cmd.id});},620);
+        if(k.d.die.animate)k.d.die.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'});else k.d.die.style.opacity='0';
+        k.d.shadow.style.transition='opacity .35s';k.d.shadow.style.opacity='0';});},2000);
+      setTimeout(function(){dice.forEach(function(k){k.d.die.remove();k.d.shadow.remove();});post({type:'cleared',id:cmd.id});},2400);
     }
     requestAnimationFrame(frame);
   }
@@ -230,12 +234,12 @@ const JS = `
         if(!all){requestAnimationFrame(tick);return;}
         frame.className='rl-frame glow';
         post({type:'spun',id:cmd.id,number:digits.join(''),seatIndex:cmd.seatIndex,userName:cmd.userName});
-        // Desaparece 0.59 s después de parar la tercera rueda (el resultado queda en el chat).
+        // Se queda 2 s mostrando el número y luego desaparece (el resultado queda en el chat).
         setTimeout(function(){
           var out=function(){wrap.remove();nextSpin();};
-          if(wrap.animate){var an=wrap.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:'translate(0,10px) scale(.86)',opacity:0}],{duration:340,easing:'ease-in',fill:'forwards'});an.onfinish=out;}
+          if(wrap.animate){var an=wrap.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:'translate(0,10px) scale(.86)',opacity:0}],{duration:380,easing:'ease-in',fill:'forwards'});an.onfinish=out;}
           else out();
-        },250);
+        },2000);
       }
       requestAnimationFrame(tick);
     },720);

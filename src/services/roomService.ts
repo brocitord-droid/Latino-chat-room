@@ -324,6 +324,15 @@ export const fetchSeats = async (room: Room): Promise<Seat[]> => {
 /** Persiste un asiento (fuente de verdad para quien entra tarde a la sala). */
 export const persistSeat = async (roomId: string, seat: Seat): Promise<void> => {
   if (!supabase) return;
+  // Una persona solo puede estar en un asiento: al cambiarse (o si quedó un asiento viejo guardado), se libera el anterior primero.
+  if (seat.user) {
+    await supabase
+      .from('room_seats')
+      .update({ user_id: null, mic_on: false, camera_on: false, updated_at: new Date().toISOString() })
+      .eq('room_id', roomId)
+      .eq('user_id', seat.user.id)
+      .neq('seat_index', seat.index);
+  }
   const { error } = await supabase.from('room_seats').upsert(
     {
       room_id: roomId,

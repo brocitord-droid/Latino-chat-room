@@ -89,7 +89,7 @@ export const DiceOverlay = forwardRef<DiceOverlayHandle, DiceOverlayProps>(({ fl
     if (Platform.OS === 'web') {
       frameRef.current?.contentWindow?.postMessage(json, '*');
     } else {
-      webRef.current?.injectJavaScript(`window.DiceEngine&&window.DiceEngine.roll(${json});true;`);
+      webRef.current?.injectJavaScript(`window.DiceEngine&&window.DiceEngine[${JSON.stringify(cmd.cmd)}](${json});true;`);
     }
   }, []);
 

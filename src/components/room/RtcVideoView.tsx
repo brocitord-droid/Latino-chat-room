@@ -2,7 +2,7 @@
 import { CameraView } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
-import { Animated, Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Image, StyleSheet, Text, View, type StyleProp, type ViewStyle, Platform } from 'react-native';
 
 import { env } from '@/config/env';
 import { rtcService } from '@/services/rtcService';
@@ -44,7 +44,10 @@ export const RtcVideoView = ({ user, roomId, isLocal, cameraOn, style, facing = 
 const AgoraVideo = ({ user, isLocal, style }: { user: PublicUser; isLocal: boolean; style?: StyleProp<ViewStyle> }) => {
   let RtcSurfaceView: any = null;
   try {
-    RtcSurfaceView = require('react-native-agora').RtcSurfaceView;
+    // Android: TextureView (se dibuja dentro de la app, así los dados y la ruleta quedan por encima).
+      // iOS no tiene TextureView: usa SurfaceView.
+      const agora = require('react-native-agora');
+      RtcSurfaceView = Platform.OS === 'android' && agora.RtcTextureView ? agora.RtcTextureView : agora.RtcSurfaceView;
   } catch {
     RtcSurfaceView = null;
   }
@@ -53,7 +56,7 @@ const AgoraVideo = ({ user, isLocal, style }: { user: PublicUser; isLocal: boole
     <RtcSurfaceView
       style={[styles.fill, style]}
       canvas={{ uid: isLocal ? 0 : rtcService.numericUidFor(user.id), renderMode: 1 }}
-      zOrderMediaOverlay={!isLocal}
+      zOrderMediaOverlay={Platform.OS !== 'android' && !isLocal}
     />
   );
 };
