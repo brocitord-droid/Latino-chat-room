@@ -27,6 +27,7 @@ import { ScreenSharePanel } from '@/components/room/ScreenShare';
 import { SeatGrid } from '@/components/room/SeatGrid';
 import { RoomVideoPlayer } from '@/components/room/RoomVideoPlayer';
 import { ScreenShareStage } from '@/components/room/ScreenShareStage';
+import { PkStage } from '@/components/room/PkStage';
 import { VideoPickerSheet } from '@/components/room/VideoPickerSheet';
 import { useRoomVideo } from '@/hooks/useRoomVideo';
 import { getMiniRoom, onLeaveMiniRoom, setMiniRoom } from '@/store/miniRoom';
@@ -309,7 +310,9 @@ function RoomScreen() {
           ) : null}
 
           {room.mode === 'multi_audio' && roomVideo ? <RoomVideoPlayer roomId={room.id} video={roomVideo} canControl={canModerate} /> : null}
-          {state.screenShare.status === 'active' && state.screenShare.userId && !isVertical ? (
+          {state.pk.phase !== 'idle' && state.pk.phase !== 'matching' && state.pk.opponentRoomId && !isVertical ? (
+            <PkStage seats={seats} opponentRoomId={state.pk.opponentRoomId} onSeatPress={onSeatPress} />
+          ) : state.screenShare.status === 'active' && state.screenShare.userId && !isVertical ? (
             <ScreenShareStage
               state={state.screenShare}
               meId={me.id}

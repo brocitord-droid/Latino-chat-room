@@ -1,0 +1,119 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+
+import { Avatar } from '@/components/ui';
+import { fetchSeats, getRoom } from '@/services/roomService';
+import { colors } from '@/theme';
+import type { PublicUser, Seat } from '@/types';
+
+/** Asientos de la sala rival (se actualizan cada pocos segundos durante el PK). */
+const useOpponentSeats = (roomId: string | null) => {
+  const [seats, setSeats] = useState<Seat[]>([]);
+  useEffect(() => {
+    if (!roomId) return undefined;
+    let alive = true;
+    const load = async () => {
+      try {
+        const room = await getRoom(roomId);
+        if (!room || !alive) return;
+        const s = await fetchSeats(room);
+        if (alive) setSeats(s);
+      } catch {
+        // seguimos con lo último que tengamos
+      }
+    };
+    void load();
+    const t = setInterval(() => void load(), 4000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [roomId]);
+  return seats;
+};
+
+const SeatTile = ({ seat, w, h, big, hostLabel, onPress }: { seat: Seat | undefined; w: number; h: number; big?: boolean; hostLabel?: boolean; onPress?: () => void }) => {
+  const u: PublicUser | null = seat?.user ?? null;
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={[styles.tile, { width: w, height: h }, big && styles.bigTile]} accessibilityLabel={u ? u.displayName : 'Asiento libre'}>
+      {seat && !big ? <Text style={styles.num}>{seat.index}</Text> : null}
+      {u ? (
+        <>
+          <Avatar uri={u.avatarUrl} size={Math.min(w, h) * (big ? 0.62 : 0.56)} frameId={u.frameId} />
+          <Text style={[styles.name, big && { fontSize: 12 }]} numberOfLines={1}>
+            {hostLabel ? '👑 ' : ''}
+            {u.displayName}
+          </Text>
+          {seat && (seat.isMuted || !seat.micOn) ? <Ionicons name="mic-off" size={11} color={colors.danger} style={styles.mic} /> : null}
+        </>
+      ) : (
+        <View style={styles.plus}>
+          <Ionicons name={seat?.isLocked ? 'lock-closed' : 'add'} size={16} color={colors.goldLight} />
+        </View>
+      )}
+    </Pressable>
+  );
+};
+
+const emptyAt = (i: number): Seat => ({ index: i, user: null, isLocked: false, isMuted: false, micOn: false, cameraOn: false, stickerId: null, stickerExpiresAt: null, reaction: null, reactionExpiresAt: null } as unknown as Seat);
+
+/** Una mitad: anfitrión grande (2×2) + 2 asientos a su lado + filas de 3. */
+const Half = ({ seats, width, tint, onSeatPress }: { seats: Seat[]; width: number; tint: readonly [string, string]; onSeatPress?: (s: Seat) => void }) => {
+  const t = Math.floor(width / 3);
+  const rest = [3, 4, 5, 6, 7, 8];
+  return (
+    <View style={{ width }}>
+      <LinearGradient colors={tint} style={StyleSheet.absoluteFill} />
+      <View style={{ flexDirection: 'row' }}>
+        <SeatTile seat={seats[0]} w={t * 2} h={t * 2} big hostLabel onPress={seats[0] && onSeatPress ? () => onSeatPress(seats[0]) : undefined} />
+        <View>
+          <SeatTile seat={seats[1]} w={t} h={t} onPress={seats[1] && onSeatPress ? () => onSeatPress(seats[1]) : undefined} />
+          <SeatTile seat={seats[2]} w={t} h={t} onPress={seats[2] && onSeatPress ? () => onSeatPress(seats[2]) : undefined} />
+        </View>
+      </View>
+      <View style={styles.wrap}>
+        {rest.map((i) => (
+          <SeatTile key={i} seat={seats[i] ?? emptyAt(i)} w={t} h={t} onPress={seats[i] && onSeatPress ? () => onSeatPress(seats[i]) : undefined} />
+        ))}
+      </View>
+    </View>
+  );
+};
+
+/** PK: las dos salas unidas, mi equipo a la izquierda y el adversario a la derecha. Chat y regalos siguen separados. */
+export const PkStage = ({ seats, opponentRoomId, onSeatPress }: { seats: Seat[]; opponentRoomId: string | null; onSeatPress: (s: Seat) => void }) => {
+  const { width } = useWindowDimensions();
+  const w = Math.min(width, 720);
+  const half = Math.floor(w / 2) - 2;
+  const theirs = useOpponentSeats(opponentRoomId);
+  return (
+    <View style={[styles.stage, { width: w }]}>
+      <View style={styles.labels}>
+        <Text style={[styles.team, { color: '#FFD27A' }]}>Mi equipo</Text>
+        <Text style={[styles.team, { color: '#7DD3FC' }]}>Adversario</Text>
+      </View>
+      <View style={styles.row}>
+        <Half seats={seats} width={half} tint={['rgba(180,90,20,0.55)', 'rgba(120,40,10,0.45)']} onSeatPress={onSeatPress} />
+        <View style={styles.divider} />
+        <Half seats={theirs} width={half} tint={['rgba(20,90,200,0.55)', 'rgba(10,40,120,0.45)']} />
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  stage: { alignSelf: 'center', marginTop: 4 },
+  labels: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, marginBottom: 2 },
+  team: { fontWeight: '900', fontSize: 13 },
+  row: { flexDirection: 'row', justifyContent: 'center' },
+  divider: { width: 4, backgroundColor: 'rgba(255,255,255,0.25)' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  tile: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
+  bigTile: { borderColor: 'rgba(255,210,122,0.8)', borderWidth: 1.5 },
+  num: { position: 'absolute', top: 3, left: 5, color: '#fff', fontSize: 10.5, fontWeight: '900' },
+  name: { color: '#fff', fontSize: 10, fontWeight: '700', maxWidth: '92%', marginTop: 2 },
+  mic: { position: 'absolute', top: 4, right: 4 },
+  plus: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+});
