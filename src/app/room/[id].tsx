@@ -1,0 +1,542 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { GameBanner, GamePickerSheet } from '@/components/games/GameControls';
+import { GamePanel } from '@/components/games/GamePanel';
+import { ReportModal } from '@/components/profile/ReportModal';
+import { CameraGrid } from '@/components/room/CameraGrid';
+import { ChatPanel } from '@/components/room/ChatPanel';
+import { DjSheet } from '@/components/room/DjSheet';
+import { GiftAnimationLayer } from '@/components/room/GiftAnimationLayer';
+import { GiftSheet } from '@/components/room/GiftSheet';
+import { DriftingLayer } from '@/components/room/DriftingLayer';
+import { HelpReportSheet } from '@/components/room/HelpReportSheet';
+import { MessageActionSheet } from '@/components/room/MessageActionSheet';
+import { PkBar, PkControlSheet } from '@/components/room/PkBar';
+import { RoomControls } from '@/components/room/RoomControls';
+import { ConnectionBanner, EntranceBanner, InvitePrompt, RoomHeader } from '@/components/room/RoomOverlays';
+import { EmptySeatSheet, ExpressionSheet, MembersSheet, MoreSheet, RoomSettingsSheet, TopDonorsSheet } from '@/components/room/RoomSheets';
+import { RtcVideoView } from '@/components/room/RtcVideoView';
+import { ScreenSharePanel } from '@/components/room/ScreenShare';
+import { SeatGrid } from '@/components/room/SeatGrid';
+import { SeatThemeSheet } from '@/components/room/SeatThemePicker';
+import { UserActionSheet } from '@/components/room/UserActionSheet';
+import { Button, EmptyState, PressableScale, Screen, showToast } from '@/components/ui';
+import { useRoom } from '@/hooks/useRoom';
+import { useRtcState } from '@/hooks/useRtcState';
+import { TEXTURES } from '@/constants/textures';
+import { colors, radius } from '@/theme';
+import type { ChatMessage, GameId, PublicUser, RoomRole, Seat } from '@/types';
+
+type SheetName =
+  | 'gift'
+  | 'user'
+  | 'emptySeat'
+  | 'members'
+  | 'invitePick'
+  | 'donors'
+  | 'expressions'
+  | 'settings'
+  | 'more'
+  | 'dj'
+  | 'pk'
+  | 'report'
+  | 'games'
+  | 'seatTheme'
+  | 'helpReport'
+  | null;
+
+export default function RoomScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const roomId = String(id);
+  const { state, me, myRole, mySeatIndex, canModerate, canConfigure, volumes, channelStatus, micOn, cameraOn, actions } = useRoom(roomId);
+  const rtc = useRtcState();
+
+  const [sheet, setSheet] = useState<SheetName>(null);
+  const [selectedUser, setSelectedUser] = useState<PublicUser | null>(null);
+  const [selectedSeat, setSelectedSeat] = useState<Seat | null>(null);
+  const [inviteSeatIndex, setInviteSeatIndex] = useState<number | undefined>(undefined);
+  const [giftTarget, setGiftTarget] = useState<string | undefined>(undefined);
+  const [menuMessage, setMenuMessage] = useState<ChatMessage | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [reportTarget, setReportTarget] = useState<{ user: PublicUser; messageId?: string } | null>(null);
+  // Juego que el usuario tiene abierto (y entradas con las que lo abrió).
+  // Juego cargado en el panel de la sala. `key` identifica cada activación del anfitrión.
+  const [playing, setPlaying] = useState<{ gameId: GameId; entries: number[]; key: string } | null>(null);
+  const [gameMinimized, setGameMinimized] = useState(false);
+  const [dismissedGameKey, setDismissedGameKey] = useState<string | null>(null);
+  const roomGame = state.room?.game;
+  const roomGameKey = roomGame?.gameId ? `${roomGame.gameId}-${roomGame.openedAt ?? 0}` : null;
+
+  // Cuando el anfitrión activa un juego, se abre solo dentro de la sala (salvo que el usuario lo haya cerrado).
+  useEffect(() => {
+    if (!roomGame?.gameId || !roomGameKey || playing || dismissedGameKey === roomGameKey) return;
+    setPlaying({ gameId: roomGame.gameId, entries: roomGame.entries, key: roomGameKey });
+    setGameMinimized(false);
+  }, [roomGame, roomGameKey, playing, dismissedGameKey]);
+
+  const { room, seats } = state;
+  const mySeat = mySeatIndex !== null ? seats[mySeatIndex] : null;
+  const seatedIds = useMemo(() => seats.filter((s) => s.user).map((s) => s.user!.id), [seats]);
+  const donors = useMemo(() => Object.values(state.donors).sort((a, b) => b.totalCoins - a.totalCoins), [state.donors]);
+  const djUser = useMemo(
+    () => state.members.find((m) => m.user.id === state.dj.djUserId)?.user ?? seats.find((s) => s.user?.id === state.dj.djUserId)?.user ?? null,
+    [state.members, state.dj.djUserId, seats],
+  );
+
+  const roleOf = (userId: string): RoomRole => {
+    if (!room) return 'member';
+    if (room.host.id === userId) return 'host';
+    return room.moderatorIds.includes(userId) ? 'moderator' : 'member';
+  };
+
+  // Inicia la captura real cuando el anfitrión aprueba mi solicitud.
+  useEffect(() => {
+    if (state.screenShare.status === 'active' && state.screenShare.userId === me?.id) {
+      void actions.startApprovedScreenShare();
+    }
+  }, [state.screenShare, me?.id, actions]);
+
+  // ---------- Estados terminales ----------
+  if (state.status !== 'ready' || !room || !me) {
+    const info: Record<string, { icon: 'hourglass' | 'alert-circle' | 'lock-closed' | 'exit' | 'ban' | 'search'; title: string; subtitle?: string }> = {
+      loading: { icon: 'hourglass', title: 'Entrando a la sala…' },
+      not_found: { icon: 'search', title: 'Sala no encontrada' },
+      closed: { icon: 'lock-closed', title: 'La sala fue cerrada', subtitle: 'El anfitrión terminó la transmisión.' },
+      kicked: { icon: 'exit', title: 'Fuiste expulsado', subtitle: 'Un moderador te sacó de la sala.' },
+      banned: { icon: 'ban', title: 'Estás vetado de esta sala', subtitle: 'No puedes volver a entrar.' },
+      error: { icon: 'alert-circle', title: 'No se pudo entrar', subtitle: state.error ?? undefined },
+    };
+    const current = info[state.status] ?? info.loading;
+    return (
+      <Screen back title="">
+        <View style={styles.center}>
+          {state.status === 'loading' ? <ActivityIndicator color={colors.gold} size="large" /> : null}
+          <EmptyState icon={current.icon} title={current.title} subtitle={current.subtitle} />
+          {state.status !== 'loading' ? <Button title="Volver" onPress={() => router.back()} /> : null}
+        </View>
+      </Screen>
+    );
+  }
+
+  const isHost = myRole === 'host';
+  const activeGame = room.game;
+
+  /** Solo se puede jugar si el anfitrión o un moderador activó un juego. */
+  const openGame = () => {
+    if (!activeGame.gameId) {
+      showToast('Solo el anfitrión o un moderador puede activar un juego en esta sala.', 'info');
+      return;
+    }
+    setSheet(null);
+    setGameMinimized(false);
+    if (!playing && roomGameKey) setPlaying({ gameId: activeGame.gameId, entries: activeGame.entries, key: roomGameKey });
+  };
+  const recipients: PublicUser[] = [room.host, ...seats.filter((s) => s.user && s.user.id !== room.host.id).map((s) => s.user!)].filter(
+    (u) => u.id !== me.id,
+  );
+
+  // ---------- Handlers ----------
+  const openUser = (user: PublicUser) => {
+    setSelectedUser(user);
+    setSelectedSeat(seats.find((s) => s.user?.id === user.id) ?? null);
+    setSheet('user');
+  };
+
+  const onSeatPress = (seat: Seat) => {
+    if (seat.user) {
+      openUser(seat.user);
+    } else {
+      setSelectedSeat(seat);
+      setSheet('emptySeat');
+    }
+  };
+
+  const onMessageLongPress = (message: ChatMessage) => setMenuMessage(message);
+
+  const toast = (result: { ok: boolean; error: string | null } | void) => {
+    if (result && result.error) showToast(result.error, result.ok ? 'info' : 'error');
+  };
+
+  const leave = () => {
+    if (isHost && !room.isHouse) {
+      Alert.alert('Salir', '¿Quieres salir o cerrar la sala para todos?', [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Salir', onPress: () => router.back() },
+        { text: 'Cerrar sala', style: 'destructive', onPress: () => void actions.closeRoom().then(() => router.back()) },
+      ]);
+    } else {
+      router.back();
+    }
+  };
+
+  const isVertical = room.mode === 'vertical_live';
+  const isReports = room.kind === 'reports';
+  const gameOpen = !!playing && !gameMinimized;
+  const hostSeat = seats[0];
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      {/* Fondo */}
+      {isVertical && hostSeat?.user ? (
+        <View style={StyleSheet.absoluteFill}>
+          <RtcVideoView roomId={room.id} user={hostSeat.user} isLocal={hostSeat.user.id === me.id} cameraOn={hostSeat.cameraOn || hostSeat.user.id !== me.id} />
+          <LinearGradient colors={['rgba(0,0,0,0.45)', 'transparent', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
+        </View>
+      ) : (
+        <>
+          <Image
+            source={{ uri: room.coverUrl }}
+            style={[StyleSheet.absoluteFill, { opacity: isReports ? 0.85 : 0.25 }, isReports && styles.blurWeb]}
+            blurRadius={isReports ? 16 : 20}
+          />
+          <LinearGradient
+            colors={isReports ? ['rgba(26,11,51,0.3)', 'rgba(11,6,20,0.62)', 'rgba(5,2,12,0.95)'] : ['rgba(26,11,51,0.85)', 'rgba(11,6,20,0.95)', '#05020C']}
+            style={StyleSheet.absoluteFill}
+          />
+          <DriftingLayer source={TEXTURES.roomBokeh} opacity={isReports ? 0.35 : 0.45} />
+          <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.55)']} locations={[0, 0.18, 0.7, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        </>
+      )}
+
+      <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <RoomHeader
+            room={room}
+            memberCount={state.members.length}
+            topDonors={donors}
+            onHostPress={() => openUser(room.host)}
+            onMembersPress={() => setSheet('members')}
+            onDonorsPress={() => setSheet('donors')}
+            onClose={leave}
+          />
+          <ConnectionBanner channelStatus={channelStatus} rtcState={rtc.connectionState} />
+          {rtc.fallbackReason ? <Text style={styles.mockNote}>Modo mock RTC · {rtc.fallbackReason}</Text> : null}
+          <PkBar pk={state.pk} host={room.host} />
+          <ScreenSharePanel
+            state={state.screenShare}
+            meId={me.id}
+            isHost={isHost}
+            onApprove={() => void actions.approveScreenShare()}
+            onDeny={() => void actions.denyScreenShare()}
+            onStop={() => void actions.stopScreenShare()}
+          />
+          {!playing || gameMinimized ? <GameBanner game={activeGame} onPlay={openGame} /> : null}
+          {state.dj.isPlaying && state.dj.queue[state.dj.currentIndex] ? (
+            <Pressable style={styles.djPill} onPress={() => setSheet('dj')}>
+              <Ionicons name="musical-notes" size={13} color={colors.gold} />
+              <Text style={styles.djText} numberOfLines={1}>
+                {state.dj.queue[state.dj.currentIndex].title} · DJ {djUser?.displayName ?? ''}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {room.mode === 'multi_audio' ? (
+            <SeatGrid compact={gameOpen} seatTheme={room.seatTheme} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} />
+          ) : room.mode === 'multi_camera' ? (
+            <CameraGrid compact={gameOpen} seatTheme={room.seatTheme} roomId={room.id} seats={seats} meId={me.id} volumes={volumes} hostId={room.host.id} onSeatPress={onSeatPress} />
+          ) : (
+            <View style={styles.flex} />
+          )}
+
+          {playing ? (
+            <GamePanel
+              key={playing.key}
+              roomId={room.id}
+              gameId={playing.gameId}
+              entries={playing.entries}
+              minimized={gameMinimized}
+              closedByHost={roomGameKey !== playing.key}
+              onMinimize={() => setGameMinimized(true)}
+              onExit={() => {
+                setDismissedGameKey(playing.key);
+                setPlaying(null);
+              }}
+              onFinished={(g, m) => void actions.reportGameResult(g, m.result, m.entry, m.prize)}
+            />
+          ) : null}
+
+          <View style={[styles.chat, isVertical && styles.chatVertical, gameOpen && styles.chatWithGame]}>
+            <ChatPanel messages={state.messages} onUserPress={openUser} onMessageLongPress={onMessageLongPress} compact={isVertical} light={isReports} meId={me.id} />
+          </View>
+          {isReports ? (
+            <PressableScale style={styles.reportBtn} onPress={() => setSheet('helpReport')} accessibilityRole="button" accessibilityLabel="Dejar un reporte">
+              <LinearGradient colors={['#FFE08A', '#F5C542', '#C8901E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.reportBtnInner}>
+                <Ionicons name="document-text" size={18} color="#2A1A00" />
+                <Text style={styles.reportBtnText}>Dejar un reporte</Text>
+              </LinearGradient>
+            </PressableScale>
+          ) : null}
+
+          <RoomControls
+            seated={!!mySeat}
+            micOn={micOn}
+            cameraOn={cameraOn}
+            isMuted={!!mySeat?.isMuted}
+            showCamera={room.mode !== 'multi_audio'}
+            onSend={(t) => {
+              void actions.sendChat(t, replyTo ?? undefined);
+              setReplyTo(null);
+            }}
+            replyTo={replyTo}
+            onCancelReply={() => setReplyTo(null)}
+            onToggleMic={() => void actions.toggleMic().then(toast)}
+            onToggleCamera={() => void actions.toggleCamera().then(toast)}
+            onSwitchCamera={() => void actions.switchCamera()}
+            onExpressions={() => setSheet('expressions')}
+            onGift={() => {
+              setGiftTarget(undefined);
+              setSheet('gift');
+            }}
+            onMore={() => setSheet('more')}
+            onLeaveSeat={() => void actions.leaveSeat()}
+            unreadBadge={isHost && state.screenShare.status === 'requested' ? 1 : undefined}
+          />
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+
+      {/* Capas superpuestas */}
+      <GiftAnimationLayer queue={state.giftQueue} onDone={actions.giftAnimationDone} />
+      <EntranceBanner entrance={state.entrance} onDone={actions.dismissEntrance} />
+      <InvitePrompt
+        invite={state.invites[0]}
+        onAccept={(i) => void actions.acceptInvite(i)}
+        onDecline={actions.declineInvite}
+      />
+
+      {/* Hojas */}
+      <GiftSheet
+        visible={sheet === 'gift'}
+        onClose={() => setSheet(null)}
+        recipients={recipients.length ? recipients : [room.host]}
+        defaultRecipientId={giftTarget}
+        onSend={actions.sendGift}
+      />
+      <UserActionSheet
+        visible={sheet === 'user'}
+        onClose={() => setSheet(null)}
+        user={selectedUser}
+        seat={selectedSeat}
+        seats={seats}
+        meId={me.id}
+        myRole={myRole}
+        targetRole={selectedUser ? roleOf(selectedUser.id) : 'member'}
+        iAmSeated={!!mySeat}
+        actions={{
+          inviteToSeat: (u) => void actions.inviteToSeat(u).then(() => showToast(`Invitación enviada a ${u.displayName}`, 'success')),
+          muteSeat: (i, m) => void actions.muteSeat(i, m),
+          moveUser: (f, t) => void actions.moveUser(f, t),
+          removeFromSeat: (i) => void actions.removeFromSeat(i),
+          expel: (u) => void actions.expel(u),
+          ban: (u) => void actions.ban(u),
+          setModerator: (u, v) => void actions.setModerator(u, v),
+          interact: (t, e) => void actions.interact(t, e).then(toast),
+          sendGiftTo: (u) => {
+            setGiftTarget(u.id);
+            setTimeout(() => setSheet('gift'), 250);
+          },
+          report: (u) => {
+            setReportTarget({ user: u });
+            setTimeout(() => setSheet('report'), 250);
+          },
+        }}
+      />
+      <EmptySeatSheet
+        visible={sheet === 'emptySeat'}
+        onClose={() => setSheet(null)}
+        seat={selectedSeat}
+        canModerate={canModerate}
+        iAmSeated={!!mySeat}
+        onTake={(i) => void actions.takeSeat(i).then((ok) => !ok && showToast('No se pudo tomar el asiento (¿permiso de micrófono?)', 'error'))}
+        onLock={(i, l) => void actions.lockSeat(i, l)}
+        onInvite={(i) => {
+          setInviteSeatIndex(i);
+          setTimeout(() => setSheet('invitePick'), 250);
+        }}
+      />
+      <MembersSheet visible={sheet === 'members'} onClose={() => setSheet(null)} members={state.members} roleOf={roleOf} seatedIds={seatedIds} onSelect={openUser} />
+      <MembersSheet
+        visible={sheet === 'invitePick'}
+        onClose={() => setSheet(null)}
+        members={state.members}
+        roleOf={roleOf}
+        seatedIds={seatedIds}
+        pickMode
+        title="Invitar a un asiento"
+        onSelect={(u) => void actions.inviteToSeat(u, inviteSeatIndex).then((r) => toast(r.ok ? { ok: true, error: `Invitación enviada a ${u.displayName}` } : r))}
+      />
+      <TopDonorsSheet visible={sheet === 'donors'} onClose={() => setSheet(null)} donors={donors} onSelect={openUser} />
+      <ExpressionSheet
+        visible={sheet === 'expressions'}
+        onClose={() => setSheet(null)}
+        seated={!!mySeat}
+        onSticker={(sid) => void actions.sendSticker(sid).then(toast)}
+        onReaction={(e) => void actions.sendReaction(e).then(toast)}
+      />
+      <RoomSettingsSheet
+        key={`${room.mode}-${room.seatCount}`}
+        visible={sheet === 'settings'}
+        onClose={() => setSheet(null)}
+        room={room}
+        isHost={canConfigure}
+        canClose={!room.isHouse}
+        canAnnounce={room.isHouse ? canConfigure : true}
+        onApply={(count, mode) => void actions.setSeatConfig(count, mode)}
+        onAnnouncement={(t) => void actions.updateAnnouncement(t)}
+        onCloseRoom={() => {
+          setSheet(null);
+          void actions.closeRoom();
+        }}
+      />
+      <MoreSheet
+        visible={sheet === 'more'}
+        onClose={() => setSheet(null)}
+        items={[
+          {
+            icon: 'game-controller',
+            title: canModerate ? 'Juegos de la sala' : 'Juegos',
+            subtitle: activeGame.gameId
+              ? 'Hay un juego activo: toca para jugar'
+              : canModerate
+                ? 'Activa Parchís, Dominó, UNO o Ajedrez'
+                : 'Solo el anfitrión o un moderador puede activarlos',
+            onPress: () => setTimeout(() => setSheet('games'), 250),
+          },
+          {
+            icon: 'color-palette',
+            title: 'Tema de asientos',
+            subtitle: 'Dragón Imperial, Dragón Rojo… por 15 días',
+            hidden: !isHost,
+            onPress: () => setTimeout(() => setSheet('seatTheme'), 250),
+          },
+          { icon: 'flash', title: 'Modo PK', subtitle: state.pk.phase === 'idle' ? 'Enfrenta a otra sala' : 'PK en curso', onPress: () => setTimeout(() => setSheet('pk'), 250) },
+          { icon: 'disc', title: 'DJ / Reproductor', subtitle: djUser ? `DJ: ${djUser.displayName}` : 'Pon música para todos', onPress: () => setTimeout(() => setSheet('dj'), 250) },
+          {
+            icon: 'desktop',
+            title: state.screenShare.status === 'requested' && isHost ? 'Solicitud de pantalla pendiente' : 'Compartir pantalla',
+            subtitle: isHost ? 'Como anfitrión, compartes al instante' : 'Requiere permiso del anfitrión',
+            onPress: () => void actions.requestScreenShare().then(toast),
+          },
+          { icon: 'people', title: 'Usuarios en la sala', onPress: () => setTimeout(() => setSheet('members'), 250) },
+          { icon: 'person-add', title: 'Invitar a un asiento', hidden: !canModerate, onPress: () => { setInviteSeatIndex(undefined); setTimeout(() => setSheet('invitePick'), 250); } },
+          {
+            icon: 'document-text',
+            title: 'Dejar un reporte',
+            subtitle: 'Cuéntale al equipo lo que no funciona',
+            hidden: !isReports,
+            onPress: () => setTimeout(() => setSheet('helpReport'), 250),
+          },
+          {
+            icon: 'shield-checkmark',
+            title: 'Panel del equipo',
+            subtitle: 'Reportes y denuncias',
+            hidden: !(isReports && canModerate),
+            onPress: () => {
+              setSheet(null);
+              router.push('/team?tab=reportes');
+            },
+          },
+          { icon: 'settings', title: 'Ajustes de la sala', hidden: !canModerate, onPress: () => setTimeout(() => setSheet('settings'), 250) },
+          { icon: 'flag', title: 'Reportar sala / anfitrión', hidden: isHost || !!room.isHouse, onPress: () => { setReportTarget({ user: room.host }); setTimeout(() => setSheet('report'), 250); } },
+        ]}
+      />
+      <DjSheet
+        visible={sheet === 'dj'}
+        onClose={() => setSheet(null)}
+        dj={state.dj}
+        me={me}
+        djUser={djUser}
+        onBecomeDj={() => void actions.becomeDj().then(toast)}
+        onLeaveDj={() => void actions.leaveDj()}
+        onPlayTrack={(i) => void actions.playTrack(i)}
+        onTogglePlay={() => void actions.togglePlay()}
+        onNext={() => void actions.nextTrack()}
+        onVolume={(v) => void actions.setDjVolume(v)}
+      />
+      <PkControlSheet
+        visible={sheet === 'pk'}
+        onClose={() => setSheet(null)}
+        pk={state.pk}
+        isHost={isHost}
+        onStart={(d) => void actions.startPk(d).then(toast)}
+        onSpin={actions.spinPunishment}
+        onEnd={() => void actions.endPk()}
+      />
+      <SeatThemeSheet
+        visible={sheet === 'seatTheme'}
+        onClose={() => setSheet(null)}
+        appliedId={room.seatTheme.id}
+        onApply={(id) => void actions.applySeatTheme(id).then((r) => toast(r.ok ? { ok: true, error: 'Tema de asientos aplicado 🎨' } : r))}
+      />
+      <GamePickerSheet
+        key={`${activeGame.gameId}-${activeGame.openedAt}`}
+        visible={sheet === 'games'}
+        onClose={() => setSheet(null)}
+        game={activeGame}
+        canManage={canModerate}
+        onActivate={(g, entries) => void actions.activateGame(g, entries).then(toast)}
+        onDeactivate={() => void actions.deactivateGame()}
+        onPlay={openGame}
+      />
+      <MessageActionSheet
+        message={menuMessage}
+        meId={me.id}
+        onClose={() => setMenuMessage(null)}
+        onReply={(m) => setReplyTo(m)}
+        onTranslate={(m) => void actions.translateMessage(m.id)}
+        onViewUser={(m) => m.user && setTimeout(() => openUser(m.user!), 250)}
+        onReport={(m) => {
+          if (!m.user) return;
+          setReportTarget({ user: m.user, messageId: m.id });
+          setTimeout(() => setSheet('report'), 250);
+        }}
+      />
+      <HelpReportSheet visible={sheet === 'helpReport'} onClose={() => setSheet(null)} />
+      <ReportModal
+        visible={sheet === 'report'}
+        user={reportTarget?.user ?? null}
+        roomId={room.id}
+        messageId={reportTarget?.messageId}
+        onClose={() => {
+          setSheet(null);
+          setReportTarget(null);
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
+  chat: { flex: 1, minHeight: 140, justifyContent: 'flex-end', overflow: 'hidden' },
+  chatWithGame: { minHeight: 72 },
+  chatVertical: { flex: 0, height: 260, width: '80%' },
+  mockNote: { color: colors.warning, fontSize: 10, textAlign: 'center', marginHorizontal: 10 },
+  djPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'center',
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    borderWidth: 1,
+    borderColor: colors.glassGoldBorder,
+    maxWidth: '80%',
+  },
+  djText: { color: colors.goldLight, fontSize: 12, fontWeight: '700' },
+  blurWeb: Platform.OS === 'web' ? ({ filter: 'blur(10px)', transform: [{ scale: 1.12 }] } as object) : {},
+  reportBtn: { marginHorizontal: 12, marginTop: 6, marginBottom: 2, borderRadius: radius.pill, overflow: 'hidden', shadowColor: colors.gold, shadowOpacity: 0.45, shadowRadius: 12, elevation: 6 },
+  reportBtnInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 11 },
+  reportBtnText: { color: '#2A1A00', fontWeight: '900', fontSize: 15 },
+});

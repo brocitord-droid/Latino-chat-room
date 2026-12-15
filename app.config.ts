@@ -1,0 +1,86 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+const MIC_TEXT =
+  'LATINO CHAT ROOM necesita tu micrófono para hablar en las salas de voz y transmisiones en vivo.';
+const CAMERA_TEXT =
+  'LATINO CHAT ROOM necesita tu cámara para transmitir en vivo y en las salas multi-cámara.';
+const PHOTOS_TEXT =
+  'LATINO CHAT ROOM necesita acceso a tus fotos para cambiar tu foto de perfil y publicar Momentos.';
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: 'LATINO CHAT ROOM',
+  slug: 'latino-chat-room',
+  scheme: 'latinochatroom',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: './assets/icon.png',
+  userInterfaceStyle: 'dark',
+  backgroundColor: '#0B0614',
+  ios: {
+    supportsTablet: false,
+    bundleIdentifier: process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.latinochatroom.app',
+    infoPlist: {
+      NSMicrophoneUsageDescription: MIC_TEXT,
+      NSCameraUsageDescription: CAMERA_TEXT,
+      NSPhotoLibraryUsageDescription: PHOTOS_TEXT,
+      NSPhotoLibraryAddUsageDescription: PHOTOS_TEXT,
+      UIBackgroundModes: ['audio', 'remote-notification'],
+      ITSAppUsesNonExemptEncryption: false,
+    },
+  },
+  android: {
+    package: process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.latinochatroom.app',
+    adaptiveIcon: {
+      backgroundColor: '#0B0614',
+      foregroundImage: './assets/android-icon-foreground.png',
+      backgroundImage: './assets/android-icon-background.png',
+      monochromeImage: './assets/android-icon-monochrome.png',
+    },
+    permissions: [
+      'android.permission.INTERNET',
+      'android.permission.ACCESS_NETWORK_STATE',
+      'android.permission.ACCESS_WIFI_STATE',
+      'android.permission.RECORD_AUDIO',
+      'android.permission.MODIFY_AUDIO_SETTINGS',
+      'android.permission.CAMERA',
+      'android.permission.BLUETOOTH_CONNECT',
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.READ_MEDIA_IMAGES',
+      'android.permission.READ_MEDIA_VIDEO',
+      'android.permission.WAKE_LOCK',
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+      'android.permission.FOREGROUND_SERVICE_CAMERA',
+      'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION',
+    ],
+    predictiveBackGestureEnabled: false,
+  },
+  web: {
+    favicon: './assets/favicon.png',
+  },
+  plugins: [
+    // EXPO_PUBLIC_WEB_PREVIEW=1 genera un único bundle web (vista previa autocontenida).
+    ['expo-router', { asyncRoutes: { web: process.env.EXPO_PUBLIC_WEB_PREVIEW !== '1', default: false } }],
+    [
+      'expo-splash-screen',
+      { image: './assets/splash-icon.png', imageWidth: 180, resizeMode: 'contain', backgroundColor: '#0B0614' },
+    ],
+    [
+      'expo-camera',
+      { cameraPermission: CAMERA_TEXT, microphonePermission: MIC_TEXT, recordAudioAndroid: true },
+    ],
+    ['expo-audio', { microphonePermission: MIC_TEXT, recordAudioAndroid: true }],
+    [
+      'expo-image-picker',
+      { photosPermission: PHOTOS_TEXT, cameraPermission: CAMERA_TEXT, microphonePermission: MIC_TEXT },
+    ],
+    ['expo-notifications', { color: '#F5C542' }],
+  ],
+  extra: {
+    supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
+    supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
+    rtcProvider: process.env.EXPO_PUBLIC_RTC_PROVIDER ?? 'mock',
+    eas: { projectId: process.env.EAS_PROJECT_ID ?? undefined },
+  },
+});

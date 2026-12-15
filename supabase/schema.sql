@@ -1,0 +1,1639 @@
+-- =====================================================================
+-- LATINO CHAT ROOM · Esquema inicial de Supabase (PostgreSQL 15+)
+-- Ejecuta este archivo en: Supabase Dashboard > SQL Editor > New query
+-- Después ejecuta supabase/seed.sql para cargar catálogos.
+-- Requisitos: Auth > Providers > "Anonymous sign-ins" activado (o tu método de login).
+-- =====================================================================
+
+create extension if not exists "pgcrypto";
+
+-- ---------------------------------------------------------------------
+-- Tipos
+-- ---------------------------------------------------------------------
+do $$ begin
+  create type room_mode as enum ('multi_audio', 'multi_camera', 'vertical_live');
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create type room_role as enum ('host', 'moderator', 'member');
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create type report_reason as enum ('adult_content', 'harassment', 'spam', 'impersonation', 'scam', 'other');
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create type vip_tier as enum ('none', 'vip1', 'vip2', 'vip3', 'svip1', 'svip2', 'svip3');
+exception when duplicate_object then null; end $$;
+
+-- ---------------------------------------------------------------------
+-- Perfiles y billetera
+-- ---------------------------------------------------------------------
+create table if not exists public.profiles (
+  id                 uuid primary key references auth.users (id) on delete cascade,
+  display_name       text not null check (char_length(display_name) between 2 and 24),
+  handle             text not null unique,
+  avatar_url         text not null default '',
+  bio                text not null default '' check (char_length(bio) <= 140),
+  country            text not null default 'MX' check (char_length(country) = 2),
+  language           text not null default 'es',
+  gender             text not null default 'other' check (gender in ('male', 'female', 'other')),
+  level              int  not null default 1 check (level between 1 and 100),
+  xp                 bigint not null default 0,
+  vip_tier           vip_tier not null default 'none',
+  vip_expires_at     timestamptz,
+  frame_id           text not null default 'gold',
+  entrance_effect_id text not null default 'none',
+  followers_count    int not null default 0,
+  following_count    int not null default 0,
+  couple_user_id     uuid references public.profiles (id) on delete set null,
+  family_id          uuid,
+  agency_id          uuid,
+  push_token         text,
+  is_banned          boolean not null default false,
+  created_at         timestamptz not null default now()
+);
+create index if not exists profiles_display_name_idx on public.profiles using gin (to_tsvector('simple', display_name));
+create index if not exists profiles_handle_idx on public.profiles (handle);
+
+create table if not exists public.wallets (
+  user_id         uuid primary key references public.profiles (id) on delete cascade,
+  coins           bigint not null default 500 check (coins >= 0),
+  diamonds        bigint not null default 0 check (diamonds >= 0),
+  total_recharged bigint not null default 0,
+  updated_at      timestamptz not null default now()
+);
+
+create table if not exists public.transactions (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  type        text not null check (type in ('recharge', 'gift_sent', 'gift_received', 'vip', 'mission', 'exchange', 'store')),
+  amount      bigint not null,
+  currency    text not null check (currency in ('coins', 'diamonds')),
+  description text not null default '',
+  created_at  timestamptz not null default now()
+);
+create index if not exists transactions_user_idx on public.transactions (user_id, created_at desc);
+
+-- Crea la billetera automáticamente al crear el perfil.
+create or replace function public.handle_new_profile() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.wallets (user_id) values (new.id) on conflict do nothing;
+  insert into public.daily_chest (user_id) values (new.id) on conflict do nothing;
+  return new;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Salas
+-- ---------------------------------------------------------------------
+create table if not exists public.rooms (
+  id                 uuid primary key default gen_random_uuid(),
+  title              text not null check (char_length(title) between 1 and 40),
+  cover_url          text not null default '',
+  mode               room_mode not null default 'multi_audio',
+  host_id            uuid not null,
+  country            text not null default 'MX',
+  tags               text[] not null default '{}',
+  viewer_count       int not null default 0,
+  is_locked          boolean not null default false,
+  is_pk_active       boolean not null default false,
+  announcement       text not null default '' check (char_length(announcement) <= 200),
+  seat_count         int not null default 10,
+  is_closed          boolean not null default false,
+  allow_screen_share boolean not null default true,
+  created_at         timestamptz not null default now(),
+  constraint rooms_host_id_fkey foreign key (host_id) references public.profiles (id) on delete cascade,
+  constraint rooms_seat_count_chk check (
+    (mode = 'multi_audio'   and seat_count in (5, 10, 15, 20)) or
+    (mode = 'multi_camera'  and seat_count in (4, 8, 12, 15)) or
+    (mode = 'vertical_live' and seat_count = 1)
+  )
+);
+create index if not exists rooms_active_idx on public.rooms (is_closed, viewer_count desc);
+create index if not exists rooms_host_idx on public.rooms (host_id);
+create index if not exists rooms_mode_idx on public.rooms (mode) where not is_closed;
+
+create table if not exists public.room_members (
+  room_id   uuid not null references public.rooms (id) on delete cascade,
+  user_id   uuid not null references public.profiles (id) on delete cascade,
+  role      room_role not null default 'member',
+  joined_at timestamptz not null default now(),
+  primary key (room_id, user_id)
+);
+create index if not exists room_members_user_idx on public.room_members (user_id);
+
+create table if not exists public.room_seats (
+  room_id    uuid not null references public.rooms (id) on delete cascade,
+  seat_index int  not null check (seat_index between 0 and 19),
+  user_id    uuid references public.profiles (id) on delete set null,
+  is_locked  boolean not null default false,
+  is_muted   boolean not null default false,
+  mic_on     boolean not null default false,
+  camera_on  boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (room_id, seat_index)
+);
+create unique index if not exists room_seats_one_seat_per_user on public.room_seats (room_id, user_id) where user_id is not null;
+
+create table if not exists public.room_bans (
+  room_id    uuid not null references public.rooms (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  banned_by  uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (room_id, user_id)
+);
+
+create table if not exists public.chat_messages (
+  id         uuid primary key default gen_random_uuid(),
+  room_id    uuid not null references public.rooms (id) on delete cascade,
+  user_id    uuid references public.profiles (id) on delete set null,
+  kind       text not null default 'text' check (kind in ('text', 'gift', 'system', 'join', 'pk', 'moderation')),
+  text       text not null check (char_length(text) between 1 and 300),
+  language   text not null default 'es',
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_messages_room_idx on public.chat_messages (room_id, created_at desc);
+
+create table if not exists public.pk_battles (
+  id          uuid primary key default gen_random_uuid(),
+  room_a      uuid not null references public.rooms (id) on delete cascade,
+  room_b      uuid not null references public.rooms (id) on delete cascade,
+  score_a     bigint not null default 0,
+  score_b     bigint not null default 0,
+  started_at  timestamptz not null default now(),
+  ends_at     timestamptz not null,
+  winner      text check (winner in ('a', 'b', 'draw')),
+  punishment  text
+);
+create index if not exists pk_battles_rooms_idx on public.pk_battles (room_a, room_b, started_at desc);
+
+-- Helpers de rol (security definer para usarlos dentro de las políticas RLS sin recursión).
+create or replace function public.is_room_host(p_room_id uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.rooms r where r.id = p_room_id and r.host_id = auth.uid());
+$$;
+
+create or replace function public.is_room_staff(p_room_id uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_room_host(p_room_id) or exists (
+    select 1 from public.room_members m
+    where m.room_id = p_room_id and m.user_id = auth.uid() and m.role in ('host', 'moderator')
+  );
+$$;
+
+create or replace function public.is_banned_from_room(p_room_id uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.room_bans b where b.room_id = p_room_id and b.user_id = auth.uid());
+$$;
+
+-- ---------------------------------------------------------------------
+-- Regalos, VIP y tienda
+-- ---------------------------------------------------------------------
+create table if not exists public.gifts (
+  id        text primary key,
+  name      text not null,
+  emoji     text not null,
+  price     int  not null check (price > 0),
+  category  text not null check (category in ('popular', 'comida', 'navidad', 'lujo', 'pais', 'vip', 'pk')),
+  animation text not null check (animation in ('float', 'burst', 'fullscreen', 'sleigh', 'rain', 'spin', 'bounce', 'heartbeat')),
+  vip_only  vip_tier,
+  is_active boolean not null default true
+);
+
+create table if not exists public.gift_transactions (
+  id          uuid primary key default gen_random_uuid(),
+  room_id     uuid references public.rooms (id) on delete set null,
+  sender_id   uuid not null references public.profiles (id) on delete cascade,
+  receiver_id uuid not null references public.profiles (id) on delete cascade,
+  gift_id     text not null references public.gifts (id),
+  count       int  not null check (count between 1 and 9999),
+  total_coins bigint not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists gift_tx_room_idx on public.gift_transactions (room_id, created_at desc);
+create index if not exists gift_tx_sender_idx on public.gift_transactions (sender_id);
+create index if not exists gift_tx_receiver_idx on public.gift_transactions (receiver_id);
+
+create table if not exists public.vip_plans (
+  tier          vip_tier primary key,
+  name          text not null,
+  price_coins   int not null,
+  duration_days int not null
+);
+
+create table if not exists public.store_items (
+  id            text primary key,
+  name          text not null,
+  kind          text not null check (kind in ('frame', 'entrance', 'bubble')),
+  ref_id        text not null,
+  price_coins   int  not null,
+  duration_days int  not null,
+  emoji         text not null default ''
+);
+
+create table if not exists public.user_items (
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  item_id    text not null references public.store_items (id),
+  expires_at timestamptz not null,
+  primary key (user_id, item_id)
+);
+
+-- ---------------------------------------------------------------------
+-- Misiones y arcón diario
+-- ---------------------------------------------------------------------
+create table if not exists public.daily_chest (
+  user_id         uuid primary key references public.profiles (id) on delete cascade,
+  streak          int  not null default 0 check (streak between 0 and 7),
+  last_claim_date date
+);
+
+create table if not exists public.mission_progress (
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  mission_id text not null,
+  period     date not null default current_date,
+  progress   int  not null default 0,
+  claimed    boolean not null default false,
+  primary key (user_id, mission_id, period)
+);
+
+-- Trigger de perfil (después de crear daily_chest).
+drop trigger if exists on_profile_created on public.profiles;
+create trigger on_profile_created after insert on public.profiles
+  for each row execute function public.handle_new_profile();
+
+-- ---------------------------------------------------------------------
+-- Moderación: reportes y bloqueos
+-- ---------------------------------------------------------------------
+create table if not exists public.reports (
+  id          uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references public.profiles (id) on delete cascade,
+  reported_id uuid not null references public.profiles (id) on delete cascade,
+  reason      report_reason not null,
+  detail      text not null default '' check (char_length(detail) <= 500),
+  room_id     uuid references public.rooms (id) on delete set null,
+  message_id  text,
+  status      text not null default 'open' check (status in ('open', 'reviewing', 'actioned', 'dismissed')),
+  created_at  timestamptz not null default now(),
+  constraint reports_not_self check (reporter_id <> reported_id),
+  constraint reports_other_needs_detail check (reason <> 'other' or char_length(detail) >= 10)
+);
+create index if not exists reports_status_idx on public.reports (status, created_at desc);
+create index if not exists reports_reported_idx on public.reports (reported_id);
+
+create table if not exists public.blocks (
+  blocker_id uuid not null references public.profiles (id) on delete cascade,
+  blocked_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  constraint blocks_not_self check (blocker_id <> blocked_id)
+);
+
+create or replace function public.is_blocked_between(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.blocks
+    where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a)
+  );
+$$;
+
+-- ---------------------------------------------------------------------
+-- Social: seguidores, momentos, mensajes, CP
+-- ---------------------------------------------------------------------
+create table if not exists public.follows (
+  follower_id  uuid not null references public.profiles (id) on delete cascade,
+  following_id uuid not null references public.profiles (id) on delete cascade,
+  created_at   timestamptz not null default now(),
+  primary key (follower_id, following_id),
+  constraint follows_not_self check (follower_id <> following_id)
+);
+create index if not exists follows_following_idx on public.follows (following_id);
+
+create or replace function public.update_follow_counts() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.profiles set following_count = following_count + 1 where id = new.follower_id;
+    update public.profiles set followers_count = followers_count + 1 where id = new.following_id;
+  elsif tg_op = 'DELETE' then
+    update public.profiles set following_count = greatest(0, following_count - 1) where id = old.follower_id;
+    update public.profiles set followers_count = greatest(0, followers_count - 1) where id = old.following_id;
+  end if;
+  return null;
+end $$;
+drop trigger if exists follows_count_trg on public.follows;
+create trigger follows_count_trg after insert or delete on public.follows
+  for each row execute function public.update_follow_counts();
+
+create table if not exists public.moments (
+  id          uuid primary key default gen_random_uuid(),
+  author_id   uuid not null references public.profiles (id) on delete cascade,
+  text        text not null default '' check (char_length(text) <= 500),
+  image_url   text,
+  likes_count int not null default 0,
+  created_at  timestamptz not null default now(),
+  constraint moments_not_empty check (char_length(text) > 0 or image_url is not null)
+);
+create index if not exists moments_created_idx on public.moments (created_at desc);
+create index if not exists moments_author_idx on public.moments (author_id);
+
+create table if not exists public.moment_likes (
+  moment_id  uuid not null references public.moments (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (moment_id, user_id)
+);
+
+create or replace function public.update_moment_likes() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.moments set likes_count = likes_count + 1 where id = new.moment_id;
+  else
+    update public.moments set likes_count = greatest(0, likes_count - 1) where id = old.moment_id;
+  end if;
+  return null;
+end $$;
+drop trigger if exists moment_likes_trg on public.moment_likes;
+create trigger moment_likes_trg after insert or delete on public.moment_likes
+  for each row execute function public.update_moment_likes();
+
+create table if not exists public.moment_comments (
+  id         uuid primary key default gen_random_uuid(),
+  moment_id  uuid not null references public.moments (id) on delete cascade,
+  author_id  uuid not null references public.profiles (id) on delete cascade,
+  text       text not null check (char_length(text) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists moment_comments_moment_idx on public.moment_comments (moment_id, created_at);
+
+create table if not exists public.conversations (
+  id              uuid primary key default gen_random_uuid(),
+  last_message    text not null default '',
+  last_message_at timestamptz not null default now(),
+  created_at      timestamptz not null default now()
+);
+
+create table if not exists public.conversation_members (
+  conversation_id uuid not null references public.conversations (id) on delete cascade,
+  user_id         uuid not null references public.profiles (id) on delete cascade,
+  last_read_at    timestamptz not null default now(),
+  primary key (conversation_id, user_id)
+);
+create index if not exists conversation_members_user_idx on public.conversation_members (user_id);
+
+create table if not exists public.direct_messages (
+  id              uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations (id) on delete cascade,
+  sender_id       uuid not null references public.profiles (id) on delete cascade,
+  text            text not null check (char_length(text) between 1 and 1000),
+  created_at      timestamptz not null default now()
+);
+create index if not exists direct_messages_conv_idx on public.direct_messages (conversation_id, created_at);
+
+create or replace function public.is_conversation_member(p_conversation_id uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.conversation_members where conversation_id = p_conversation_id and user_id = auth.uid());
+$$;
+
+create or replace function public.touch_conversation() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.conversations set last_message = left(new.text, 120), last_message_at = new.created_at where id = new.conversation_id;
+  return null;
+end $$;
+drop trigger if exists direct_messages_touch_trg on public.direct_messages;
+create trigger direct_messages_touch_trg after insert on public.direct_messages
+  for each row execute function public.touch_conversation();
+
+create table if not exists public.couple_requests (
+  id         uuid primary key default gen_random_uuid(),
+  from_id    uuid not null references public.profiles (id) on delete cascade,
+  to_id      uuid not null references public.profiles (id) on delete cascade,
+  status     text not null default 'pending' check (status in ('pending', 'accepted', 'rejected')),
+  created_at timestamptz not null default now(),
+  constraint couple_not_self check (from_id <> to_id)
+);
+create unique index if not exists couple_requests_pending_idx on public.couple_requests (from_id, to_id) where status = 'pending';
+
+create table if not exists public.couples (
+  user_a    uuid not null references public.profiles (id) on delete cascade,
+  user_b    uuid not null references public.profiles (id) on delete cascade,
+  intimacy  bigint not null default 0,
+  level     int not null default 1,
+  since     timestamptz not null default now(),
+  primary key (user_a, user_b),
+  constraint couples_order check (user_a < user_b)
+);
+
+-- ---------------------------------------------------------------------
+-- Familias y agencias
+-- ---------------------------------------------------------------------
+create table if not exists public.families (
+  id                  uuid primary key default gen_random_uuid(),
+  name                text not null unique check (char_length(name) between 3 and 20),
+  badge               text not null default '🦁',
+  description         text not null default '' check (char_length(description) <= 120),
+  leader_id           uuid not null references public.profiles (id) on delete cascade,
+  member_count        int not null default 0,
+  max_members         int not null default 50,
+  level               int not null default 1,
+  weekly_contribution bigint not null default 0,
+  created_at          timestamptz not null default now()
+);
+
+create table if not exists public.family_members (
+  family_id uuid not null references public.families (id) on delete cascade,
+  user_id   uuid not null references public.profiles (id) on delete cascade,
+  role      text not null default 'member' check (role in ('leader', 'elder', 'member')),
+  joined_at timestamptz not null default now(),
+  primary key (family_id, user_id)
+);
+create unique index if not exists family_members_one_family on public.family_members (user_id);
+
+create or replace function public.update_family_count() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.families set member_count = member_count + 1 where id = new.family_id;
+    update public.profiles set family_id = new.family_id where id = new.user_id;
+  else
+    update public.families set member_count = greatest(0, member_count - 1) where id = old.family_id;
+    update public.profiles set family_id = null where id = old.user_id;
+  end if;
+  return null;
+end $$;
+drop trigger if exists family_members_count_trg on public.family_members;
+create trigger family_members_count_trg after insert or delete on public.family_members
+  for each row execute function public.update_family_count();
+
+alter table public.profiles drop constraint if exists profiles_family_fk;
+alter table public.profiles add constraint profiles_family_fk foreign key (family_id) references public.families (id) on delete set null;
+
+create table if not exists public.agencies (
+  id              uuid primary key default gen_random_uuid(),
+  name            text not null unique,
+  logo            text not null default '⭐',
+  country         text not null default 'MX',
+  host_count      int not null default 0,
+  commission_rate numeric(4, 3) not null default 0.1 check (commission_rate between 0 and 0.5),
+  description     text not null default '',
+  owner_id        uuid references public.profiles (id) on delete set null,
+  created_at      timestamptz not null default now()
+);
+
+alter table public.profiles drop constraint if exists profiles_agency_fk;
+alter table public.profiles add constraint profiles_agency_fk foreign key (agency_id) references public.agencies (id) on delete set null;
+
+create table if not exists public.agency_applications (
+  id         uuid primary key default gen_random_uuid(),
+  agency_id  uuid not null references public.agencies (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  message    text not null default '' check (char_length(message) <= 300),
+  status     text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists agency_applications_pending_idx on public.agency_applications (user_id) where status = 'pending';
+
+-- ---------------------------------------------------------------------
+-- Notificaciones
+-- ---------------------------------------------------------------------
+create table if not exists public.notifications (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  kind       text not null check (kind in ('follow', 'gift', 'like', 'comment', 'system', 'invite', 'couple')),
+  title      text not null,
+  body       text not null default '',
+  actor_id   uuid references public.profiles (id) on delete set null,
+  link       text,
+  read       boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_idx on public.notifications (user_id, created_at desc);
+
+-- =====================================================================
+-- RPC (funciones atómicas de economía y consultas)
+-- =====================================================================
+
+-- Enviar regalo: descuenta monedas, acredita diamantes (70%) y registra todo.
+create or replace function public.send_gift(p_room_id uuid, p_receiver_id uuid, p_gift_id text, p_count int)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_sender uuid := auth.uid();
+  v_gift public.gifts;
+  v_total bigint;
+  v_tier vip_tier;
+  v_tx uuid;
+begin
+  if v_sender is null then raise exception 'not_authenticated'; end if;
+  if p_count < 1 or p_count > 9999 then raise exception 'invalid_count'; end if;
+  if v_sender = p_receiver_id then raise exception 'cannot_gift_self'; end if;
+
+  select * into v_gift from public.gifts where id = p_gift_id and is_active;
+  if not found then raise exception 'gift_not_found'; end if;
+
+  if v_gift.vip_only is not null then
+    select vip_tier into v_tier from public.profiles where id = v_sender;
+    if v_tier < v_gift.vip_only then raise exception 'vip_required'; end if;
+  end if;
+
+  v_total := v_gift.price::bigint * p_count;
+
+  update public.wallets set coins = coins - v_total, updated_at = now()
+   where user_id = v_sender and coins >= v_total;
+  if not found then raise exception 'insufficient_coins'; end if;
+
+  update public.wallets set diamonds = diamonds + floor(v_total * 0.7), updated_at = now()
+   where user_id = p_receiver_id;
+
+  insert into public.gift_transactions (room_id, sender_id, receiver_id, gift_id, count, total_coins)
+  values (p_room_id, v_sender, p_receiver_id, p_gift_id, p_count, v_total)
+  returning id into v_tx;
+
+  insert into public.transactions (user_id, type, amount, currency, description) values
+    (v_sender, 'gift_sent', -v_total, 'coins', v_gift.emoji || ' ' || v_gift.name || ' x' || p_count),
+    (p_receiver_id, 'gift_received', floor(v_total * 0.7), 'diamonds', v_gift.emoji || ' ' || v_gift.name || ' x' || p_count);
+
+  insert into public.notifications (user_id, kind, title, body, actor_id)
+  values (p_receiver_id, 'gift', 'Regalo recibido', v_gift.emoji || ' ' || v_gift.name || ' x' || p_count, v_sender);
+
+  -- Experiencia: 1 XP por moneda; sube de nivel cada 1000 XP (máx. 100).
+  update public.profiles set xp = xp + v_total, level = least(100, 1 + ((xp + v_total) / 1000)::int) where id = v_sender;
+
+  -- Intimidad de pareja.
+  update public.couples set intimacy = intimacy + v_total
+   where (user_a = least(v_sender, p_receiver_id) and user_b = greatest(v_sender, p_receiver_id));
+
+  return v_tx;
+end $$;
+
+create or replace function public.purchase_vip(p_tier vip_tier)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_plan public.vip_plans;
+  v_expires timestamptz;
+begin
+  select * into v_plan from public.vip_plans where tier = p_tier;
+  if not found then raise exception 'plan_not_found'; end if;
+
+  update public.wallets set coins = coins - v_plan.price_coins, updated_at = now()
+   where user_id = v_user and coins >= v_plan.price_coins;
+  if not found then raise exception 'insufficient_coins'; end if;
+
+  update public.profiles
+     set vip_tier = p_tier,
+         vip_expires_at = greatest(coalesce(vip_expires_at, now()), now()) + make_interval(days => v_plan.duration_days)
+   where id = v_user
+   returning vip_expires_at into v_expires;
+
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'vip', -v_plan.price_coins, 'coins', v_plan.name);
+  return v_expires;
+end $$;
+
+create or replace function public.purchase_store_item(p_item_id text)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_item public.store_items;
+  v_expires timestamptz;
+begin
+  select * into v_item from public.store_items where id = p_item_id;
+  if not found then raise exception 'item_not_found'; end if;
+
+  update public.wallets set coins = coins - v_item.price_coins, updated_at = now()
+   where user_id = v_user and coins >= v_item.price_coins;
+  if not found then raise exception 'insufficient_coins'; end if;
+
+  insert into public.user_items (user_id, item_id, expires_at)
+  values (v_user, p_item_id, now() + make_interval(days => v_item.duration_days))
+  on conflict (user_id, item_id) do update set expires_at = greatest(public.user_items.expires_at, now()) + make_interval(days => v_item.duration_days)
+  returning expires_at into v_expires;
+
+  if v_item.kind = 'frame' then
+    update public.profiles set frame_id = v_item.ref_id where id = v_user;
+  elsif v_item.kind = 'entrance' then
+    update public.profiles set entrance_effect_id = v_item.ref_id where id = v_user;
+  end if;
+
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'store', -v_item.price_coins, 'coins', v_item.name);
+  return v_expires;
+end $$;
+
+create or replace function public.claim_daily_chest()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_chest public.daily_chest;
+  v_rewards int[] := array[10, 15, 20, 30, 40, 60, 120];
+  v_streak int;
+  v_reward int;
+begin
+  select * into v_chest from public.daily_chest where user_id = v_user for update;
+  if not found then
+    insert into public.daily_chest (user_id) values (v_user) returning * into v_chest;
+  end if;
+  if v_chest.last_claim_date = current_date then raise exception 'already_claimed'; end if;
+
+  v_streak := case when v_chest.last_claim_date = current_date - 1 then (v_chest.streak % 7) + 1 else 1 end;
+  v_reward := v_rewards[v_streak];
+
+  update public.daily_chest set streak = v_streak, last_claim_date = current_date where user_id = v_user;
+  update public.wallets set coins = coins + v_reward, updated_at = now() where user_id = v_user;
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'mission', v_reward, 'coins', 'Arcón diario día ' || v_streak);
+  return v_reward;
+end $$;
+
+create or replace function public.room_top_donors(p_room_id uuid, p_limit int default 20)
+returns table (user_id uuid, display_name text, avatar_url text, level int, vip_tier vip_tier, frame_id text, country text, total_coins bigint)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.display_name, p.avatar_url, p.level, p.vip_tier, p.frame_id, p.country, sum(g.total_coins)::bigint
+    from public.gift_transactions g
+    join public.profiles p on p.id = g.sender_id
+   where g.room_id = p_room_id
+   group by p.id
+   order by 8 desc
+   limit least(p_limit, 100);
+$$;
+
+create or replace function public.get_or_create_conversation(p_peer_id uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_me uuid := auth.uid();
+  v_conv uuid;
+begin
+  if v_me is null or v_me = p_peer_id then raise exception 'invalid_peer'; end if;
+  if public.is_blocked_between(v_me, p_peer_id) then raise exception 'blocked'; end if;
+
+  select a.conversation_id into v_conv
+    from public.conversation_members a
+    join public.conversation_members b on b.conversation_id = a.conversation_id and b.user_id = p_peer_id
+   where a.user_id = v_me
+   limit 1;
+
+  if v_conv is null then
+    insert into public.conversations default values returning id into v_conv;
+    insert into public.conversation_members (conversation_id, user_id) values (v_conv, v_me), (v_conv, p_peer_id);
+  end if;
+  return v_conv;
+end $$;
+
+create or replace function public.my_conversations()
+returns table (id uuid, peer json, last_message text, last_message_at timestamptz, unread bigint)
+language sql stable security definer set search_path = public as $$
+  select c.id,
+         json_build_object('id', p.id, 'display_name', p.display_name, 'avatar_url', p.avatar_url,
+                           'level', p.level, 'vip_tier', p.vip_tier, 'frame_id', p.frame_id, 'country', p.country),
+         c.last_message,
+         c.last_message_at,
+         (select count(*) from public.direct_messages d
+           where d.conversation_id = c.id and d.sender_id <> auth.uid() and d.created_at > me.last_read_at)
+    from public.conversation_members me
+    join public.conversations c on c.id = me.conversation_id
+    join public.conversation_members other on other.conversation_id = c.id and other.user_id <> auth.uid()
+    join public.profiles p on p.id = other.user_id
+   where me.user_id = auth.uid()
+     and not public.is_blocked_between(auth.uid(), p.id)
+   order by c.last_message_at desc;
+$$;
+
+create or replace function public.accept_couple_request(p_request_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_req public.couple_requests;
+begin
+  select * into v_req from public.couple_requests where id = p_request_id and to_id = auth.uid() and status = 'pending' for update;
+  if not found then raise exception 'request_not_found'; end if;
+  if exists (select 1 from public.profiles where id in (v_req.from_id, v_req.to_id) and couple_user_id is not null) then
+    raise exception 'already_in_couple';
+  end if;
+  update public.couple_requests set status = 'accepted' where id = p_request_id;
+  insert into public.couples (user_a, user_b) values (least(v_req.from_id, v_req.to_id), greatest(v_req.from_id, v_req.to_id));
+  update public.profiles set couple_user_id = v_req.to_id where id = v_req.from_id;
+  update public.profiles set couple_user_id = v_req.from_id where id = v_req.to_id;
+end $$;
+
+-- =====================================================================
+-- Row Level Security
+-- =====================================================================
+alter table public.profiles             enable row level security;
+alter table public.wallets              enable row level security;
+alter table public.transactions         enable row level security;
+alter table public.rooms                enable row level security;
+alter table public.room_members         enable row level security;
+alter table public.room_seats           enable row level security;
+alter table public.room_bans            enable row level security;
+alter table public.chat_messages        enable row level security;
+alter table public.pk_battles           enable row level security;
+alter table public.gifts                enable row level security;
+alter table public.gift_transactions    enable row level security;
+alter table public.vip_plans            enable row level security;
+alter table public.store_items          enable row level security;
+alter table public.user_items           enable row level security;
+alter table public.daily_chest          enable row level security;
+alter table public.mission_progress     enable row level security;
+alter table public.reports              enable row level security;
+alter table public.blocks               enable row level security;
+alter table public.follows              enable row level security;
+alter table public.moments              enable row level security;
+alter table public.moment_likes         enable row level security;
+alter table public.moment_comments      enable row level security;
+alter table public.conversations        enable row level security;
+alter table public.conversation_members enable row level security;
+alter table public.direct_messages      enable row level security;
+alter table public.couple_requests      enable row level security;
+alter table public.couples              enable row level security;
+alter table public.families             enable row level security;
+alter table public.family_members       enable row level security;
+alter table public.agencies             enable row level security;
+alter table public.agency_applications  enable row level security;
+alter table public.notifications        enable row level security;
+
+-- Perfiles: lectura pública para usuarios autenticados; cada uno edita el suyo.
+drop policy if exists "profiles_select" on public.profiles;
+create policy "profiles_select" on public.profiles for select to authenticated using (true);
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own" on public.profiles for insert to authenticated with check (id = auth.uid());
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+-- Columnas protegidas: nivel, VIP, contadores y baneo solo cambian vía RPC/servidor.
+revoke update on public.profiles from authenticated;
+grant update (display_name, handle, avatar_url, bio, country, language, gender, frame_id, entrance_effect_id, push_token)
+  on public.profiles to authenticated;
+
+-- Billetera y movimientos: solo lectura del propio usuario (escrituras vía RPC security definer).
+drop policy if exists "wallets_select_own" on public.wallets;
+create policy "wallets_select_own" on public.wallets for select to authenticated using (user_id = auth.uid());
+drop policy if exists "transactions_select_own" on public.transactions;
+create policy "transactions_select_own" on public.transactions for select to authenticated using (user_id = auth.uid());
+
+-- Salas.
+drop policy if exists "rooms_select" on public.rooms;
+create policy "rooms_select" on public.rooms for select to authenticated using (true);
+drop policy if exists "rooms_insert_host" on public.rooms;
+create policy "rooms_insert_host" on public.rooms for insert to authenticated with check (host_id = auth.uid());
+drop policy if exists "rooms_update_staff" on public.rooms;
+create policy "rooms_update_staff" on public.rooms for update to authenticated using (public.is_room_staff(id)) with check (public.is_room_staff(id));
+drop policy if exists "rooms_delete_host" on public.rooms;
+create policy "rooms_delete_host" on public.rooms for delete to authenticated using (host_id = auth.uid());
+
+drop policy if exists "room_members_select" on public.room_members;
+create policy "room_members_select" on public.room_members for select to authenticated using (true);
+drop policy if exists "room_members_insert" on public.room_members;
+create policy "room_members_insert" on public.room_members for insert to authenticated
+  with check ((user_id = auth.uid() and role = 'member' and not public.is_banned_from_room(room_id)) or public.is_room_host(room_id));
+drop policy if exists "room_members_update_host" on public.room_members;
+create policy "room_members_update_host" on public.room_members for update to authenticated using (public.is_room_host(room_id));
+drop policy if exists "room_members_delete" on public.room_members;
+create policy "room_members_delete" on public.room_members for delete to authenticated using (user_id = auth.uid() or public.is_room_staff(room_id));
+
+-- Asientos: cualquiera puede ocupar/dejar su propio asiento; el staff gestiona todos.
+drop policy if exists "room_seats_select" on public.room_seats;
+create policy "room_seats_select" on public.room_seats for select to authenticated using (true);
+drop policy if exists "room_seats_insert" on public.room_seats;
+create policy "room_seats_insert" on public.room_seats for insert to authenticated
+  with check (public.is_room_staff(room_id) or ((user_id = auth.uid() or user_id is null) and not is_locked and not public.is_banned_from_room(room_id)));
+drop policy if exists "room_seats_update" on public.room_seats;
+create policy "room_seats_update" on public.room_seats for update to authenticated
+  using (public.is_room_staff(room_id) or user_id = auth.uid() or (user_id is null and not is_locked))
+  with check (public.is_room_staff(room_id) or user_id = auth.uid() or user_id is null);
+
+drop policy if exists "room_bans_select" on public.room_bans;
+create policy "room_bans_select" on public.room_bans for select to authenticated using (true);
+drop policy if exists "room_bans_staff" on public.room_bans;
+create policy "room_bans_staff" on public.room_bans for all to authenticated using (public.is_room_staff(room_id)) with check (public.is_room_staff(room_id));
+
+-- Chat de sala.
+drop policy if exists "chat_select" on public.chat_messages;
+create policy "chat_select" on public.chat_messages for select to authenticated using (true);
+drop policy if exists "chat_insert_own" on public.chat_messages;
+create policy "chat_insert_own" on public.chat_messages for insert to authenticated
+  with check (user_id = auth.uid() and not public.is_banned_from_room(room_id));
+drop policy if exists "chat_delete_staff" on public.chat_messages;
+create policy "chat_delete_staff" on public.chat_messages for delete to authenticated using (public.is_room_staff(room_id) or user_id = auth.uid());
+
+drop policy if exists "pk_select" on public.pk_battles;
+create policy "pk_select" on public.pk_battles for select to authenticated using (true);
+drop policy if exists "pk_host_write" on public.pk_battles;
+create policy "pk_host_write" on public.pk_battles for all to authenticated using (public.is_room_host(room_a)) with check (public.is_room_host(room_a));
+
+-- Catálogos de solo lectura.
+drop policy if exists "gifts_select" on public.gifts;
+create policy "gifts_select" on public.gifts for select to authenticated using (true);
+drop policy if exists "vip_plans_select" on public.vip_plans;
+create policy "vip_plans_select" on public.vip_plans for select to authenticated using (true);
+drop policy if exists "store_items_select" on public.store_items;
+create policy "store_items_select" on public.store_items for select to authenticated using (true);
+
+drop policy if exists "gift_tx_select_party" on public.gift_transactions;
+create policy "gift_tx_select_party" on public.gift_transactions for select to authenticated
+  using (sender_id = auth.uid() or receiver_id = auth.uid());
+drop policy if exists "user_items_select_own" on public.user_items;
+create policy "user_items_select_own" on public.user_items for select to authenticated using (user_id = auth.uid());
+drop policy if exists "daily_chest_select_own" on public.daily_chest;
+create policy "daily_chest_select_own" on public.daily_chest for select to authenticated using (user_id = auth.uid());
+drop policy if exists "mission_progress_own" on public.mission_progress;
+create policy "mission_progress_own" on public.mission_progress for select to authenticated using (user_id = auth.uid());
+
+-- Reportes: el denunciante crea y ve los suyos; la revisión se hace con service_role.
+drop policy if exists "reports_insert_own" on public.reports;
+create policy "reports_insert_own" on public.reports for insert to authenticated with check (reporter_id = auth.uid());
+drop policy if exists "reports_select_own" on public.reports;
+create policy "reports_select_own" on public.reports for select to authenticated using (reporter_id = auth.uid());
+
+drop policy if exists "blocks_own" on public.blocks;
+create policy "blocks_own" on public.blocks for all to authenticated using (blocker_id = auth.uid()) with check (blocker_id = auth.uid());
+
+drop policy if exists "follows_select" on public.follows;
+create policy "follows_select" on public.follows for select to authenticated using (true);
+drop policy if exists "follows_insert_own" on public.follows;
+create policy "follows_insert_own" on public.follows for insert to authenticated
+  with check (follower_id = auth.uid() and not public.is_blocked_between(follower_id, following_id));
+drop policy if exists "follows_delete_own" on public.follows;
+create policy "follows_delete_own" on public.follows for delete to authenticated using (follower_id = auth.uid());
+
+-- Momentos: se ocultan los de usuarios bloqueados.
+drop policy if exists "moments_select" on public.moments;
+create policy "moments_select" on public.moments for select to authenticated using (not public.is_blocked_between(auth.uid(), author_id));
+drop policy if exists "moments_insert_own" on public.moments;
+create policy "moments_insert_own" on public.moments for insert to authenticated with check (author_id = auth.uid());
+drop policy if exists "moments_delete_own" on public.moments;
+create policy "moments_delete_own" on public.moments for delete to authenticated using (author_id = auth.uid());
+
+drop policy if exists "moment_likes_select" on public.moment_likes;
+create policy "moment_likes_select" on public.moment_likes for select to authenticated using (true);
+drop policy if exists "moment_likes_own" on public.moment_likes;
+create policy "moment_likes_own" on public.moment_likes for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "moment_likes_delete_own" on public.moment_likes;
+create policy "moment_likes_delete_own" on public.moment_likes for delete to authenticated using (user_id = auth.uid());
+
+drop policy if exists "moment_comments_select" on public.moment_comments;
+create policy "moment_comments_select" on public.moment_comments for select to authenticated using (not public.is_blocked_between(auth.uid(), author_id));
+drop policy if exists "moment_comments_insert_own" on public.moment_comments;
+create policy "moment_comments_insert_own" on public.moment_comments for insert to authenticated with check (author_id = auth.uid());
+drop policy if exists "moment_comments_delete_own" on public.moment_comments;
+create policy "moment_comments_delete_own" on public.moment_comments for delete to authenticated using (author_id = auth.uid());
+
+-- Mensajes directos: solo miembros de la conversación y sin bloqueo.
+drop policy if exists "conversations_member" on public.conversations;
+create policy "conversations_member" on public.conversations for select to authenticated using (public.is_conversation_member(id));
+drop policy if exists "conversation_members_select" on public.conversation_members;
+create policy "conversation_members_select" on public.conversation_members for select to authenticated using (public.is_conversation_member(conversation_id));
+drop policy if exists "conversation_members_update_own" on public.conversation_members;
+create policy "conversation_members_update_own" on public.conversation_members for update to authenticated using (user_id = auth.uid());
+drop policy if exists "dm_select" on public.direct_messages;
+create policy "dm_select" on public.direct_messages for select to authenticated using (public.is_conversation_member(conversation_id));
+drop policy if exists "dm_insert" on public.direct_messages;
+create policy "dm_insert" on public.direct_messages for insert to authenticated
+  with check (
+    sender_id = auth.uid()
+    and public.is_conversation_member(conversation_id)
+    and not exists (
+      select 1 from public.conversation_members o
+       where o.conversation_id = direct_messages.conversation_id and o.user_id <> auth.uid()
+         and public.is_blocked_between(auth.uid(), o.user_id)
+    )
+  );
+
+-- CP.
+drop policy if exists "couple_requests_select" on public.couple_requests;
+create policy "couple_requests_select" on public.couple_requests for select to authenticated using (from_id = auth.uid() or to_id = auth.uid());
+drop policy if exists "couple_requests_insert" on public.couple_requests;
+create policy "couple_requests_insert" on public.couple_requests for insert to authenticated
+  with check (from_id = auth.uid() and not public.is_blocked_between(from_id, to_id));
+drop policy if exists "couple_requests_update_target" on public.couple_requests;
+create policy "couple_requests_update_target" on public.couple_requests for update to authenticated using (to_id = auth.uid());
+drop policy if exists "couples_select" on public.couples;
+create policy "couples_select" on public.couples for select to authenticated using (true);
+drop policy if exists "couples_delete_member" on public.couples;
+create policy "couples_delete_member" on public.couples for delete to authenticated using (user_a = auth.uid() or user_b = auth.uid());
+
+-- Familias.
+drop policy if exists "families_select" on public.families;
+create policy "families_select" on public.families for select to authenticated using (true);
+drop policy if exists "families_insert_leader" on public.families;
+create policy "families_insert_leader" on public.families for insert to authenticated with check (leader_id = auth.uid());
+drop policy if exists "families_update_leader" on public.families;
+create policy "families_update_leader" on public.families for update to authenticated using (leader_id = auth.uid());
+drop policy if exists "family_members_select" on public.family_members;
+create policy "family_members_select" on public.family_members for select to authenticated using (true);
+drop policy if exists "family_members_join" on public.family_members;
+create policy "family_members_join" on public.family_members for insert to authenticated
+  with check (
+    user_id = auth.uid()
+    and (role = 'member' or exists (select 1 from public.families f where f.id = family_id and f.leader_id = auth.uid()))
+    and exists (select 1 from public.families f where f.id = family_id and f.member_count < f.max_members)
+  );
+drop policy if exists "family_members_leave" on public.family_members;
+create policy "family_members_leave" on public.family_members for delete to authenticated
+  using (user_id = auth.uid() or exists (select 1 from public.families f where f.id = family_id and f.leader_id = auth.uid()));
+
+-- Agencias.
+drop policy if exists "agencies_select" on public.agencies;
+create policy "agencies_select" on public.agencies for select to authenticated using (true);
+drop policy if exists "agency_applications_insert_own" on public.agency_applications;
+create policy "agency_applications_insert_own" on public.agency_applications for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "agency_applications_select" on public.agency_applications;
+create policy "agency_applications_select" on public.agency_applications for select to authenticated
+  using (user_id = auth.uid() or exists (select 1 from public.agencies a where a.id = agency_id and a.owner_id = auth.uid()));
+drop policy if exists "agency_applications_update_owner" on public.agency_applications;
+create policy "agency_applications_update_owner" on public.agency_applications for update to authenticated
+  using (exists (select 1 from public.agencies a where a.id = agency_id and a.owner_id = auth.uid()));
+
+-- Notificaciones.
+drop policy if exists "notifications_own" on public.notifications;
+create policy "notifications_own" on public.notifications for select to authenticated using (user_id = auth.uid());
+drop policy if exists "notifications_update_own" on public.notifications;
+create policy "notifications_update_own" on public.notifications for update to authenticated using (user_id = auth.uid());
+
+-- Permisos de ejecución de RPC.
+grant execute on function public.send_gift(uuid, uuid, text, int) to authenticated;
+grant execute on function public.purchase_vip(vip_tier) to authenticated;
+grant execute on function public.purchase_store_item(text) to authenticated;
+grant execute on function public.claim_daily_chest() to authenticated;
+grant execute on function public.room_top_donors(uuid, int) to authenticated;
+grant execute on function public.get_or_create_conversation(uuid) to authenticated;
+grant execute on function public.my_conversations() to authenticated;
+grant execute on function public.accept_couple_request(uuid) to authenticated;
+
+-- =====================================================================
+-- Storage: bucket público para imágenes de Momentos y avatares
+-- =====================================================================
+insert into storage.buckets (id, name, public) values ('moments', 'moments', true) on conflict (id) do nothing;
+insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true) on conflict (id) do nothing;
+
+drop policy if exists "media_read" on storage.objects;
+create policy "media_read" on storage.objects for select using (bucket_id in ('moments', 'avatars'));
+drop policy if exists "media_upload_own_folder" on storage.objects;
+create policy "media_upload_own_folder" on storage.objects for insert to authenticated
+  with check (bucket_id in ('moments', 'avatars') and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "media_delete_own" on storage.objects;
+create policy "media_delete_own" on storage.objects for delete to authenticated
+  using (bucket_id in ('moments', 'avatars') and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- =====================================================================
+-- Realtime: cambios en tablas que la app escucha con postgres_changes
+-- (las salas usan canales broadcast/presence, que no requieren publicación)
+-- =====================================================================
+do $$ begin
+  alter publication supabase_realtime add table public.direct_messages;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.notifications;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.room_seats;
+exception when duplicate_object then null; end $$;
+
+-- =====================================================================
+-- JUEGOS DE MESA EN LA SALA (Parchís, Dominó, UNO, Ajedrez)
+-- Solo el anfitrión o un moderador puede activar un juego (RLS de rooms: rooms_update_staff).
+-- El dinero de los juegos solo se mueve con estas RPC, que validan todo en el servidor.
+-- =====================================================================
+alter table public.rooms add column if not exists active_game text check (active_game in ('parchis', 'domino', 'uno', 'ajedrez'));
+alter table public.rooms add column if not exists game_entries int[] not null default '{0,100,500,1000}';
+alter table public.rooms add column if not exists game_state jsonb;
+
+create table if not exists public.game_rules (
+  game          text primary key,
+  multiplier    numeric(4, 2) not null check (multiplier between 1 and 10),
+  draw_refunds  boolean not null default false
+);
+insert into public.game_rules (game, multiplier, draw_refunds) values
+  ('parchis', 3.5, false), ('domino', 1.9, false), ('uno', 3.5, false), ('ajedrez', 1.9, true)
+on conflict (game) do update set multiplier = excluded.multiplier, draw_refunds = excluded.draw_refunds;
+
+create table if not exists public.game_matches (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  room_id     uuid not null references public.rooms (id) on delete cascade,
+  game        text not null references public.game_rules (game),
+  entry       int  not null check (entry > 0),
+  status      text not null default 'open' check (status in ('open', 'finished', 'forfeited', 'refunded', 'paid')),
+  result      text check (result in ('win', 'lose', 'draw')),
+  payout_due  int  not null default 0,
+  created_at  timestamptz not null default now(),
+  finished_at timestamptz
+);
+create index if not exists game_matches_user_idx on public.game_matches (user_id, room_id, status, created_at desc);
+
+-- Operaciones ya procesadas (idempotencia: el juego reintenta con el mismo id).
+create table if not exists public.game_wallet_ops (
+  op_id      text primary key,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  kind       text not null check (kind in ('debit', 'credit')),
+  amount     int  not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.game_rules      enable row level security;
+alter table public.game_matches    enable row level security;
+alter table public.game_wallet_ops enable row level security;
+drop policy if exists "game_rules_select" on public.game_rules;
+create policy "game_rules_select" on public.game_rules for select to authenticated using (true);
+drop policy if exists "game_matches_own" on public.game_matches;
+create policy "game_matches_own" on public.game_matches for select to authenticated using (user_id = auth.uid());
+
+-- Cobra la entrada: el juego debe estar activo en la sala y la entrada debe estar en la lista del anfitrión.
+create or replace function public.game_debit(p_op_id text, p_room_id uuid, p_game text, p_amount int)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_room public.rooms;
+  v_balance bigint;
+begin
+  if v_user is null then raise exception 'not_authenticated'; end if;
+  if exists (select 1 from public.game_wallet_ops where op_id = p_op_id and user_id = v_user and kind = 'debit') then
+    select coins into v_balance from public.wallets where user_id = v_user;
+    return v_balance; -- reintento ya procesado
+  end if;
+
+  select * into v_room from public.rooms where id = p_room_id;
+  if not found or v_room.is_closed then raise exception 'room_not_found'; end if;
+  if v_room.active_game is distinct from p_game then raise exception 'game_not_active'; end if;
+  if p_amount <= 0 or not (p_amount = any (v_room.game_entries)) then raise exception 'entry_not_allowed'; end if;
+  if public.is_banned_from_room(p_room_id) then raise exception 'banned'; end if;
+
+  update public.wallets set coins = coins - p_amount, updated_at = now()
+   where user_id = v_user and coins >= p_amount
+   returning coins into v_balance;
+  if not found then raise exception 'insufficient_coins'; end if;
+
+  -- Empezar otra partida pagada hace perder la anterior sin terminar.
+  update public.game_matches set status = 'forfeited', finished_at = now()
+   where user_id = v_user and status = 'open';
+
+  insert into public.game_matches (user_id, room_id, game, entry) values (v_user, p_room_id, p_game, p_amount);
+  insert into public.game_wallet_ops (op_id, user_id, kind, amount) values (p_op_id, v_user, 'debit', p_amount);
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'store', -p_amount, 'coins', 'Entrada de ' || p_game);
+  return v_balance;
+end $$;
+
+-- Cierra la partida abierta y calcula el premio en el SERVIDOR (ignora lo que diga el juego).
+create or replace function public.game_finish(p_room_id uuid, p_game text, p_result text)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_match public.game_matches;
+  v_rule public.game_rules;
+  v_due int := 0;
+begin
+  select * into v_match from public.game_matches
+   where user_id = v_user and room_id = p_room_id and game = p_game and status = 'open'
+   order by created_at desc limit 1 for update;
+  if not found then return 0; end if;
+
+  select * into v_rule from public.game_rules where game = p_game;
+  -- Una partida real dura al menos 30 s: si termina antes, no hay premio.
+  if p_result = 'win' and now() - v_match.created_at >= interval '30 seconds' then
+    v_due := floor(v_match.entry * v_rule.multiplier);
+  elsif p_result = 'draw' and v_rule.draw_refunds then
+    v_due := v_match.entry;
+  end if;
+
+  update public.game_matches
+     set status = 'finished', result = p_result, payout_due = v_due, finished_at = now()
+   where id = v_match.id;
+  return v_due;
+end $$;
+
+-- Paga el premio una sola vez, sin superar lo calculado y con límite diario de 50 000 monedas.
+create or replace function public.game_credit(p_op_id text, p_room_id uuid, p_amount int)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_match public.game_matches;
+  v_today bigint;
+  v_balance bigint;
+begin
+  if exists (select 1 from public.game_wallet_ops where op_id = p_op_id and user_id = v_user and kind = 'credit') then
+    select coins into v_balance from public.wallets where user_id = v_user;
+    return v_balance;
+  end if;
+
+  select * into v_match from public.game_matches
+   where user_id = v_user and room_id = p_room_id and status = 'finished' and payout_due > 0
+   order by finished_at desc limit 1 for update;
+  if not found then raise exception 'nothing_to_pay'; end if;
+  if p_amount <= 0 or p_amount > v_match.payout_due then raise exception 'invalid_amount'; end if;
+
+  select coalesce(sum(amount), 0) into v_today from public.game_wallet_ops
+   where user_id = v_user and kind = 'credit' and created_at >= date_trunc('day', now());
+  if v_today + p_amount > 50000 then raise exception 'daily_limit'; end if;
+
+  update public.game_matches set status = 'paid', payout_due = 0 where id = v_match.id;
+  update public.wallets set coins = coins + p_amount, updated_at = now() where user_id = v_user returning coins into v_balance;
+  insert into public.game_wallet_ops (op_id, user_id, kind, amount) values (p_op_id, v_user, 'credit', p_amount);
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'mission', p_amount, 'coins', 'Premio de ' || v_match.game);
+  return v_balance;
+end $$;
+
+-- Devuelve la entrada si el anfitrión cerró o cambió el juego con una partida en curso.
+create or replace function public.game_refund_open(p_room_id uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_match public.game_matches;
+  v_active text;
+begin
+  select active_game into v_active from public.rooms where id = p_room_id;
+  select * into v_match from public.game_matches
+   where user_id = v_user and room_id = p_room_id and status = 'open'
+   order by created_at desc limit 1 for update;
+  if not found then return 0; end if;
+  -- Solo se devuelve si el juego de esa partida ya no está activo (lo cerró el anfitrión).
+  if v_active is not distinct from v_match.game then raise exception 'game_still_active'; end if;
+
+  update public.game_matches set status = 'refunded', finished_at = now() where id = v_match.id;
+  update public.wallets set coins = coins + v_match.entry, updated_at = now() where user_id = v_user;
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'mission', v_match.entry, 'coins', 'Devolución de entrada de ' || v_match.game);
+  return v_match.entry;
+end $$;
+
+grant execute on function public.game_debit(text, uuid, text, int) to authenticated;
+grant execute on function public.game_finish(uuid, text, text) to authenticated;
+grant execute on function public.game_credit(text, uuid, int) to authenticated;
+grant execute on function public.game_refund_open(uuid) to authenticated;
+
+-- Ampliación de categorías y animaciones de regalos (bases ya creadas con la versión anterior).
+alter table public.gifts drop constraint if exists gifts_category_check;
+alter table public.gifts add constraint gifts_category_check check (category in ('popular', 'comida', 'navidad', 'lujo', 'pais', 'vip', 'pk'));
+alter table public.gifts drop constraint if exists gifts_animation_check;
+alter table public.gifts add constraint gifts_animation_check check (animation in ('float', 'burst', 'fullscreen', 'sleigh', 'rain', 'spin', 'bounce', 'heartbeat'));
+
+-- =====================================================================
+-- RANKING GLOBAL (riqueza = monedas regaladas · carisma = monedas recibidas)
+-- =====================================================================
+create index if not exists gift_tx_created_idx on public.gift_transactions (created_at desc);
+
+create or replace function public.ranking(p_kind text, p_period text, p_limit int default 50)
+returns table (user_id uuid, display_name text, avatar_url text, level int, vip_tier vip_tier, frame_id text, country text, score bigint)
+language sql stable security definer set search_path = public as $$
+  with since as (
+    select case p_period
+             when 'dia' then date_trunc('day', now())
+             when 'semana' then date_trunc('week', now())
+             else date_trunc('month', now())
+           end as t
+  ), totals as (
+    select case when p_kind = 'carisma' then g.receiver_id else g.sender_id end as uid, sum(g.total_coins)::bigint as score
+      from public.gift_transactions g, since
+     where g.created_at >= since.t
+     group by 1
+  )
+  select p.id, p.display_name, p.avatar_url, p.level, p.vip_tier, p.frame_id, p.country, t.score
+    from totals t
+    join public.profiles p on p.id = t.uid
+   where not p.is_banned
+     and not public.is_blocked_between(auth.uid(), p.id)
+   order by t.score desc
+   limit least(greatest(p_limit, 1), 100);
+$$;
+grant execute on function public.ranking(text, text, int) to authenticated;
+
+-- =====================================================================
+-- TEMAS DE ASIENTO (el anfitrión los compra por 15 días y los aplica a su sala)
+-- =====================================================================
+alter table public.store_items drop constraint if exists store_items_kind_check;
+alter table public.store_items add constraint store_items_kind_check check (kind in ('frame', 'entrance', 'bubble', 'seat_theme'));
+
+alter table public.rooms add column if not exists seat_theme text not null default 'normal';
+alter table public.rooms alter column seat_theme set default 'normal';
+alter table public.rooms add column if not exists seat_theme_expires_at timestamptz;
+
+-- Solo se puede aplicar un tema que el ANFITRIÓN tenga comprado y vigente; la caducidad la fija el servidor.
+create or replace function public.validate_room_seat_theme() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_expires timestamptz;
+begin
+  if new.seat_theme is not distinct from old.seat_theme and new.seat_theme_expires_at is not distinct from old.seat_theme_expires_at then
+    return new;
+  end if;
+  if auth.uid() is distinct from new.host_id then
+    raise exception 'only_host_can_change_seat_theme';
+  end if;
+  -- Único tema gratuito: 'normal' (por defecto).
+  if new.seat_theme = 'normal' then
+    new.seat_theme_expires_at := null;
+    return new;
+  end if;
+  select ui.expires_at into v_expires
+    from public.user_items ui
+    join public.store_items si on si.id = ui.item_id
+   where ui.user_id = new.host_id and si.kind = 'seat_theme' and si.ref_id = new.seat_theme and ui.expires_at > now();
+  if v_expires is null then raise exception 'seat_theme_not_owned'; end if;
+  new.seat_theme_expires_at := v_expires;
+  return new;
+end $$;
+
+drop trigger if exists rooms_seat_theme_trg on public.rooms;
+create trigger rooms_seat_theme_trg before update of seat_theme, seat_theme_expires_at on public.rooms
+  for each row execute function public.validate_room_seat_theme();
+
+-- =====================================================================
+-- FAMILIAS: foto, creación de pago y cambios de nombre de pago
+-- =====================================================================
+alter table public.families add column if not exists photo_url text;
+alter table public.families add column if not exists name_changes int not null default 0;
+
+-- Crear y renombrar solo con RPC (cobran monedas). El líder puede editar directamente foto, insignia y descripción.
+drop policy if exists "families_insert_leader" on public.families;
+revoke insert, update on public.families from authenticated;
+grant update (description, badge, photo_url) on public.families to authenticated;
+
+create or replace function public.create_family(p_name text, p_badge text, p_description text, p_photo_url text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_cost int := 5000; -- FAMILY_CREATE_COST
+  v_id uuid;
+begin
+  if v_user is null then raise exception 'not_authenticated'; end if;
+  if exists (select 1 from public.family_members where user_id = v_user) then raise exception 'already_in_family'; end if;
+  if char_length(trim(p_name)) not between 3 and 20 then raise exception 'invalid_name'; end if;
+
+  update public.wallets set coins = coins - v_cost, updated_at = now()
+   where user_id = v_user and coins >= v_cost;
+  if not found then raise exception 'insufficient_coins'; end if;
+
+  insert into public.families (name, badge, description, leader_id, photo_url)
+  values (trim(p_name), coalesce(nullif(p_badge, ''), '🦁'), coalesce(p_description, ''), v_user, nullif(p_photo_url, ''))
+  returning id into v_id;
+  insert into public.family_members (family_id, user_id, role) values (v_id, v_user, 'leader');
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'store', -v_cost, 'coins', 'Crear familia ' || trim(p_name));
+  return v_id;
+end $$;
+
+create or replace function public.rename_family(p_family_id uuid, p_name text)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_family public.families;
+  v_cost int := 0;
+begin
+  select * into v_family from public.families where id = p_family_id for update;
+  if not found then raise exception 'family_not_found'; end if;
+  if v_family.leader_id is distinct from v_user then raise exception 'only_leader'; end if;
+  if char_length(trim(p_name)) not between 3 and 20 then raise exception 'invalid_name'; end if;
+  if trim(p_name) = v_family.name then return 0; end if;
+
+  -- Primer cambio gratis (FAMILY_FREE_RENAMES = 1); después 2000 monedas (FAMILY_RENAME_COST).
+  if v_family.name_changes >= 1 then
+    v_cost := 2000;
+    update public.wallets set coins = coins - v_cost, updated_at = now()
+     where user_id = v_user and coins >= v_cost;
+    if not found then raise exception 'insufficient_coins'; end if;
+    insert into public.transactions (user_id, type, amount, currency, description)
+    values (v_user, 'store', -v_cost, 'coins', 'Cambio de nombre de familia a ' || trim(p_name));
+  end if;
+
+  update public.families set name = trim(p_name), name_changes = name_changes + 1 where id = p_family_id;
+  return v_cost;
+end $$;
+
+grant execute on function public.create_family(text, text, text, text) to authenticated;
+grant execute on function public.rename_family(uuid, text) to authenticated;
+
+insert into storage.buckets (id, name, public) values ('families', 'families', true) on conflict (id) do nothing;
+drop policy if exists "media_read" on storage.objects;
+create policy "media_read" on storage.objects for select using (bucket_id in ('moments', 'avatars', 'families'));
+drop policy if exists "media_upload_own_folder" on storage.objects;
+create policy "media_upload_own_folder" on storage.objects for insert to authenticated
+  with check (bucket_id in ('moments', 'avatars', 'families') and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "media_delete_own" on storage.objects;
+create policy "media_delete_own" on storage.objects for delete to authenticated
+  using (bucket_id in ('moments', 'avatars', 'families') and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- =====================================================================
+-- Migración 0111 · Sala fija de la casa "Reportes y ayuda" + equipo oficial
+-- =====================================================================
+-- Equipo oficial: dueño, administración y moderación. Solo el dueño asigna roles e insignias.
+alter table public.profiles add column if not exists team_role text check (team_role in ('owner', 'admin', 'moderator'));
+alter table public.profiles add column if not exists support_badge boolean not null default false;
+alter table public.profiles add column if not exists suspended_until timestamptz;
+-- team_role, support_badge y suspended_until NO están en el "grant update" de perfiles: el cliente no puede tocarlos.
+
+create or replace function public.my_team_role() returns text
+language sql stable security definer set search_path = public as $$
+  select team_role from public.profiles where id = auth.uid();
+$$;
+create or replace function public.is_team() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.my_team_role() is not null, false);
+$$;
+create or replace function public.is_platform_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.my_team_role() in ('owner', 'admin'), false);
+$$;
+
+-- Salas de la casa: sin anfitrión con cuenta.
+alter table public.rooms alter column host_id drop not null;
+alter table public.rooms add column if not exists host_name text;
+alter table public.rooms add column if not exists kind text not null default 'normal' check (kind in ('normal', 'reports'));
+alter table public.rooms add column if not exists is_house boolean not null default false;
+alter table public.rooms drop constraint if exists rooms_host_required;
+alter table public.rooms add constraint rooms_host_required check (is_house or host_id is not null);
+
+-- En las salas de la casa cualquier persona del equipo modera (asientos, chat, expulsar).
+create or replace function public.is_room_staff(p_room_id uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_room_host(p_room_id)
+    or exists (
+      select 1 from public.room_members m
+      where m.room_id = p_room_id and m.user_id = auth.uid() and m.role in ('host', 'moderator')
+    )
+    or (public.is_team() and exists (select 1 from public.rooms r where r.id = p_room_id and r.is_house));
+$$;
+
+-- Reglas de las salas de la casa:
+--  · nunca se cierran ni se borran desde la app;
+--  · asientos, forma, fondo, título y anuncio solo los cambian el dueño y la administración oficial.
+create or replace function public.protect_house_room() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.is_house then raise exception 'house_room_cannot_be_deleted'; end if;
+    return old;
+  end if;
+  if old.is_house then
+    if new.is_house is distinct from true or new.kind is distinct from old.kind or new.host_id is distinct from old.host_id then
+      raise exception 'house_room_identity_locked';
+    end if;
+    if new.is_closed then raise exception 'house_room_always_open'; end if;
+    if (new.seat_count, new.mode, new.cover_url, new.announcement, new.title, new.seat_theme)
+       is distinct from (old.seat_count, old.mode, old.cover_url, old.announcement, old.title, old.seat_theme)
+       and not public.is_platform_admin()
+       and auth.uid() is not null then
+      raise exception 'only_owner_or_admin';
+    end if;
+  elsif new.is_house and not old.is_house then
+    raise exception 'house_room_identity_locked';
+  end if;
+  return new;
+end $$;
+drop trigger if exists rooms_house_protect_trg on public.rooms;
+create trigger rooms_house_protect_trg before update or delete on public.rooms
+  for each row execute function public.protect_house_room();
+
+-- El trigger de temas de asiento exige anfitrión: en salas de la casa lo decide la administración.
+create or replace function public.validate_room_seat_theme() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_expires timestamptz;
+begin
+  if new.seat_theme is not distinct from old.seat_theme and new.seat_theme_expires_at is not distinct from old.seat_theme_expires_at then
+    return new;
+  end if;
+  -- Salas de la casa: estilo clásico; solo el dueño o la administración lo tocan.
+  if old.is_house then
+    if not public.is_platform_admin() and auth.uid() is not null then raise exception 'only_owner_or_admin'; end if;
+    if new.seat_theme <> 'normal' then raise exception 'house_room_classic_style'; end if;
+    new.seat_theme_expires_at := null;
+    return new;
+  end if;
+  if auth.uid() is distinct from new.host_id then
+    raise exception 'only_host_can_change_seat_theme';
+  end if;
+  -- Único tema gratuito: 'normal' (por defecto).
+  if new.seat_theme = 'normal' then
+    new.seat_theme_expires_at := null;
+    return new;
+  end if;
+  select ui.expires_at into v_expires
+    from public.user_items ui
+    join public.store_items si on si.id = ui.item_id
+   where ui.user_id = new.host_id and si.kind = 'seat_theme' and si.ref_id = new.seat_theme and ui.expires_at > now();
+  if v_expires is null then raise exception 'seat_theme_not_owned'; end if;
+  new.seat_theme_expires_at := v_expires;
+  return new;
+end $$;
+
+-- La sala: 10 asientos, estilo clásico, portada Palacio, siempre abierta.
+insert into public.rooms (id, title, cover_url, mode, host_id, host_name, country, tags, announcement, seat_count,
+                          is_closed, allow_screen_share, kind, is_house, seat_theme)
+values (
+  '00000000-0000-0000-0000-000000000111', 'Reportes y ayuda', 'house://palacio', 'multi_audio', null, 'Equipo Latino Live',
+  'MX', array['REPORTES'],
+  'Reporta aquí lo que no funciona. Toca "Dejar un reporte": solo el equipo lo ve. Para denunciar a una persona usa su ficha.',
+  10, false, false, 'reports', true, 'normal'
+)
+on conflict (id) do nothing;
+insert into public.room_seats (room_id, seat_index)
+select '00000000-0000-0000-0000-000000000111', i from generate_series(0, 9) as i
+on conflict do nothing;
+
+-- Reportes de la sala (solo los ve el equipo).
+create table if not exists public.help_reports (
+  id          uuid primary key default gen_random_uuid(),
+  author_id   uuid not null,
+  category    text not null check (category in ('app_crash', 'audio_video', 'payments', 'person', 'account', 'other')),
+  description text not null check (char_length(description) between 10 and 800),
+  reference   text not null default '' check (char_length(reference) <= 120),
+  created_at  timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid,
+  constraint help_reports_author_id_fkey foreign key (author_id) references public.profiles (id) on delete cascade,
+  constraint help_reports_reviewed_by_fkey foreign key (reviewed_by) references public.profiles (id) on delete set null
+);
+create index if not exists help_reports_pending_idx on public.help_reports (created_at desc) where reviewed_at is null;
+create index if not exists help_reports_author_idx on public.help_reports (author_id, created_at desc);
+
+alter table public.help_reports enable row level security;
+drop policy if exists "help_reports_team_select" on public.help_reports;
+create policy "help_reports_team_select" on public.help_reports for select to authenticated using (public.is_team());
+-- Sin políticas de insert/update: solo por RPC (límite de 3 cada 2 minutos y revisión por el equipo).
+revoke insert, update, delete on public.help_reports from authenticated, anon;
+
+create or replace function public.submit_help_report(p_category text, p_description text, p_reference text default '')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_recent int;
+  v_id uuid;
+begin
+  if v_user is null then raise exception 'not_authenticated'; end if;
+  perform pg_advisory_xact_lock(hashtext('help_report:' || v_user::text));
+  select count(*) into v_recent from public.help_reports
+   where author_id = v_user and created_at > now() - interval '2 minutes';
+  if v_recent >= 3 then raise exception 'rate_limited'; end if;
+  insert into public.help_reports (author_id, category, description, reference)
+  values (v_user, p_category, trim(p_description), trim(coalesce(p_reference, '')))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function public.mark_help_report_reviewed(p_report_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_team() then raise exception 'only_team'; end if;
+  update public.help_reports set reviewed_at = coalesce(reviewed_at, now()), reviewed_by = coalesce(reviewed_by, auth.uid())
+   where id = p_report_id;
+  if not found then raise exception 'report_not_found'; end if;
+end $$;
+
+-- Aviso en la app para dueño, administración y moderación al llegar un reporte.
+-- La notificación push la manda la Edge Function `notify-team` (Database Webhook en INSERT de help_reports).
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('follow', 'gift', 'like', 'comment', 'system', 'invite', 'couple', 'report'));
+
+create or replace function public.notify_team_help_report() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_label text := case new.category
+    when 'app_crash' then 'La app falla' when 'audio_video' then 'Audio o video' when 'payments' then 'Diamantes o pago'
+    when 'person' then 'Una persona' when 'account' then 'Mi cuenta' else 'Otra cosa' end;
+begin
+  insert into public.notifications (user_id, kind, title, body, actor_id, link)
+  select p.id, 'report', 'Nuevo reporte: ' || v_label, left(new.description, 120), new.author_id, '/team?tab=reportes'
+    from public.profiles p where p.team_role is not null;
+  return new;
+end $$;
+drop trigger if exists help_reports_notify_trg on public.help_reports;
+create trigger help_reports_notify_trg after insert on public.help_reports
+  for each row execute function public.notify_team_help_report();
+
+-- Denuncias a personas: el equipo las ve todas y puede suspender 1, 7 o 30 días, o para siempre.
+drop policy if exists "reports_team_select" on public.reports;
+create policy "reports_team_select" on public.reports for select to authenticated using (public.is_team());
+
+create or replace function public.suspend_user(p_user_id uuid, p_days int, p_report_id uuid default null)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare
+  v_until timestamptz;
+begin
+  if not public.is_team() then raise exception 'only_team'; end if;
+  if p_days is not null and p_days not in (1, 7, 30) then raise exception 'invalid_duration'; end if;
+  if exists (select 1 from public.profiles where id = p_user_id and team_role is not null) then
+    raise exception 'cannot_suspend_team';
+  end if;
+  v_until := case when p_days is null then 'infinity'::timestamptz else now() + make_interval(days => p_days) end;
+  update public.profiles set suspended_until = v_until, is_banned = (p_days is null) where id = p_user_id;
+  if not found then raise exception 'user_not_found'; end if;
+  update public.reports set status = 'actioned' where reported_id = p_user_id and status in ('open', 'reviewing');
+  if p_report_id is not null then update public.reports set status = 'actioned' where id = p_report_id; end if;
+  return v_until;
+end $$;
+
+create or replace function public.dismiss_user_report(p_report_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_team() then raise exception 'only_team'; end if;
+  update public.reports set status = 'dismissed' where id = p_report_id and status in ('open', 'reviewing');
+end $$;
+
+-- Asignación de roles e insignia "Atención al cliente": solo el dueño.
+create or replace function public.set_team_role(p_user_id uuid, p_role text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_team_role() is distinct from 'owner' then raise exception 'only_owner'; end if;
+  if p_role is not null and p_role not in ('admin', 'moderator') then raise exception 'invalid_role'; end if;
+  if p_user_id = auth.uid() then raise exception 'cannot_change_own_role'; end if;
+  update public.profiles set team_role = p_role where id = p_user_id;
+end $$;
+
+create or replace function public.set_support_badge(p_user_id uuid, p_enabled boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_team_role() is distinct from 'owner' then raise exception 'only_owner'; end if;
+  update public.profiles set support_badge = p_enabled where id = p_user_id;
+end $$;
+
+-- Una persona suspendida no puede escribir en el chat de las salas.
+drop policy if exists "chat_insert_not_suspended" on public.chat_messages;
+create policy "chat_insert_not_suspended" on public.chat_messages as restrictive for insert to authenticated
+  with check (not exists (select 1 from public.profiles p where p.id = auth.uid() and coalesce(p.suspended_until > now(), false)));
+
+grant execute on function public.submit_help_report(text, text, text) to authenticated;
+grant execute on function public.mark_help_report_reviewed(uuid) to authenticated;
+grant execute on function public.suspend_user(uuid, int, uuid) to authenticated;
+grant execute on function public.dismiss_user_report(uuid) to authenticated;
+grant execute on function public.set_team_role(uuid, text) to authenticated;
+grant execute on function public.set_support_badge(uuid, boolean) to authenticated;
+grant execute on function public.is_team() to authenticated;
+
+-- El primer dueño se asigna a mano una sola vez desde el SQL Editor:
+--   update public.profiles set team_role = 'owner', support_badge = true where id = '<tu-uuid>';
+
+-- =====================================================================
+-- Tema de asientos "Dragón Imperial" (el más caro: 20.000 monedas por 15 días)
+-- La sala de la casa "Reportes y ayuda" lo tiene de forma PERMANENTE (sin caducidad).
+-- =====================================================================
+insert into public.store_items (id, name, kind, ref_id, price_coins, duration_days, emoji)
+values ('s-seat-dragon-imperial', 'Asientos Dragón Imperial', 'seat_theme', 'dragon-imperial', 20000, 15, '👑')
+on conflict (id) do update set name = excluded.name, price_coins = excluded.price_coins, duration_days = excluded.duration_days;
+
+create or replace function public.validate_room_seat_theme() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_expires timestamptz;
+begin
+  if new.seat_theme is not distinct from old.seat_theme and new.seat_theme_expires_at is not distinct from old.seat_theme_expires_at then
+    return new;
+  end if;
+  -- Salas de la casa: Dragón Imperial permanente (o Normal); solo el dueño o la administración lo cambian.
+  if old.is_house then
+    if not public.is_platform_admin() and auth.uid() is not null then raise exception 'only_owner_or_admin'; end if;
+    if new.seat_theme not in ('normal', 'dragon-imperial') then raise exception 'house_room_theme_not_allowed'; end if;
+    new.seat_theme_expires_at := null;
+    return new;
+  end if;
+  if auth.uid() is distinct from new.host_id then
+    raise exception 'only_host_can_change_seat_theme';
+  end if;
+  if new.seat_theme = 'normal' then
+    new.seat_theme_expires_at := null;
+    return new;
+  end if;
+  select ui.expires_at into v_expires
+    from public.user_items ui
+    join public.store_items si on si.id = ui.item_id
+   where ui.user_id = new.host_id and si.kind = 'seat_theme' and si.ref_id = new.seat_theme and ui.expires_at > now();
+  if v_expires is null then raise exception 'seat_theme_not_owned'; end if;
+  new.seat_theme_expires_at := v_expires;
+  return new;
+end $$;
+
+-- Aplica el tema permanente a la sala de reportes (auth.uid() es null en la migración).
+update public.rooms set seat_theme = 'dragon-imperial', seat_theme_expires_at = null
+ where id = '00000000-0000-0000-0000-000000000111';
+
+-- =====================================================================
+-- Multi-cámara: 1×4, 2×4, 3×4 y 3×5 (4, 8, 12 y 15 espacios)
+-- =====================================================================
+alter table public.rooms drop constraint if exists rooms_seat_count_chk;
+alter table public.rooms add constraint rooms_seat_count_chk check (
+  (mode = 'multi_audio'   and seat_count in (5, 10, 15, 20)) or
+  (mode = 'multi_camera'  and seat_count in (4, 8, 12, 15)) or
+  (mode = 'vertical_live' and seat_count = 1)
+);
+
+-- =====================================================================
+-- Responder mensajes del chat de la sala
+-- Se guarda una copia corta del mensaje citado (sigue visible aunque el original se borre).
+-- =====================================================================
+alter table public.chat_messages add column if not exists reply_to_id text;
+alter table public.chat_messages add column if not exists reply_user_name text check (char_length(reply_user_name) <= 40);
+alter table public.chat_messages add column if not exists reply_text text check (char_length(reply_text) <= 120);
+
+-- =====================================================================
+-- Seguridad de funciones: nadie sin sesión puede llamar funciones,
+-- y las funciones de trigger/internas no se exponen por la API.
+-- =====================================================================
+revoke execute on all functions in schema public from public, anon;
+alter default privileges in schema public revoke execute on functions from public, anon;
+revoke execute on function public.handle_new_profile(), public.update_follow_counts(), public.update_moment_likes(),
+  public.touch_conversation(), public.update_family_count(), public.protect_house_room(),
+  public.validate_room_seat_theme(), public.notify_team_help_report() from authenticated;
+revoke execute on function public.my_team_role(), public.is_platform_admin() from authenticated;
+grant execute on function public.is_room_host(uuid), public.is_room_staff(uuid), public.is_banned_from_room(uuid),
+  public.is_blocked_between(uuid, uuid), public.is_conversation_member(uuid), public.is_team() to authenticated;
+revoke all on public.game_wallet_ops from anon, authenticated;

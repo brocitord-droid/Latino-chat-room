@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es" style="background:transparent"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dominó</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b14;--panel:#162133;--gold:#f5c542;--ink:#eef6ff;--dim:#9fb6cf;--cy:#19c6ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:transparent;text-shadow:0 1px 3px #000d;color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{max-width:560px;margin:0 auto;padding:8px 10px 10px;height:100dvh;min-height:480px;display:flex;flex-direction:column;gap:6px}
+.msg{flex:none;min-height:22px;text-align:center;font-weight:600;font-size:15px;margin:0;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:1000;padding:16px}.ov.on{display:grid}
+.ov>div{background:var(--panel);border:2px solid var(--cy);box-shadow:0 0 24px #19c6ff66;border-radius:18px;padding:20px;text-align:center;max-width:330px}
+.ov h2{font:400 24px/1.1 Bungee,sans-serif;margin:0 0 8px;color:var(--gold)}
+.btn{min-height:46px;padding:0 14px;border-radius:12px;background:var(--panel);border:2px solid #2a4a6e;font-weight:600}
+.main-btn{min-height:48px;padding:0 18px;border-radius:99px;font:400 16px Bungee,sans-serif;color:#2a1a00;background:linear-gradient(#ffe680,#f5c542 55%,#d99a00);box-shadow:0 4px 0 #7a5200}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wal{flex:none;display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim);min-height:18px;line-height:18px}.wal b{color:var(--gold)}.wal em{font-style:normal;background:#ff3b4a;color:#fff;border-radius:99px;padding:0 6px;font-size:10px;font-weight:800;text-shadow:none}
+#entry .ents{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 6px}#entry .ents button{min-height:58px;border-radius:12px;background:#0b1320;border:2px solid var(--gold);color:#fff;font:800 18px Rubik;cursor:pointer}#entry small{display:block;font:600 12px Rubik;color:var(--dim)}#entmsg{min-height:20px;font-size:14px;color:#ffb3b3;margin:0}.prize{font:800 20px Rubik;color:var(--gold);margin:0 0 10px}
+</style></head><body><main>
+<div class="wal" id="wal"></div>
+<style>
+.score{flex:none;display:flex;justify-content:center;gap:10px;font-size:14px;font-weight:600}
+.score span{background:var(--panel);border:1px solid #2a4a6e;border-radius:99px;padding:2px 12px}
+.score b{color:var(--gold);font-variant-numeric:tabular-nums}
+.wrap{flex:1 1 0;min-height:0;display:grid;place-items:center}
+.mesa{position:relative;width:min(100%,calc(100dvh - 246px));aspect-ratio:1;background:#0b111c url(mesa-domino.jpg) center/cover;border-radius:12px;box-shadow:0 10px 30px #000c;overflow:hidden}
+.mesa>*{position:absolute}
+#chain{left:21%;top:23%;width:58%;height:54%}
+.mesa .logo{left:33.5%;top:33%;width:33%;height:33%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 0 10px #000c)}
+.seat{display:grid;place-content:center;text-align:center;border-radius:14%;background:#0b1320f2;border:1.5px solid #2f8bff88;line-height:1.05;padding:2px}
+.seat b{font:800 clamp(8px,2.6vw,12px) Rubik;white-space:nowrap}
+.seat span{font:400 clamp(11px,3.8vw,17px) Bungee,sans-serif;color:var(--cy)}
+.seat.on{border-color:var(--gold);box-shadow:0 0 12px var(--gold);background:#2a2208f2}.seat.on span{color:var(--gold)}
+.seat.team b{color:#9fe8ff}
+.bub{z-index:4;background:#ff3b4a;color:#fff;font:800 11px Rubik;padding:2px 8px;border-radius:99px;transform:translate(-50%,-50%);pointer-events:none;animation:fade 1.4s forwards}
+@keyframes fade{70%{opacity:1}to{opacity:0}}
+.bk{background:linear-gradient(160deg,#4a5059,#1d2127);border:1px solid #ff4a4a99;border-radius:16%;box-shadow:0 0 5px #ff2a2a66,0 1px 3px #000a}
+.t{position:absolute}
+.fc{position:absolute;background:url(ficha-domino.webp) center/100% 100% no-repeat;filter:drop-shadow(0 2px 3px #000c)}
+.pp{display:block;width:100%;height:100%;fill:#ff5050;filter:drop-shadow(0 0 1.5px #ff2020) drop-shadow(0 0 3px #ff000099)}
+.t.new .fc{filter:drop-shadow(0 0 5px #19c6ff) drop-shadow(0 0 2px #19c6ff);animation:pop .35s ease-out}@keyframes pop{from{transform:scale(1.4) rotate(var(--r,0));opacity:0}}
+.hand{flex:none;display:flex;gap:5px;justify-content:center;align-items:flex-end;min-height:92px;padding-top:10px}
+.hand .t{position:relative;flex:none;cursor:pointer;transition:transform .12s}
+.hand .t.ok .fc{filter:drop-shadow(0 0 3px var(--gold)) drop-shadow(0 0 6px var(--gold))}
+.hand .t.sel{transform:translateY(-10px)}
+.hand .t.no{filter:brightness(.5)}
+.bar{flex:none;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+</style>
+<div class="score"><span>Nosotros <b id="s0">0</b></span><span>Ellos <b id="s1">0</b></span><span>a 200</span></div>
+<div class="wrap"><div class="mesa" id="mesa" role="img" aria-label="Mesa de dominó"><img class="logo" src="logo-latino.webp" alt="Latino Live Chat Voz"><div id="chain"></div></div></div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<div class="hand" id="hand"></div>
+<div class="bar" id="bar"></div>
+</main>
+<div class="ov" id="ov"><div><h2 id="ovt"></h2><p id="ovp"></p><button class="main-btn" id="ovb">Siguiente mano</button></div></div>
+<div class="ov" id="entry"><div><h2>Entrada</h2><p style="margin:0;color:var(--dim)">Elige la entrada de esta partida</p><div class="ents" id="ents"></div><p id="entmsg"></p></div></div>
+<script>
+function sendToApp(d){d=Object.assign({source:'juegos'},d);const s=JSON.stringify(d);try{if(window.ReactNativeWebView)return window.ReactNativeWebView.postMessage(s)}catch(e){}try{if(window.AppBridge&&window.AppBridge.postMessage)return window.AppBridge.postMessage(s)}catch(e){}try{if(window.Android&&window.Android.postMessage)return window.Android.postMessage(s)}catch(e){}try{if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.app)return window.webkit.messageHandlers.app.postMessage(d)}catch(e){}try{if(window.parent!==window)window.parent.postMessage(d,'*')}catch(e){}}
+const GAME='domino',PREMIO=1.9;
+const fmtN=n=>Math.round(n).toLocaleString('es');
+const Wallet=(()=>{const q=new URLSearchParams(location.search);
+const app=!!(window.ReactNativeWebView||window.AppBridge||window.Android||(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.app)||q.get('wallet')==='app');
+const KEY='demo-wallet';let bal=null,seq=0;const subs=[],pend={};
+const set=b=>{bal=Math.max(0,Math.round(+b||0));if(!app)try{localStorage.setItem(KEY,bal)}catch(e){}subs.forEach(f=>f(bal))};
+window.WalletReply=r=>{if(typeof r==='string')try{r=JSON.parse(r)}catch(e){return}if(!r)return;if(r.balance!=null)set(r.balance);const p=pend[r.id];if(p){delete pend[r.id];clearTimeout(p.t);p.ok(!!r.ok)}};
+window.setBalance=b=>set(b);
+const once=(type,id,amount,reason)=>new Promise(ok=>{pend[id]={ok,t:setTimeout(()=>{delete pend[id];ok(false)},15000)};sendToApp({type,id,game:GAME,amount,reason})});
+async function req(type,amount,reason,tries){
+if(!app){if(type==='wallet:debit'){if(amount>bal)return false;set(bal-amount)}else set(bal+amount);return true}
+const id=GAME+'-'+Date.now().toString(36)+'-'+(++seq);
+for(let k=0;k<tries;k++){if(await once(type,id,amount,reason))return true}return false}
+if(app){const b=q.get('balance');if(b!=null)set(b);sendToApp({type:'wallet:get',game:GAME})}
+else{let b=10000;try{const s=localStorage.getItem(KEY);if(s!=null)b=+s}catch(e){}set(b)}
+return{app,get balance(){return bal},on(f){subs.push(f);if(bal!=null)f(bal)},
+debit:(a,why)=>req('wallet:debit',a,why,1),credit:(a,why)=>req('wallet:credit',a,why,3)}})();
+const CFG=(()=>{const q=new URLSearchParams(location.search);return{entradas:(q.get('entradas')||'0,100,500,1000').split(',').map(Number).filter(n=>n>=0),premio:+(q.get('premio')||PREMIO)}})();
+let entry=0,ended=true;
+function walUI(){const e=document.getElementById('wal');if(!e)return;const b=Wallet.balance;
+e.innerHTML=`<span>Saldo <b>${b==null?'…':fmtN(b)}</b>${Wallet.app?'':' <em>DEMO</em>'}</span><span>${entry?`Entrada <b>${fmtN(entry)}</b> · Premio <b>${fmtN(Math.floor(entry*CFG.premio))}</b>`:'Partida gratis'}</span>`}
+Wallet.on(walUI);
+function askEntry(go){const ov=document.getElementById('entry'),m=document.getElementById('entmsg'),box=document.getElementById('ents');
+m.textContent=entry&&!ended?'Si empiezas otra partida, pierdes la entrada de esta.':'';
+box.innerHTML=CFG.entradas.map(v=>`<button data-v="${v}">${v?fmtN(v):'Gratis'}<small>${v?'Premio '+fmtN(Math.floor(v*CFG.premio)):'Sin premio'}</small></button>`).join('');
+ov.classList.add('on');let busy=false;
+box.onclick=async e=>{const b=e.target.closest('button');if(!b||busy)return;const v=+b.dataset.v;
+if(v>0){if(Wallet.balance!=null&&v>Wallet.balance){m.textContent='No tienes saldo suficiente para esa entrada';return}
+busy=true;m.textContent='Cobrando la entrada…';const ok=await Wallet.debit(v,'entrada');busy=false;
+if(!ok){m.textContent='No se pudo cobrar la entrada. Inténtalo otra vez.';return}}
+entry=v;ended=false;ov.classList.remove('on');document.querySelectorAll('.prize').forEach(p=>p.textContent='');walUI();sendToApp({type:'partida:inicio',game:GAME,entrada:v});go()}}
+async function payout(result){if(ended)return 0;ended=true;let amt=0;
+if(entry>0)amt=result==='win'?Math.floor(entry*CFG.premio):result==='draw'?entry:0;
+sendToApp({type:'partida:fin',game:GAME,resultado:result,entrada:entry,premio:amt});
+if(amt>0&&!(await Wallet.credit(amt,result==='win'?'premio':'devolucion'))){showPrize(-1);return 0}
+showPrize(amt);return amt}
+function showPrize(a){const box=document.querySelector('#ov>div');if(!box)return;let p=box.querySelector('.prize');
+if(!p){p=document.createElement('p');p.className='prize';box.querySelector('h2').after(p)}
+p.textContent=a<0?'No se pudo pagar el premio: avisa a soporte':a>0?`+${fmtN(a)} monedas`:entry?'Perdiste la entrada':''}
+{
+const $=id=>document.getElementById(id);
+const FACES={0:[],1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,3,6,2,5,8]};
+const GOAL=200;
+// seats: 0 you (bottom), 1 right, 2 partner (top), 3 left; play goes to the right
+const SEATS=[{n:'Tú',pan:[74.4,12.2],rack:null},{n:'Rival 1',pan:[74.4,74.4],rack:'r'},{n:'Socio',pan:[12.2,74.4],rack:'t'},{n:'Rival 2',pan:[12.2,12.2],rack:'l'}];
+const team=p=>p%2;
+const wait=ms=>new Promise(ok=>setTimeout(ok,matchMedia('(prefers-reduced-motion:reduce)').matches?40:ms));
+let startIdx=0,hands,chain,cur,sel,score=[0,0],phase,lastNew=-1,firstReq=null,starter=null,passes=0;
+const PX=[27,50,73];
+const pipsSVG=(a,b)=>`<svg viewBox="0 0 100 178" class="pp" aria-hidden="true">${[[a,23],[b,112]].map(([n,y0])=>FACES[n].map(i=>`<circle cx="${PX[i%3]}" cy="${y0+(i/3|0)*21.5}" r="7.2"/>`).join('')).join('')}</svg>`;
+// a on top (or left when horizontal), b on bottom (or right)
+function tile(a,b,horiz,w,h,cls='',attr='',pos=''){const inner=horiz?`width:${h}px;height:${w}px;left:${(w-h)/2}px;top:${(h-w)/2}px;transform:rotate(-90deg)`:'inset:0';
+return`<div class="t ${cls}" style="${pos}width:${w}px;height:${h}px" ${attr}><div class="fc" style="${inner}">${pipsSVG(a,b)}</div></div>`}
+const pips=h=>h.reduce((s,t)=>s+t[0]+t[1],0);
+const L=()=>chain[0].a,R=()=>chain[chain.length-1].b;
+function fits(t){if(!chain.length)return firstReq?(t[0]===firstReq[0]&&t[1]===firstReq[1]?['R']:[]):['R'];const s=[];if(t[0]===L()||t[1]===L())s.push('L');if(t[0]===R()||t[1]===R())s.push('R');return s}
+function place(t,side){let o;
+if(!chain.length){chain.push({a:t[0],b:t[1]});lastNew=0;startIdx=0;return}
+if(side==='L'){o=t[1]===L()?{a:t[0],b:t[1]}:{a:t[1],b:t[0]};chain.unshift(o);startIdx++;lastNew=0}
+else{o=t[0]===R()?{a:t[0],b:t[1]}:{a:t[1],b:t[0]};chain.push(o);lastNew=chain.length-1}}
+function layoutChain(L,W){const S=L/2,out=[],X=W/2,st=chain[startIdx],d0=st.a===st.b,sw=d0?S:L,sh=d0?L:S;
+out.push({a:st.a,b:st.b,h:!d0,x:-sw/2,y:-sh/2,w:sw,hh:sh,gi:startIdx});
+const arm=(list,hd,vd,x,pd)=>{let y=0;
+for(const it of list){const d=it.n===it.f,w=d?S:L,h=d?L:S;
+if(hd>0?x+w>X:x-w<-X){const off=pd?S:S/2,top=vd>0?y+off:y-off-L;
+out.push({a:vd>0?it.n:it.f,b:vd>0?it.f:it.n,h:false,x:hd>0?x-S:x,y:top,w:S,hh:L,gi:it.gi});
+y=vd>0?top+L-S/2:top+S/2;x=hd>0?x-S:x+S;hd=-hd;pd=false;continue}
+out.push({a:hd>0?it.n:it.f,b:hd>0?it.f:it.n,h:!d,x:hd>0?x:x-w,y:y-h/2,w,hh:h,gi:it.gi});x=hd>0?x+w:x-w;pd=d}};
+arm(chain.slice(startIdx+1).map((t,k)=>({n:t.a,f:t.b,gi:startIdx+1+k})),1,1,sw/2,d0);
+arm(chain.slice(0,startIdx).reverse().map((t,k)=>({n:t.b,f:t.a,gi:startIdx-1-k})),-1,-1,-sw/2,d0);
+return out}
+function drawChain(){
+const f=$('chain'),W=f.clientWidth,H=f.clientHeight;
+if(!chain.length){f.innerHTML='';return}
+let L=Math.min(56,W/4.4),pl,bb;
+for(;;){pl=layoutChain(L,W);bb={x0:Math.min(...pl.map(p=>p.x)),x1:Math.max(...pl.map(p=>p.x+p.w)),y0:Math.min(...pl.map(p=>p.y)),y1:Math.max(...pl.map(p=>p.y+p.hh))};
+if((bb.y1-bb.y0<=H&&bb.x1-bb.x0<=W)||L<12)break;L*=.93}
+const ox=(W-(bb.x1-bb.x0))/2-bb.x0,oy=(H-(bb.y1-bb.y0))/2-bb.y0;
+f.innerHTML=pl.map(p=>tile(p.a,p.b,p.h,p.w,p.hh,p.gi===lastNew?'new':'','',`left:${p.x+ox}px;top:${p.y+oy}px;`)).join('')}
+function seatsHTML(){let h='';
+SEATS.forEach((s,p)=>{h+=`<div class="seat${p===cur&&phase==='play'?' on':''}${team(p)===0?' team':''}" style="left:${s.pan[1]}%;top:${s.pan[0]}%;width:13.4%;height:10.6%"><b>${s.n}</b><span>${hands[p].length}</span></div>`;
+if(!s.rack)return;const n=hands[p].length;
+for(let i=0;i<n;i++){const k=i+(7-Math.min(n,7))/2;
+if(s.rack==='t')h+=`<div class="bk" style="left:${(34.2+k*4.9)}%;top:3%;width:3.7%;height:6%"></div>`;
+else{const x=s.rack==='l'?2.6:91.2;h+=`<div class="bk" style="left:${x}%;top:${(33.6+k*4.9)}%;width:6.2%;height:3.6%"></div>`}}});
+return h}
+function ui(){
+const m=$('mesa');[...m.children].forEach(c=>{if(c.id!=='chain'&&!c.classList.contains('logo'))c.remove()});m.insertAdjacentHTML('beforeend',seatsHTML());
+$('s0').textContent=score[0];$('s1').textContent=score[1];
+const my=cur===0&&phase==='play';
+const n=hands[0].length,hw=$('hand').clientWidth||340,tw=Math.min(44,(hw-5*(n-1))/Math.max(n,1));
+$('hand').innerHTML=hands[0].map((t,i)=>{const ok=my&&fits(t).length;return tile(t[0],t[1],false,tw,tw*1.78,(ok?'ok':my?'no':'')+(sel===i?' sel':''),`data-i="${i}" role="button" tabindex="0" aria-label="Ficha ${t[0]} ${t[1]}"`)}).join('');
+let bar='';
+if(my&&sel!=null){const s=fits(hands[0][sel]);if(s.length===2&&L()!==R())bar=`<button class="btn" data-side="L">◀ Izquierda (${L()})</button><button class="btn" data-side="R">Derecha (${R()}) ▶</button>`}
+bar+='<button class="btn" id="newg">Nueva partida</button>';$('bar').innerHTML=bar;drawChain()}
+const msg=t=>$('msg').textContent=t;
+function bubble(p,t){const s=SEATS[p];$('mesa').insertAdjacentHTML('beforeend',`<div class="bub" style="left:${s.pan[1]+6.7}%;top:${s.pan[0]+(s.pan[0]<50?13:-3)}%">${t}</div>`)}
+function deal(){const all=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)all.push([a,b]);
+for(let i=all.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[all[i],all[j]]=[all[j],all[i]]}
+hands=[0,1,2,3].map(p=>all.slice(p*7,p*7+7));chain=[];sel=null;passes=0;lastNew=-1;phase='play';$('ov').classList.remove('on');
+if(starter==null){cur=hands.findIndex(h=>h.some(t=>t[0]===6&&t[1]===6));firstReq=[6,6];
+msg(cur===0?'Tienes el doble 6: sal con él':`${SEATS[cur].n} sale con el doble 6`)}
+else{cur=starter;firstReq=null;msg(cur===0?'Sales tú: juega la ficha que quieras':`Sale ${SEATS[cur].n}`)}
+ui();if(cur!==0)setTimeout(bot,900)}
+function play(p,i,side){const t=hands[p].splice(i,1)[0];place(t,side);firstReq=null;passes=0;sel=null;
+if(!hands[p].length)return end(p,'domino');next()}
+function blocked(){return hands.every(h=>!h.some(t=>fits(t).length))}
+function next(){if(chain.length&&blocked())return end(null,'tranque');cur=(cur+1)%4;ui();
+if(cur===0){if(!hands[0].some(t=>fits(t).length)){msg('No llevas: pasas');bubble(0,'PASO');setTimeout(()=>{passes++;next()},900)}else msg('Tu turno')}
+else setTimeout(bot,750)}
+function bot(){if(phase!=='play'||cur===0)return;const p=cur;
+const opts=hands[p].map((t,i)=>({t,i,s:fits(t)})).filter(o=>o.s.length);
+if(!opts.length){passes++;msg(`${SEATS[p].n} pasa`);bubble(p,'PASO');return setTimeout(next,500)}
+opts.sort((a,b)=>(b.t[0]===b.t[1])-(a.t[0]===a.t[1])||(b.t[0]+b.t[1])-(a.t[0]+a.t[1]));
+const o=opts[0];let side=o.s[0];
+if(o.s.length===2){const rest=hands[p].filter((_,k)=>k!==o.i);const after=s=>{const other=s==='L'?(o.t[0]===L()?o.t[1]:o.t[0]):(o.t[0]===R()?o.t[1]:o.t[0]);return rest.filter(t=>t.includes(other)).length};side=after('L')>=after('R')?'L':'R'}
+msg(`${SEATS[p].n} juega ${o.t[0]}|${o.t[1]}`);play(p,o.i,side)}
+function end(w,how){phase='end';const total=hands.reduce((s,h)=>s+pips(h),0);let wt=null;
+if(how==='domino')wt=team(w);else{const a=pips(hands[0])+pips(hands[2]),b=pips(hands[1])+pips(hands[3]);wt=a<b?0:b<a?1:null;
+if(wt!==null)w=[0,1,2,3].filter(p=>team(p)===wt).sort((x,y)=>pips(hands[x])-pips(hands[y]))[0]}
+if(wt!==null)score[wt]+=total;starter=w??starter;ui();
+const fin=score[0]>=GOAL||score[1]>=GOAL;
+$('ovt').textContent=fin?(score[0]>=GOAL?'¡Ganaron la partida!':'Ellos ganaron la partida'):wt===0?'¡Mano para nosotros!':wt===1?'Mano para ellos':'Tranque empatado';
+$('ovp').textContent=(how==='domino'?`${SEATS[w].n==='Tú'?'Dominaste':SEATS[w].n+' dominó'}. `:'¡Tranque! Gana la pareja con menos puntos. ')+(wt!==null?`+${total} puntos. `:'')+`Nosotros ${score[0]} – Ellos ${score[1]}`;
+$('ovb').textContent=fin?'Nueva partida':'Siguiente mano';if(fin)payout(score[0]>=GOAL?'win':'lose');sendToApp({type:fin?'domino-fin':'domino-mano',ganaste:fin?score[0]>=GOAL:wt===0,puntos:{nosotros:score[0],ellos:score[1]}});$('ov').classList.add('on')}
+const matchStart=()=>{score=[0,0];starter=null;deal()};
+$('ovb').onclick=()=>{if(score[0]>=GOAL||score[1]>=GOAL)askEntry(matchStart);else deal()};
+$('hand').onclick=e=>{const el=e.target.closest('.t');if(!el||cur!==0||phase!=='play')return;const i=+el.dataset.i,s=fits(hands[0][i]);
+if(!s.length){msg(firstReq?'Debes salir con el doble 6':'Esa ficha no encaja');return}
+if(s.length===2&&chain.length&&L()!==R()){sel=sel===i?null:i;msg('¿En qué lado la pones?');ui();return}
+play(0,i,s[0])};
+$('bar').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.side&&sel!=null)play(0,sel,b.dataset.side);
+else if(b.id==='newg')askEntry(matchStart)};
+new ResizeObserver(()=>hands&&drawChain()).observe($('chain'));
+hands=[[],[],[],[]];chain=[];phase='idle';ui();askEntry(matchStart);
+}
+</script>
+</body></html>

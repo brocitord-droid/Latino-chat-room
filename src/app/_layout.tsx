@@ -1,0 +1,94 @@
+import { DarkTheme, SplashScreen, Stack, ThemeProvider, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { Button, ToastHost } from '@/components/ui';
+import { ensureSession } from '@/services/authService';
+import { listenNotificationTaps, setupNotifications } from '@/services/deviceService';
+import { hydrateAppStore } from '@/store/appStore';
+import { colors } from '@/theme';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+const navTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: colors.gold,
+    background: colors.background,
+    card: colors.backgroundAlt,
+    text: colors.text,
+    border: colors.glassBorder,
+    notification: colors.magenta,
+  },
+};
+
+export default function RootLayout() {
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const boot = async () => {
+    setError(null);
+    try {
+      await hydrateAppStore();
+      await ensureSession();
+      void setupNotifications();
+      setReady(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      void SplashScreen.hideAsync().catch(() => undefined);
+    }
+  };
+
+  useEffect(() => {
+    void boot();
+  }, []);
+
+  // Notificaciones push (p. ej. nuevo reporte para el equipo) → abrir su pantalla.
+  useEffect(() => (ready ? listenNotificationTaps((url) => router.push(url as never)) : undefined), [ready]);
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider value={navTheme}>
+        <StatusBar style="light" />
+        {ready ? (
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.background },
+              animation: 'slide_from_right',
+            }}
+          >
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="room/[id]" options={{ animation: 'fade_from_bottom', gestureEnabled: false }} />
+            <Stack.Screen name="moments/create" options={{ presentation: 'modal' }} />
+          </Stack>
+        ) : (
+          <View style={styles.boot}>
+            <Text style={styles.logo}>LATINO</Text>
+            <Text style={styles.logoSub}>CHAT ROOM</Text>
+            {error ? (
+              <>
+                <Text style={styles.error}>{error}</Text>
+                <Button title="Reintentar" onPress={() => void boot()} />
+              </>
+            ) : (
+              <ActivityIndicator color={colors.gold} />
+            )}
+          </View>
+        )}
+        <ToastHost />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  boot: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
+  logo: { color: colors.gold, fontSize: 40, fontWeight: '900', letterSpacing: 6 },
+  logoSub: { color: colors.purpleLight, fontSize: 16, fontWeight: '800', letterSpacing: 8, marginBottom: 20 },
+  error: { color: colors.danger, textAlign: 'center', marginBottom: 12 },
+});

@@ -1,0 +1,34 @@
+import type { RtcEventMap, RtcJoinOptions, RtcProvider, RtcRole } from '@/types';
+import type { TypedEmitter } from '@/utils/emitter';
+
+/**
+ * Contrato común que implementa cada proveedor de audio/vídeo (mock, Agora, ZEGOCLOUD).
+ * El resto de la app SOLO habla con `rtcService`, nunca con un SDK directamente.
+ */
+export interface RtcAdapter {
+  readonly provider: RtcProvider;
+  init(events: TypedEmitter<RtcEventMap>): Promise<void>;
+  join(options: RtcJoinOptions): Promise<void>;
+  leave(): Promise<void>;
+  setRole(role: RtcRole): Promise<void>;
+  enableMic(enabled: boolean): Promise<void>;
+  enableCamera(enabled: boolean): Promise<void>;
+  switchCamera(): Promise<void>;
+  muteRemoteAudio(uid: string, muted: boolean): Promise<void>;
+  startScreenShare(): Promise<void>;
+  stopScreenShare(): Promise<void>;
+  /** Conecta el audio/vídeo con la sala rival durante un PK. */
+  startPkRelay(opponentChannelId: string, opponentHostUid: string): Promise<void>;
+  stopPkRelay(): Promise<void>;
+  playMusic(url: string, durationSec: number): Promise<void>;
+  pauseMusic(): Promise<void>;
+  resumeMusic(): Promise<void>;
+  stopMusic(): Promise<void>;
+  setMusicVolume(volume: number): Promise<void>;
+  destroy(): Promise<void>;
+  /** Solo en mock: qué usuarios remotos están "hablando" para simular volumen. */
+  setSimulatedSpeakers?(uids: string[]): void;
+}
+
+/** Convierte el uid numérico del SDK de vuelta al id de usuario de la app. */
+export type UidResolver = (numericUid: number) => string;

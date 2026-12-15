@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es" style="background:transparent"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ajedrez</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b14;--panel:#162133;--gold:#f5c542;--ink:#f3fff8;--dim:#a8d5bf}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:transparent;text-shadow:0 1px 3px #000d;color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{max-width:560px;margin:0 auto;padding:8px 10px 10px;height:100dvh;min-height:480px;display:flex;flex-direction:column;gap:8px}
+.msg{flex:none;min-height:22px;text-align:center;font-weight:600;font-size:15px;margin:0;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:1000;padding:16px}.ov.on{display:grid}
+.ov>div{background:var(--panel);border:3px solid var(--gold);border-radius:18px;padding:20px;text-align:center;max-width:340px}
+.ov h2{font:400 24px/1.1 Bungee,sans-serif;margin:0 0 12px;color:var(--gold)}
+.btn{min-height:46px;padding:0 14px;border-radius:12px;background:var(--panel);border:2px solid #2a4a6e;font-weight:600}
+.btn:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wal{flex:none;display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim);min-height:18px;line-height:18px}.wal b{color:var(--gold)}.wal em{font-style:normal;background:#ff3b4a;color:#fff;border-radius:99px;padding:0 6px;font-size:10px;font-weight:800;text-shadow:none}
+#entry .ents{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 6px}#entry .ents button{min-height:58px;border-radius:12px;background:#0b1320;border:2px solid var(--gold);color:#fff;font:800 18px Rubik;cursor:pointer}#entry small{display:block;font:600 12px Rubik;color:var(--dim)}#entmsg{min-height:20px;font-size:14px;color:#ffb3b3;margin:0}.prize{font:800 20px Rubik;color:var(--gold);margin:0 0 10px}
+</style></head><body><main>
+<div class="wal" id="wal"></div>
+<style>
+.cap{flex:none;min-height:26px;display:flex;align-items:center;gap:6px;font-size:14px;color:var(--dim)}
+.cap span{font-size:20px;line-height:1;letter-spacing:-2px}.cap i{font-style:normal}
+.cap b{margin-left:auto;color:var(--ink)}
+.wrap{flex:1 1 0;min-height:0;display:grid;place-items:center}
+.bd{width:min(100%,calc(100dvh - 216px));aspect-ratio:1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));padding:3.18%;background:#0b111c url(tablero-ajedrez.jpg) center/100% 100%;border-radius:10px;box-shadow:0 0 24px #19c6ff44,0 10px 30px #000c}
+.sq{position:relative;display:grid;place-items:end center;padding:0;background:none;border-radius:4px}
+.sq.last{box-shadow:inset 0 0 0 100px #f5c54240,inset 0 0 0 2px #f5c542aa}
+.sq.sel{box-shadow:inset 0 0 0 100px #19c6ff55,inset 0 0 0 2px #fff}
+.sq.chk{background:radial-gradient(#ff2a2acc,#ff2a2a55 55%,transparent 75%)}
+.sq.to::after{content:"";position:absolute;inset:0;margin:auto;width:28%;height:28%;border-radius:50%;background:#fff;box-shadow:0 0 10px #19c6ff,0 0 4px #fff;opacity:.85;z-index:2}
+.sq.to.x::after{width:86%;height:86%;background:none;border:3px solid #ff4a4a;box-shadow:0 0 10px #ff4a4a}
+.pc{position:relative;z-index:1;display:block;width:92%;height:96%;margin-bottom:2%;background:center bottom/contain no-repeat;filter:drop-shadow(0 3px 3px #000d)}
+.cap i{display:inline-block;width:18px;height:24px;background:center bottom/contain no-repeat;margin-right:-3px}
+.bar{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.bar select{min-height:46px;border-radius:12px;background:var(--panel);border:2px solid #2a4a6e;color:var(--ink);font:600 16px Rubik;padding:0 8px}
+.promo{display:flex;gap:8px;justify-content:center}
+.promo button{width:62px;height:72px;border-radius:12px;border:2px solid #19c6ff88}
+</style>
+<div class="cap"><span id="capb"></span><b>Rival (negras)</b></div>
+<div class="wrap"><div class="bd" id="bd"></div></div>
+<div class="cap"><span id="capw"></span><b>Tú (blancas)</b></div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<div class="bar"><button class="btn" id="undo">Deshacer</button><select id="lvl" aria-label="Dificultad"><option value="2">Fácil</option><option value="3" selected>Normal</option><option value="4">Difícil</option></select><button class="btn" id="newg">Nueva</button></div>
+</main>
+<div class="ov" id="pro"><div><h2>Coronar peón</h2><div class="promo" id="promo"></div></div></div>
+<div class="ov" id="ov"><div><h2 id="ovt"></h2><div style="display:flex;gap:8px;justify-content:center"><button class="btn" id="look">Ver tablero</button><button class="btn" id="again" style="background:var(--gold);color:#2a1a00">Jugar otra vez</button></div></div></div>
+<div class="ov" id="entry"><div><h2>Entrada</h2><p style="margin:0;color:var(--dim)">Elige la entrada de esta partida</p><div class="ents" id="ents"></div><p id="entmsg"></p></div></div>
+<script>
+function sendToApp(d){d=Object.assign({source:'juegos'},d);const s=JSON.stringify(d);try{if(window.ReactNativeWebView)return window.ReactNativeWebView.postMessage(s)}catch(e){}try{if(window.AppBridge&&window.AppBridge.postMessage)return window.AppBridge.postMessage(s)}catch(e){}try{if(window.Android&&window.Android.postMessage)return window.Android.postMessage(s)}catch(e){}try{if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.app)return window.webkit.messageHandlers.app.postMessage(d)}catch(e){}try{if(window.parent!==window)window.parent.postMessage(d,'*')}catch(e){}}
+const GAME='ajedrez',PREMIO=1.9;
+const fmtN=n=>Math.round(n).toLocaleString('es');
+const Wallet=(()=>{const q=new URLSearchParams(location.search);
+const app=!!(window.ReactNativeWebView||window.AppBridge||window.Android||(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.app)||q.get('wallet')==='app');
+const KEY='demo-wallet';let bal=null,seq=0;const subs=[],pend={};
+const set=b=>{bal=Math.max(0,Math.round(+b||0));if(!app)try{localStorage.setItem(KEY,bal)}catch(e){}subs.forEach(f=>f(bal))};
+window.WalletReply=r=>{if(typeof r==='string')try{r=JSON.parse(r)}catch(e){return}if(!r)return;if(r.balance!=null)set(r.balance);const p=pend[r.id];if(p){delete pend[r.id];clearTimeout(p.t);p.ok(!!r.ok)}};
+window.setBalance=b=>set(b);
+const once=(type,id,amount,reason)=>new Promise(ok=>{pend[id]={ok,t:setTimeout(()=>{delete pend[id];ok(false)},15000)};sendToApp({type,id,game:GAME,amount,reason})});
+async function req(type,amount,reason,tries){
+if(!app){if(type==='wallet:debit'){if(amount>bal)return false;set(bal-amount)}else set(bal+amount);return true}
+const id=GAME+'-'+Date.now().toString(36)+'-'+(++seq);
+for(let k=0;k<tries;k++){if(await once(type,id,amount,reason))return true}return false}
+if(app){const b=q.get('balance');if(b!=null)set(b);sendToApp({type:'wallet:get',game:GAME})}
+else{let b=10000;try{const s=localStorage.getItem(KEY);if(s!=null)b=+s}catch(e){}set(b)}
+return{app,get balance(){return bal},on(f){subs.push(f);if(bal!=null)f(bal)},
+debit:(a,why)=>req('wallet:debit',a,why,1),credit:(a,why)=>req('wallet:credit',a,why,3)}})();
+const CFG=(()=>{const q=new URLSearchParams(location.search);return{entradas:(q.get('entradas')||'0,100,500,1000').split(',').map(Number).filter(n=>n>=0),premio:+(q.get('premio')||PREMIO)}})();
+let entry=0,ended=true;
+function walUI(){const e=document.getElementById('wal');if(!e)return;const b=Wallet.balance;
+e.innerHTML=`<span>Saldo <b>${b==null?'…':fmtN(b)}</b>${Wallet.app?'':' <em>DEMO</em>'}</span><span>${entry?`Entrada <b>${fmtN(entry)}</b> · Premio <b>${fmtN(Math.floor(entry*CFG.premio))}</b>`:'Partida gratis'}</span>`}
+Wallet.on(walUI);
+function askEntry(go){const ov=document.getElementById('entry'),m=document.getElementById('entmsg'),box=document.getElementById('ents');
+m.textContent=entry&&!ended?'Si empiezas otra partida, pierdes la entrada de esta.':'';
+box.innerHTML=CFG.entradas.map(v=>`<button data-v="${v}">${v?fmtN(v):'Gratis'}<small>${v?'Premio '+fmtN(Math.floor(v*CFG.premio)):'Sin premio'}</small></button>`).join('');
+ov.classList.add('on');let busy=false;
+box.onclick=async e=>{const b=e.target.closest('button');if(!b||busy)return;const v=+b.dataset.v;
+if(v>0){if(Wallet.balance!=null&&v>Wallet.balance){m.textContent='No tienes saldo suficiente para esa entrada';return}
+busy=true;m.textContent='Cobrando la entrada…';const ok=await Wallet.debit(v,'entrada');busy=false;
+if(!ok){m.textContent='No se pudo cobrar la entrada. Inténtalo otra vez.';return}}
+entry=v;ended=false;ov.classList.remove('on');document.querySelectorAll('.prize').forEach(p=>p.textContent='');walUI();sendToApp({type:'partida:inicio',game:GAME,entrada:v});go()}}
+async function payout(result){if(ended)return 0;ended=true;let amt=0;
+if(entry>0)amt=result==='win'?Math.floor(entry*CFG.premio):result==='draw'?entry:0;
+sendToApp({type:'partida:fin',game:GAME,resultado:result,entrada:entry,premio:amt});
+if(amt>0&&!(await Wallet.credit(amt,result==='win'?'premio':'devolucion'))){showPrize(-1);return 0}
+showPrize(amt);return amt}
+function showPrize(a){const box=document.querySelector('#ov>div');if(!box)return;let p=box.querySelector('.prize');
+if(!p){p=document.createElement('p');p.className='prize';box.querySelector('h2').after(p)}
+p.textContent=a<0?'No se pudo pagar el premio: avisa a soporte':a>0?`+${fmtN(a)} monedas`:entry?'Perdiste la entrada':''}
+{
+const $=id=>document.getElementById(id);
+const GL={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'},NM={K:'rey',Q:'reina',R:'torre',B:'alfil',N:'caballo',P:'peón'};
+const VAL={P:100,N:320,B:330,R:500,Q:900,K:0};
+const N8=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]],DG=[[-1,-1],[-1,1],[1,-1],[1,1]],OR=[[-1,0],[1,0],[0,-1],[0,1]],AL=DG.concat(OR);
+const rc=s=>[s>>3,s&7],sq=(r,c)=>r*8+c,on=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+const opp=c=>c==='w'?'b':'w';
+function init(){const b=Array(64).fill(null),back='RNBQKBNR';for(let c=0;c<8;c++){b[c]='b'+back[c];b[8+c]='bP';b[48+c]='wP';b[56+c]='w'+back[c]}return{b,t:'w',cr:{wK:1,wQ:1,bK:1,bQ:1},ep:-1}}
+function attacked(b,s,by){const[r,c]=rc(s);
+const pr=by==='w'?r+1:r-1;for(const dc of[-1,1])if(on(pr,c+dc)&&b[sq(pr,c+dc)]===by+'P')return true;
+for(const[dr,dc]of N8)if(on(r+dr,c+dc)&&b[sq(r+dr,c+dc)]===by+'N')return true;
+for(const[dr,dc]of AL)if(on(r+dr,c+dc)&&b[sq(r+dr,c+dc)]===by+'K')return true;
+for(const[dr,dc]of DG){let rr=r+dr,cc=c+dc;while(on(rr,cc)){const p=b[sq(rr,cc)];if(p){if(p===by+'B'||p===by+'Q')return true;break}rr+=dr;cc+=dc}}
+for(const[dr,dc]of OR){let rr=r+dr,cc=c+dc;while(on(rr,cc)){const p=b[sq(rr,cc)];if(p){if(p===by+'R'||p===by+'Q')return true;break}rr+=dr;cc+=dc}}
+return false}
+const kingSq=(b,c)=>b.indexOf(c+'K');
+const inCheck=(s,c)=>attacked(s.b,kingSq(s.b,c),opp(c));
+function pseudo(s){const b=s.b,me=s.t,ms=[];
+for(let f=0;f<64;f++){const p=b[f];if(!p||p[0]!==me)continue;const[r,c]=rc(f),k=p[1];
+const add=(to,x={})=>ms.push({f,to,...x});
+if(k==='P'){const d=me==='w'?-1:1,st=me==='w'?6:1,pr=me==='w'?0:7;
+const push=(to,x)=>{if((to>>3)===pr)for(const q of'QRBN')add(to,{...x,pr:q});else add(to,x)};
+if(on(r+d,c)&&!b[sq(r+d,c)]){push(sq(r+d,c));if(r===st&&!b[sq(r+2*d,c)])add(sq(r+2*d,c),{dbl:1})}
+for(const dc of[-1,1]){if(!on(r+d,c+dc))continue;const to=sq(r+d,c+dc);if(b[to]&&b[to][0]!==me)push(to);else if(to===s.ep)add(to,{ep:1})}}
+else if(k==='N'||k==='K'){for(const[dr,dc]of k==='N'?N8:AL){if(!on(r+dr,c+dc))continue;const to=sq(r+dr,c+dc);if(!b[to]||b[to][0]!==me)add(to)}
+if(k==='K'){const home=me==='w'?60:4,o=opp(me);
+if(f===home&&!attacked(b,f,o)){
+if(s.cr[me+'K']&&!b[f+1]&&!b[f+2]&&b[f+3]===me+'R'&&!attacked(b,f+1,o)&&!attacked(b,f+2,o))add(f+2,{cs:'K'});
+if(s.cr[me+'Q']&&!b[f-1]&&!b[f-2]&&!b[f-3]&&b[f-4]===me+'R'&&!attacked(b,f-1,o)&&!attacked(b,f-2,o))add(f-2,{cs:'Q'})}}}
+else{for(const[dr,dc]of k==='B'?DG:k==='R'?OR:AL){let rr=r+dr,cc=c+dc;while(on(rr,cc)){const to=sq(rr,cc);if(b[to]){if(b[to][0]!==me)add(to);break}add(to);rr+=dr;cc+=dc}}}}
+return ms}
+function make(s,m){const b=s.b.slice(),p=b[m.f],me=s.t,cr={...s.cr};
+m.cap=b[m.to]||(m.ep?opp(me)+'P':null);
+b[m.to]=m.pr?me+m.pr:p;b[m.f]=null;
+if(m.ep)b[m.to+(me==='w'?8:-8)]=null;
+if(m.cs==='K'){b[m.f+1]=b[m.f+3];b[m.f+3]=null}if(m.cs==='Q'){b[m.f-1]=b[m.f-4];b[m.f-4]=null}
+if(p[1]==='K'){cr[me+'K']=0;cr[me+'Q']=0}
+for(const[x,key]of[[56,'wQ'],[63,'wK'],[0,'bQ'],[7,'bK']])if(m.f===x||m.to===x)cr[key]=0;
+return{b,t:opp(me),cr,ep:m.dbl?(m.f+m.to)/2:-1}}
+const legal=s=>pseudo(s).filter(m=>!inCheck(make(s,m),s.t));
+function evalW(b){let sc=0;for(let i=0;i<64;i++){const p=b[i];if(!p)continue;const[r,c]=rc(i),k=p[1];let v=VAL[k];
+if(k==='P')v+=(p[0]==='w'?6-r:r-1)*8+((c===3||c===4)?10:0);
+else if(k==='N'||k==='B')v+=12-4*(Math.abs(3.5-r)+Math.abs(3.5-c));
+sc+=p[0]==='w'?v:-v}return sc}
+function search(s,d,a,bt){const ms=legal(s);
+if(!ms.length)return inCheck(s,s.t)?-99999-d:0;
+if(d===0){const e=evalW(s.b);return s.t==='w'?e:-e}
+ms.sort((x,y)=>(s.b[y.to]?VAL[s.b[y.to][1]]:0)-(s.b[x.to]?VAL[s.b[x.to][1]]:0));
+for(const m of ms){const v=-search(make(s,m),d-1,-bt,-a);if(v>a)a=v;if(a>=bt)break}return a}
+function best(s,d){const ms=legal(s);let bm=null,bv=-1e9;
+ms.sort(()=>Math.random()-.5);ms.sort((x,y)=>(s.b[y.to]?VAL[s.b[y.to][1]]:0)-(s.b[x.to]?VAL[s.b[x.to][1]]:0));
+for(const m of ms){const v=-search(make(s,m),d-1,-1e9,-bv);if(v>bv){bv=v;bm=m}}return bm}
+let S,hist,sel,last,busy,over,capd;
+const msg=t=>$('msg').textContent=t;
+function draw(){
+const tos=sel!=null?legal(S).filter(m=>m.f===sel):[];const chk=inCheck(S,S.t)?kingSq(S.b,S.t):-1;
+$('bd').innerHTML=S.b.map((p,i)=>{const[r,c]=rc(i);const t=tos.find(m=>m.to===i);
+const cls=['sq',(r+c)%2?'d':'l',last&&(last.f===i||last.to===i)?'last':'',sel===i?'sel':'',i===chk?'chk':'',t?'to':'',t&&(S.b[i]||t.ep)?'x':''].join(' ');
+return`<button class="${cls}" data-s="${i}" aria-label="${'abcdefgh'[c]}${8-r}${p?' '+NM[p[1]]+(p[0]==='w'?' blanco':' negro'):''}">${p?`<span class="pc" style="background-image:url(cz-${p}.webp)"></span>`:''}</button>`}).join('');
+$('capw').innerHTML=capd.w.map(k=>`<i style="background-image:url(cz-b${k}.webp)"></i>`).join('');$('capb').innerHTML=capd.b.map(k=>`<i style="background-image:url(cz-w${k}.webp)"></i>`).join('');
+$('undo').disabled=busy||hist.length<1}
+function status(){const ms=legal(S);
+if(!ms.length){over=true;const mate=inCheck(S,S.t);$('ovt').textContent=mate?(S.t==='b'?'¡Jaque mate! Ganaste':'Jaque mate. Ganó el rival'):'Tablas por ahogado';$('ov').classList.add('on');msg(mate?'Jaque mate':'Tablas');payout(mate?(S.t==='b'?'win':'lose'):'draw');return true}
+if(S.b.filter(Boolean).length===2){over=true;$('ovt').textContent='Tablas: solo quedan los reyes';$('ov').classList.add('on');payout('draw');return true}
+msg(inCheck(S,S.t)?(S.t==='w'?'¡Estás en jaque!':'Jaque al rival'):S.t==='w'?'Tu turno':'El rival piensa…');return false}
+function doMove(m){hist.push({S,last,capd:{w:[...capd.w],b:[...capd.b]}});const ns=make(S,m);if(m.cap)capd[S.t].push(m.cap[1]);S=ns;last=m;sel=null;draw()}
+function ai(){busy=true;draw();msg('El rival piensa…');
+setTimeout(()=>{const m=best(S,+$('lvl').value+0);if(m){doMove(m)}busy=false;draw();status()},60)}
+$('bd').onclick=e=>{const el=e.target.closest('.sq');if(!el||busy||over||S.t!=='w')return;const i=+el.dataset.s;
+if(sel!=null){const ms=legal(S).filter(m=>m.f===sel&&m.to===i);
+if(ms.length){if(ms.length>1){$('promo').innerHTML='QRBN'.split('').map(q=>`<button data-q="${q}" aria-label="${NM[q]}" style="background:#0b111c url(cz-w${q}.webp) center/70% auto no-repeat"></button>`).join('');$('pro').classList.add('on');
+$('promo').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;$('pro').classList.remove('on');doMove(ms.find(m=>m.pr===b.dataset.q));if(!status())ai()};return}
+doMove(ms[0]);if(!status())ai();return}}
+sel=S.b[i]&&S.b[i][0]==='w'&&sel!==i?i:null;draw()};
+$('undo').onclick=()=>{if(busy||!hist.length)return;if(entry>0){msg('En partidas con entrada no se puede deshacer');return}let h=hist.pop();if(S.t==='w'&&hist.length)h=hist.pop();S=h.S;last=h.last;capd=h.capd;sel=null;over=false;$('ov').classList.remove('on');draw();status()};
+function start(){S=init();hist=[];sel=null;last=null;busy=false;over=false;capd={w:[],b:[]};$('ov').classList.remove('on');draw();msg('Tú juegas con blancas: toca una pieza para moverla')}
+$("newg").onclick=()=>askEntry(start);$("again").onclick=()=>askEntry(start);$("look").onclick=()=>$("ov").classList.remove("on");
+start();askEntry(start);
+}
+</script>
+</body></html>

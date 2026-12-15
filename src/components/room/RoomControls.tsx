@@ -1,0 +1,160 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { IconButton, PressableScale, PulseRing } from '@/components/ui';
+import { colors, gradients, radius } from '@/theme';
+import type { ChatMessage } from '@/types';
+
+interface RoomControlsProps {
+  seated: boolean;
+  micOn: boolean;
+  cameraOn: boolean;
+  showCamera: boolean;
+  isMuted: boolean;
+  onSend: (text: string) => void;
+  onToggleMic: () => void;
+  onToggleCamera: () => void;
+  onSwitchCamera: () => void;
+  onExpressions: () => void;
+  onGift: () => void;
+  onMore: () => void;
+  onLeaveSeat: () => void;
+  unreadBadge?: number;
+  /** Mensaje al que se está respondiendo. */
+  replyTo?: ChatMessage | null;
+  onCancelReply?: () => void;
+}
+
+/** Barra inferior: chat, micrófono, cámara, expresiones, regalos y más. */
+export const RoomControls = ({
+  seated,
+  micOn,
+  cameraOn,
+  showCamera,
+  isMuted,
+  onSend,
+  onToggleMic,
+  onToggleCamera,
+  onSwitchCamera,
+  onExpressions,
+  onGift,
+  onMore,
+  onLeaveSeat,
+  unreadBadge,
+  replyTo,
+  onCancelReply,
+}: RoomControlsProps) => {
+  const [text, setText] = useState('');
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  // Al elegir "Responder", el cursor va directo a la caja de texto.
+  useEffect(() => {
+    if (replyTo) inputRef.current?.focus();
+  }, [replyTo]);
+
+  const submit = () => {
+    if (!text.trim()) return;
+    onSend(text);
+    setText('');
+  };
+
+  return (
+    <View>
+      {replyTo ? (
+        <View style={styles.replyBar}>
+          <Ionicons name="arrow-undo" size={16} color={colors.gold} />
+          <View style={styles.replyBody}>
+            <Text style={styles.replyName} numberOfLines={1}>
+              Respondiendo a {replyTo.user?.displayName ?? 'Sistema'}
+            </Text>
+            <Text style={styles.replyText} numberOfLines={1}>
+              {replyTo.text}
+            </Text>
+          </View>
+          <Pressable onPress={onCancelReply} hitSlop={10} accessibilityLabel="Cancelar respuesta">
+            <Ionicons name="close-circle" size={20} color={colors.textMuted} />
+          </Pressable>
+        </View>
+      ) : null}
+    <View style={styles.bar}>
+      <View style={styles.inputWrap}>
+        <TextInput
+          ref={inputRef}
+          value={text}
+          onChangeText={setText}
+          placeholder={replyTo ? `Responder a ${replyTo.user?.displayName ?? ''}…` : 'Di algo…'}
+          placeholderTextColor={colors.textMuted}
+          style={styles.input}
+          returnKeyType="send"
+          onSubmitEditing={submit}
+          maxLength={300}
+        />
+        <Pressable onPress={submit} hitSlop={8} accessibilityLabel="Enviar mensaje">
+          <Ionicons name="send" size={18} color={text.trim() ? colors.gold : colors.textMuted} />
+        </Pressable>
+      </View>
+      {seated ? (
+        <>
+          <IconButton
+            icon={isMuted ? 'mic-off-circle' : micOn ? 'mic' : 'mic-off'}
+            active={micOn}
+            color={isMuted ? colors.danger : colors.text}
+            label="Micrófono"
+            onPress={onToggleMic}
+          />
+          {showCamera ? <IconButton icon={cameraOn ? 'videocam' : 'videocam-off'} active={cameraOn} label="Cámara" onPress={onToggleCamera} /> : null}
+          {showCamera && cameraOn ? <IconButton icon="camera-reverse" label="Cambiar cámara" onPress={onSwitchCamera} /> : null}
+        </>
+      ) : null}
+      <IconButton icon="happy" label="Expresiones" onPress={onExpressions} />
+      <View style={styles.giftHolder}>
+        <PulseRing size={40} color={colors.gold} />
+        <PressableScale onPress={onGift} accessibilityRole="button" accessibilityLabel="Regalos" scaleTo={0.86} haptic="medium" style={styles.giftWrap}>
+          <LinearGradient colors={gradients.royal} style={styles.gift}>
+            <Ionicons name="gift" size={20} color="#fff" />
+          </LinearGradient>
+        </PressableScale>
+      </View>
+      <IconButton icon="ellipsis-horizontal" label="Más opciones" onPress={onMore} badge={unreadBadge} />
+      {seated ? <IconButton icon="arrow-down" label="Bajar del asiento" onPress={onLeaveSeat} /> : null}
+    </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  replyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 10,
+    marginTop: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(26,16,48,0.9)',
+    borderLeftWidth: 3,
+    borderLeftColor: colors.gold,
+  },
+  replyBody: { flex: 1, minWidth: 0 },
+  replyName: { color: colors.goldLight, fontSize: 12, fontWeight: '800' },
+  replyText: { color: colors.textSecondary, fontSize: 12 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 8 },
+  inputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    height: 40,
+  },
+  input: { flex: 1, minWidth: 0, color: colors.text, fontSize: 14, paddingVertical: 0, marginRight: 8 },
+  giftHolder: { width: 40, height: 40 },
+  giftWrap: { borderRadius: 20, overflow: 'hidden' },
+  gift: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+});

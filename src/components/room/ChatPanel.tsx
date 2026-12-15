@@ -1,0 +1,183 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { FadeIn, LevelBadge, VipBadge } from '@/components/ui';
+import { GIFTS } from '@/constants/catalog';
+import { useApp } from '@/store/appStore';
+import { colors, radius } from '@/theme';
+import type { ChatMessage, PublicUser } from '@/types';
+
+import { GiftIcon } from './GiftIcon';
+
+interface ChatPanelProps {
+  messages: ChatMessage[];
+  onUserPress: (user: PublicUser) => void;
+  onMessageLongPress: (message: ChatMessage) => void;
+  compact?: boolean;
+  /** Cristal más ligero (sala Reportes y ayuda). */
+  light?: boolean;
+  /** Para resaltar las respuestas dirigidas a mí. */
+  meId?: string;
+}
+
+/** Chat de la sala: texto, avisos de regalos, entradas, PK y moderación; con traducción. */
+export const ChatPanel = ({ messages, onUserPress, onMessageLongPress, compact, light, meId }: ChatPanelProps) => {
+  const hiddenIds = useApp((s) => s.hiddenIds);
+  const blockedIds = useApp((s) => s.blockedIds);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+
+  const visible = useMemo(
+    () => messages.filter((m) => !m.user || (!hiddenIds.includes(m.user.id) && !blockedIds.includes(m.user.id))),
+    [messages, hiddenIds, blockedIds],
+  );
+
+  useEffect(() => {
+    const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
+    return () => clearTimeout(t);
+  }, [visible.length]);
+
+  return (
+    <FlatList
+      ref={listRef}
+      data={visible}
+      keyExtractor={(m) => m.id}
+      style={styles.list}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      onScrollToIndexFailed={() => undefined}
+      renderItem={({ item }) => (
+        <FadeIn from={10}>
+          <ChatRow
+            message={item}
+            compact={compact}
+            light={light}
+            toMe={!!meId && item.replyTo?.userId === meId && item.user?.id !== meId}
+            onUserPress={onUserPress}
+            onLongPress={() => onMessageLongPress(item)}
+            onQuotePress={() => {
+              // Toca la cita para ir al mensaje original (si sigue en el chat).
+              const index = visible.findIndex((m) => m.id === item.replyTo?.id);
+              if (index >= 0) listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.3 });
+            }}
+          />
+        </FadeIn>
+      )}
+    />
+  );
+};
+
+const ChatRow = ({
+  message,
+  compact,
+  light,
+  toMe,
+  onUserPress,
+  onLongPress,
+  onQuotePress,
+}: {
+  message: ChatMessage;
+  compact?: boolean;
+  light?: boolean;
+  toMe?: boolean;
+  onUserPress: (u: PublicUser) => void;
+  onLongPress: () => void;
+  onQuotePress: () => void;
+}) => {
+  if (message.kind === 'system' || message.kind === 'moderation' || message.kind === 'pk') {
+    return (
+      <View style={[styles.bubble, styles.system, message.kind === 'moderation' && styles.moderation, message.kind === 'pk' && styles.pk]}>
+        <Text style={styles.systemText}>{message.text}</Text>
+      </View>
+    );
+  }
+
+  if (message.kind === 'join') {
+    return (
+      <View style={[styles.bubble, styles.join]}>
+        <Text style={styles.joinText}>{message.text}</Text>
+      </View>
+    );
+  }
+
+  const user = message.user;
+  return (
+    <Pressable
+      onLongPress={onLongPress}
+      delayLongPress={300}
+      accessibilityHint="Mantén pulsado para responder, traducir o reportar"
+      style={[styles.bubble, message.kind === 'gift' && styles.gift, compact && styles.compact, light && styles.light, toMe && styles.toMe]}
+    >
+      {message.replyTo ? (
+        <Pressable onPress={onQuotePress} style={styles.quote} accessibilityLabel={`Respuesta a ${message.replyTo.userName}: ${message.replyTo.text}`}>
+          <Text style={styles.quoteName} numberOfLines={1}>
+            ↩ {message.replyTo.userName}
+          </Text>
+          <Text style={styles.quoteText} numberOfLines={1}>
+            {message.replyTo.text}
+          </Text>
+        </Pressable>
+      ) : null}
+      <View style={styles.meta}>
+        {user ? (
+          <>
+            <LevelBadge level={user.level} />
+            <VipBadge tier={user.vipTier} />
+            <Text style={styles.name} onPress={() => onUserPress(user)}>
+              {user.displayName}:
+            </Text>
+          </>
+        ) : null}
+      </View>
+      {message.kind === 'gift' && message.giftId ? (
+        <View style={styles.giftRow}>
+          <GiftIcon gift={{ id: message.giftId, emoji: GIFTS.find((g) => g.id === message.giftId)?.emoji ?? '🎁' }} size={26} />
+          <Text style={[styles.text, styles.giftText, { flexShrink: 1 }]}>{message.text}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.text, message.kind === 'gift' && styles.giftText]}>{message.text}</Text>
+      )}
+      {message.translatedText ? <Text style={styles.translated}>🌐 {message.translatedText}</Text> : null}
+    </Pressable>
+  );
+};
+
+const styles = StyleSheet.create({
+  quote: {
+    borderLeftWidth: 3,
+    borderLeftColor: colors.gold,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 6,
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    marginBottom: 4,
+    maxWidth: 240,
+  },
+  quoteName: { color: colors.goldLight, fontSize: 11, fontWeight: '800' },
+  quoteText: { color: colors.textSecondary, fontSize: 12 },
+  toMe: { borderWidth: 1, borderColor: colors.gold },
+  list: { flexGrow: 0, flexShrink: 1 },
+  content: { paddingHorizontal: 10, paddingVertical: 6, gap: 5 },
+  bubble: {
+    alignSelf: 'flex-start',
+    maxWidth: '88%',
+    backgroundColor: 'rgba(0,0,0,0.38)',
+    borderRadius: radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  compact: { backgroundColor: 'rgba(0,0,0,0.28)' },
+  light: { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
+  name: { color: colors.purpleLight, fontWeight: '800', fontSize: 13 },
+  text: { color: colors.text, fontSize: 14, marginTop: 2 },
+  translated: { color: colors.info, fontSize: 13, marginTop: 3, fontStyle: 'italic' },
+  gift: { backgroundColor: 'rgba(245,197,66,0.18)', borderWidth: 1, borderColor: colors.glassGoldBorder },
+  giftText: { color: colors.goldLight, fontWeight: '700' },
+  giftRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  system: { backgroundColor: 'rgba(139,92,246,0.25)' },
+  moderation: { backgroundColor: 'rgba(239,68,68,0.25)' },
+  pk: { backgroundColor: 'rgba(244,63,94,0.3)' },
+  systemText: { color: colors.text, fontSize: 12, fontWeight: '600' },
+  join: { backgroundColor: 'rgba(245,197,66,0.12)' },
+  joinText: { color: colors.goldLight, fontSize: 12, fontWeight: '600' },
+});

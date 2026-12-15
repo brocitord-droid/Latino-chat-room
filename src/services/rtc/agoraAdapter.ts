@@ -1,0 +1,234 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { env } from '@/config/env';
+import type { ConnectionState, RtcEventMap, RtcJoinOptions, RtcRole } from '@/types';
+import type { TypedEmitter } from '@/utils/emitter';
+
+import type { RtcAdapter, UidResolver } from './adapter';
+import { fetchRtcToken } from './tokenService';
+
+/**
+ * Adaptador para Agora RTC (react-native-agora v4.x).
+ * Instalación: `npx expo install react-native-agora` + development build (no funciona en Expo Go).
+ * Si el paquete no está instalado, metro.config.js lo resuelve como módulo vacío
+ * y `isAgoraAvailable()` devuelve false → rtcService cae a modo mock.
+ */
+
+// Constantes numéricas del SDK (evita depender de los enums cuando el paquete no existe).
+const CHANNEL_PROFILE_LIVE_BROADCASTING = 1;
+const CLIENT_ROLE_BROADCASTER = 1;
+const CLIENT_ROLE_AUDIENCE = 2;
+const AUDIO_SCENARIO_CHATROOM = 5;
+
+const CONNECTION_STATES: Record<number, ConnectionState> = {
+  1: 'disconnected',
+  2: 'connecting',
+  3: 'connected',
+  4: 'reconnecting',
+  5: 'failed',
+};
+
+const QUALITY: Record<number, RtcEventMap['networkStats']['quality']> = {
+  0: 'unknown',
+  1: 'excellent',
+  2: 'good',
+  3: 'poor',
+  4: 'poor',
+  5: 'bad',
+  6: 'bad',
+};
+
+const loadSdk = (): any => {
+  try {
+    return require('react-native-agora');
+  } catch {
+    return {};
+  }
+};
+
+export const isAgoraAvailable = (): boolean => {
+  const sdk = loadSdk();
+  return typeof sdk?.createAgoraRtcEngine === 'function' && env.agoraAppId.length > 0;
+};
+
+export class AgoraRtcAdapter implements RtcAdapter {
+  readonly provider = 'agora' as const;
+
+  private engine: any = null;
+  private events: TypedEmitter<RtcEventMap> | null = null;
+  private options: RtcJoinOptions | null = null;
+  private localUidNumeric = 0;
+  private lastStats: RtcEventMap['networkStats'] = {
+    rttMs: 0, uplinkLossRate: 0, downlinkLossRate: 0, quality: 'unknown', sendKbps: 0, recvKbps: 0,
+  };
+
+  constructor(private readonly resolveUid: UidResolver, private readonly getAccessToken: () => string | null) {}
+
+  /** Expone el motor para RtcVideoView (RtcSurfaceView usa el motor global). */
+  getEngine(): any {
+    return this.engine;
+  }
+
+  async init(events: TypedEmitter<RtcEventMap>): Promise<void> {
+    const sdk = loadSdk();
+    this.events = events;
+    this.engine = sdk.createAgoraRtcEngine();
+    this.engine.initialize({
+      appId: env.agoraAppId,
+      channelProfile: CHANNEL_PROFILE_LIVE_BROADCASTING,
+      audioScenario: AUDIO_SCENARIO_CHATROOM,
+    });
+    this.engine.registerEventHandler({
+      onJoinChannelSuccess: () => events.emit('connectionState', 'connected'),
+      onConnectionStateChanged: (_c: unknown, state: number) =>
+        events.emit('connectionState', CONNECTION_STATES[state] ?? 'connecting'),
+      onUserJoined: (_c: unknown, remoteUid: number) => events.emit('remoteJoined', this.resolveUid(remoteUid)),
+      onUserOffline: (_c: unknown, remoteUid: number) => events.emit('remoteLeft', this.resolveUid(remoteUid)),
+      onAudioVolumeIndication: (_c: unknown, speakers: { uid: number; volume: number }[]) => {
+        events.emit(
+          'volumes',
+          speakers.map((s) => ({
+            uid: s.uid === 0 ? (this.options?.uid ?? '') : this.resolveUid(s.uid),
+            volume: Math.min(1, (s.volume ?? 0) / 255),
+          })),
+        );
+      },
+      onRtcStats: (_c: unknown, stats: any) => {
+        this.lastStats = {
+          ...this.lastStats,
+          rttMs: stats?.lastmileDelay ?? stats?.gatewayRtt ?? 0,
+          sendKbps: stats?.txKBitRate ?? 0,
+          recvKbps: stats?.rxKBitRate ?? 0,
+          uplinkLossRate: (stats?.txPacketLossRate ?? 0) / 100,
+          downlinkLossRate: (stats?.rxPacketLossRate ?? 0) / 100,
+        };
+        events.emit('networkStats', this.lastStats);
+      },
+      onNetworkQuality: (_c: unknown, remoteUid: number, txQuality: number) => {
+        if (remoteUid === 0) {
+          this.lastStats = { ...this.lastStats, quality: QUALITY[txQuality] ?? 'unknown' };
+        }
+      },
+      onAudioMixingPositionChanged: (positionMs: number) =>
+        events.emit('musicProgress', { positionSec: positionMs / 1000, durationSec: this.engine?.getAudioMixingDuration?.() / 1000 || 0 }),
+      onAudioMixingFinished: () => events.emit('musicEnded', undefined),
+      onError: (err: number, msg: string) => events.emit('error', `Agora ${err}: ${msg}`),
+    });
+    this.engine.enableAudio();
+    this.engine.enableAudioVolumeIndication(250, 3, true);
+  }
+
+  async join(options: RtcJoinOptions): Promise<void> {
+    if (!this.engine) throw new Error('Agora no inicializado');
+    this.options = options;
+    this.localUidNumeric = options.numericUid;
+    if (options.mode !== 'multi_audio') {
+      this.engine.enableVideo();
+    }
+    const token =
+      options.token ??
+      (await fetchRtcToken(
+        env.agoraTokenUrl,
+        { channel: options.channelId, uid: options.numericUid, role: options.role === 'broadcaster' ? 'publisher' : 'subscriber' },
+        this.getAccessToken(),
+      )) ??
+      '';
+    this.events?.emit('connectionState', 'connecting');
+    this.engine.joinChannel(token, options.channelId, options.numericUid, {
+      clientRoleType: options.role === 'broadcaster' ? CLIENT_ROLE_BROADCASTER : CLIENT_ROLE_AUDIENCE,
+      publishMicrophoneTrack: false,
+      publishCameraTrack: false,
+      autoSubscribeAudio: true,
+      autoSubscribeVideo: options.mode !== 'multi_audio',
+    });
+  }
+
+  async leave(): Promise<void> {
+    this.engine?.leaveChannel();
+    this.engine?.stopPreview?.();
+    this.options = null;
+  }
+
+  async setRole(role: RtcRole): Promise<void> {
+    this.engine?.setClientRole(role === 'broadcaster' ? CLIENT_ROLE_BROADCASTER : CLIENT_ROLE_AUDIENCE);
+  }
+
+  async enableMic(enabled: boolean): Promise<void> {
+    this.engine?.enableLocalAudio(enabled);
+    this.engine?.muteLocalAudioStream(!enabled);
+    this.engine?.updateChannelMediaOptions({ publishMicrophoneTrack: enabled });
+  }
+
+  async enableCamera(enabled: boolean): Promise<void> {
+    if (!this.engine) return;
+    if (enabled) {
+      this.engine.enableVideo();
+      this.engine.startPreview();
+    } else {
+      this.engine.stopPreview();
+    }
+    this.engine.enableLocalVideo(enabled);
+    this.engine.updateChannelMediaOptions({ publishCameraTrack: enabled });
+  }
+
+  async switchCamera(): Promise<void> {
+    this.engine?.switchCamera();
+  }
+
+  async muteRemoteAudio(uid: string, muted: boolean): Promise<void> {
+    const numeric = Number(uid);
+    if (Number.isFinite(numeric)) this.engine?.muteRemoteAudioStream(numeric, muted);
+  }
+
+  async startScreenShare(): Promise<void> {
+    if (!this.engine) return;
+    this.engine.startScreenCapture({ captureAudio: true, captureVideo: true });
+    this.engine.updateChannelMediaOptions({ publishScreenCaptureVideo: true, publishScreenCaptureAudio: true, publishCameraTrack: false });
+  }
+
+  async stopScreenShare(): Promise<void> {
+    this.engine?.stopScreenCapture();
+    this.engine?.updateChannelMediaOptions({ publishScreenCaptureVideo: false, publishScreenCaptureAudio: false });
+  }
+
+  async startPkRelay(opponentChannelId: string, _opponentHostUid: string): Promise<void> {
+    if (!this.engine || !this.options) return;
+    const destToken =
+      (await fetchRtcToken(env.agoraTokenUrl, { channel: opponentChannelId, uid: this.localUidNumeric, role: 'publisher' }, this.getAccessToken())) ?? '';
+    this.engine.startOrUpdateChannelMediaRelay({
+      srcInfo: { channelName: this.options.channelId, uid: 0, token: this.options.token ?? '' },
+      destInfos: [{ channelName: opponentChannelId, uid: this.localUidNumeric, token: destToken }],
+      destCount: 1,
+    });
+  }
+
+  async stopPkRelay(): Promise<void> {
+    this.engine?.stopChannelMediaRelay();
+  }
+
+  async playMusic(url: string): Promise<void> {
+    this.engine?.startAudioMixing(url, false, 1, 0);
+  }
+
+  async pauseMusic(): Promise<void> {
+    this.engine?.pauseAudioMixing();
+  }
+
+  async resumeMusic(): Promise<void> {
+    this.engine?.resumeAudioMixing();
+  }
+
+  async stopMusic(): Promise<void> {
+    this.engine?.stopAudioMixing();
+  }
+
+  async setMusicVolume(volume: number): Promise<void> {
+    this.engine?.adjustAudioMixingVolume(Math.round(volume * 100));
+  }
+
+  async destroy(): Promise<void> {
+    await this.leave();
+    this.engine?.unregisterEventHandler?.({});
+    this.engine?.release();
+    this.engine = null;
+  }
+}
