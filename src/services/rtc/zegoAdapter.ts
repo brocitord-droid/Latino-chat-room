@@ -156,6 +156,10 @@ export class ZegoRtcAdapter implements RtcAdapter {
     this.engine?.enableCamera(enabled);
   }
 
+  async setBeauty(_level: number): Promise<void> {
+    // ZEGO: el filtro de belleza requiere su módulo Effects (no incluido).
+  }
+
   async switchCamera(): Promise<void> {
     this.frontCamera = !this.frontCamera;
     this.engine?.useFrontCamera(this.frontCamera);

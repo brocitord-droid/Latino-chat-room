@@ -174,6 +174,26 @@ export class AgoraRtcAdapter implements RtcAdapter {
     this.engine?.switchCamera();
   }
 
+  /** Belleza nativa de Agora: suaviza la piel, aclara un poco y mejora la luz baja. */
+  async setBeauty(level: number): Promise<void> {
+    if (!this.engine) return;
+    const on = level > 0;
+    const k = Math.min(3, Math.max(0, level)) / 3;
+    try {
+      this.engine.setBeautyEffectOptions?.(on, {
+        lighteningContrastLevel: 1,
+        lighteningLevel: 0.25 + 0.35 * k,
+        smoothnessLevel: 0.35 + 0.55 * k,
+        rednessLevel: 0.05 + 0.15 * k,
+        sharpnessLevel: 0.25,
+      });
+      this.engine.setLowlightEnhanceOptions?.(on, { mode: 0, level: 0 });
+      this.engine.setVideoDenoiserOptions?.(on, { mode: 0, level: 0 });
+    } catch {
+      // Si el teléfono no admite la extensión de belleza, la cámara sigue normal.
+    }
+  }
+
   async muteRemoteAudio(uid: string, muted: boolean): Promise<void> {
     const numeric = Number(uid);
     if (Number.isFinite(numeric)) this.engine?.muteRemoteAudioStream(numeric, muted);

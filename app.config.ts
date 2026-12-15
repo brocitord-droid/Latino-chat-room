@@ -83,6 +83,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       { photosPermission: PHOTOS_TEXT, cameraPermission: CAMERA_TEXT, microphonePermission: MIC_TEXT },
     ],
     ['expo-notifications', { color: '#F5C542' }],
+    // Imagen en imagen (PiP) en Android.
+    './plugins/withPip.js',
   ],
   extra: {
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',

@@ -14,6 +14,8 @@ export interface RtcAdapter {
   enableMic(enabled: boolean): Promise<void>;
   enableCamera(enabled: boolean): Promise<void>;
   switchCamera(): Promise<void>;
+  /** Filtro de belleza de la cámara: 0 = apagado, 1 suave, 2 medio, 3 fuerte (piel limpia, más luz). */
+  setBeauty(level: number): Promise<void>;
   muteRemoteAudio(uid: string, muted: boolean): Promise<void>;
   startScreenShare(): Promise<void>;
   stopScreenShare(): Promise<void>;

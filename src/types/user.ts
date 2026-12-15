@@ -99,4 +99,6 @@ export interface AppSettings {
   allowDirectMessages: 'everyone' | 'friends' | 'nobody';
   hideOnlineStatus: boolean;
   lowDataMode: boolean;
+  /** Filtro de belleza de la cámara: 0 apagado, 1 suave, 2 medio, 3 fuerte. */
+  beautyLevel?: number;
 }

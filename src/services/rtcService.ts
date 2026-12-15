@@ -155,7 +155,19 @@ class RtcService {
   async setCamera(enabled: boolean): Promise<void> {
     if (enabled && this.state.role !== 'broadcaster') await this.setBroadcaster(true);
     await this.adapter.enableCamera(enabled);
+    // Al encender la cámara se aplica el filtro de belleza elegido (por defecto, piel limpia "medio").
+    if (enabled) await this.adapter.setBeauty(this.beautyLevel).catch(() => undefined);
     this.patch({ cameraOn: enabled });
+  }
+
+  private beautyLevel = 2;
+  /** Filtro de belleza (0–3). Se guarda y se vuelve a aplicar al encender la cámara. */
+  async setBeauty(level: number): Promise<void> {
+    this.beautyLevel = level;
+    await this.adapter.setBeauty(level);
+  }
+  getBeauty(): number {
+    return this.beautyLevel;
   }
 
   async switchCamera(): Promise<void> {

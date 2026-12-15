@@ -5,6 +5,8 @@ import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'r
 import { activeSeatTheme } from '@/constants/seatImages';
 import { useApp } from '@/store/appStore';
 import { colors, radius } from '@/theme';
+import { SEAT_STICKERS } from '@/constants/catalog';
+import { AnimatedSticker } from './AnimatedSticker';
 import { HIDDEN_AVATAR } from '@/utils';
 import type { Seat, SeatThemeState } from '@/types';
 
@@ -61,6 +63,10 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
                 <Text style={styles.emptyText}>{seat.isLocked ? 'Bloqueado' : 'Unirse'}</Text>
               </View>
             )}
+            {user && seat.stickerId ? (() => {
+              const st = SEAT_STICKERS.find((x) => x.id === seat.stickerId);
+              return st ? <AnimatedSticker key={`${seat.stickerExpiresAt}`} sticker={st} size={tileWidth} frame={{ w: tileWidth, h: tileHeight }} /> : null;
+            })() : null}
             {user ? (
               <View style={styles.label}>
                 {seat.isMuted || !seat.micOn ? <Ionicons name="mic-off" size={11} color={colors.danger} /> : <Ionicons name="mic" size={11} color={colors.gold} />}

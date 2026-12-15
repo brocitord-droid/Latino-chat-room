@@ -28,6 +28,9 @@ import { SeatGrid } from '@/components/room/SeatGrid';
 import { RoomVideoPlayer } from '@/components/room/RoomVideoPlayer';
 import { VideoPickerSheet } from '@/components/room/VideoPickerSheet';
 import { useRoomVideo } from '@/hooks/useRoomVideo';
+import { rtcService } from '@/services/rtcService';
+import { updateSettings, useApp } from '@/store/appStore';
+import { enterPip, pipSupported, usePipMode } from '@/hooks/usePipMode';
 import { SeatThemeSheet } from '@/components/room/SeatThemePicker';
 import { UserActionSheet } from '@/components/room/UserActionSheet';
 import { Button, EmptyState, PressableScale, Screen, showToast } from '@/components/ui';
@@ -66,6 +69,13 @@ export default function RoomScreen() {
     if (count) void actions.applyVideoMode(count, text);
   });
 
+  // Imagen en imagen (Android): al salir al inicio, la sala sigue en una ventana flotante.
+  const pip = usePipMode(state.status === 'ready', roomVideo ? [16, 10] : state.room?.mode === 'multi_camera' ? [3, 4] : [9, 16]);
+  // Filtro de belleza de la cámara (piel limpia): se guarda en Ajustes y se aplica al encender la cámara.
+  const beautyLevel = useApp((s) => s.settings.beautyLevel ?? 2);
+  useEffect(() => {
+    void rtcService.setBeauty(beautyLevel);
+  }, [beautyLevel]);
   const [sheet, setSheet] = useState<SheetName>(null);
   const [selectedUser, setSelectedUser] = useState<PublicUser | null>(null);
   const [selectedSeat, setSelectedSeat] = useState<Seat | null>(null);
@@ -218,6 +228,7 @@ export default function RoomScreen() {
 
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {pip ? null : (
           <RoomHeader
             room={room}
             memberCount={state.members.length}
@@ -227,6 +238,7 @@ export default function RoomScreen() {
             onDonorsPress={() => setSheet('donors')}
             onClose={leave}
           />
+          )}
           <ConnectionBanner channelStatus={channelStatus} rtcState={rtc.connectionState} />
           {rtc.fallbackReason ? <Text style={styles.mockNote}>Modo mock RTC · {rtc.fallbackReason}</Text> : null}
           <PkBar pk={state.pk} host={room.host} />
@@ -264,7 +276,7 @@ export default function RoomScreen() {
           ) : null}
 
           {room.mode === 'multi_audio' && roomVideo ? <RoomVideoPlayer roomId={room.id} video={roomVideo} canControl={canModerate} /> : null}
-          {room.mode === 'multi_audio' ? (
+          {room.mode === 'multi_audio' && !(pip && roomVideo) ? (
             <SeatGrid compact={gameOpen} dense={!!roomVideo} seatTheme={room.seatTheme} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} />
           ) : room.mode === 'multi_camera' ? (
             <CameraGrid compact={gameOpen} seatTheme={room.seatTheme} roomId={room.id} seats={seats} meId={me.id} volumes={volumes} hostId={room.host.id} onSeatPress={onSeatPress} />
@@ -292,10 +304,12 @@ export default function RoomScreen() {
             />
           ) : null}
 
+          {pip ? null : (
           <View style={[styles.chat, isVertical && styles.chatVertical, gameOpen && styles.chatWithGame]}>
             <ChatPanel messages={state.messages} onUserPress={openUser} onMessageLongPress={onMessageLongPress} compact={isVertical} light={isReports} meId={me.id} />
           </View>
-          {isReports ? (
+          )}
+          {isReports && !pip ? (
             <PressableScale style={styles.reportBtn} onPress={() => setSheet('helpReport')} accessibilityRole="button" accessibilityLabel="Dejar un reporte">
               <LinearGradient colors={['#FFE08A', '#F5C542', '#C8901E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.reportBtnInner}>
                 <Ionicons name="document-text" size={18} color="#2A1A00" />
@@ -304,6 +318,7 @@ export default function RoomScreen() {
             </PressableScale>
           ) : null}
 
+          {pip ? null : (
           <RoomControls
             seated={!!mySeat}
             micOn={micOn}
@@ -343,6 +358,7 @@ export default function RoomScreen() {
             onLeaveSeat={() => void actions.leaveSeat()}
             unreadBadge={isHost && state.screenShare.status === 'requested' ? 1 : undefined}
           />
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
 
@@ -458,6 +474,22 @@ export default function RoomScreen() {
             onPress: () => setTimeout(() => setSheet('games'), 250),
           },
           { icon: 'logo-youtube', title: 'Video', tone: 'red', section: 'fun', badge: roomVideo ? 'ON' : undefined, badgeOn: true, subtitle: 'Pon un video de YouTube para todos', hidden: !(room.mode === 'multi_audio' && canModerate), onPress: () => setTimeout(() => setSheet('video'), 250) },
+          {
+            icon: 'sparkles',
+            title: 'Belleza',
+            tone: 'pink',
+            section: 'fun',
+            badge: ['OFF', 'BAJO', 'MEDIO', 'ALTO'][beautyLevel] ?? 'MEDIO',
+            badgeOn: beautyLevel > 0,
+            subtitle: 'Filtro de cámara para piel limpia (toca para cambiar)',
+            hidden: room.mode === 'multi_audio',
+            onPress: () => {
+              const next = (beautyLevel + 1) % 4;
+              updateSettings({ beautyLevel: next });
+              showToast(next ? `Filtro de belleza: ${['', 'bajo', 'medio', 'alto'][next]} ✨` : 'Filtro de belleza apagado', 'info');
+            },
+          },
+          { icon: 'albums', title: 'PiP', tone: 'teal', section: 'room', subtitle: 'Ver la sala en una ventana flotante fuera de la app', hidden: !pipSupported(), onPress: () => setTimeout(() => { if (!enterPip()) showToast('Tu teléfono no permite ventana flotante (PiP).', 'error'); }, 300) },
           { icon: 'flash', title: 'PK', tone: 'orange', section: 'fun', badge: state.pk.phase === 'idle' ? undefined : 'EN VIVO', badgeOn: true, subtitle: 'Enfrenta a otra sala', onPress: () => setTimeout(() => setSheet('pk'), 250) },
           { icon: 'musical-notes', title: 'Música', tone: 'pink', section: 'fun', subtitle: djUser ? `DJ: ${djUser.displayName}` : 'Pon música para todos', onPress: () => setTimeout(() => setSheet('dj'), 250) },
           {

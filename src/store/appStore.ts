@@ -60,6 +60,7 @@ const initialState: AppState = {
     allowDirectMessages: 'everyone',
     hideOnlineStatus: false,
     lowDataMode: false,
+    beautyLevel: 2,
   },
   blockedIds: [],
   hiddenIds: [],

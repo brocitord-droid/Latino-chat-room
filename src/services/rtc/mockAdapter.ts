@@ -60,6 +60,8 @@ export class MockRtcAdapter implements RtcAdapter {
 
   async switchCamera(): Promise<void> {}
 
+  async setBeauty(_level: number): Promise<void> {}
+
   async muteRemoteAudio(_uid: string, _muted: boolean): Promise<void> {}
 
   async startScreenShare(): Promise<void> {
