@@ -2412,3 +2412,91 @@ begin
 end $$;
 revoke all on function public.room_video_rgb(uuid, boolean) from public, anon;
 grant execute on function public.room_video_rgb(uuid, boolean) to authenticated;
+-- 14. Salas privadas con contraseña de 6 dígitos (la pone el anfitrión).
+create table if not exists public.room_secrets (
+  room_id    uuid primary key references public.rooms (id) on delete cascade,
+  code_hash  text not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.room_secrets enable row level security;
+-- Sin políticas: nadie la lee directamente, solo las funciones de abajo.
+
+create table if not exists public.room_access (
+  room_id    uuid not null references public.rooms (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  granted_at timestamptz not null default now(),
+  primary key (room_id, user_id)
+);
+alter table public.room_access enable row level security;
+
+create table if not exists public.room_pass_attempts (
+  room_id uuid not null,
+  user_id uuid not null,
+  at      timestamptz not null default now()
+);
+alter table public.room_pass_attempts enable row level security;
+create index if not exists room_pass_attempts_idx on public.room_pass_attempts (user_id, room_id, at);
+
+create or replace function public.room_set_password(p_room_id uuid, p_code text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if not public.is_room_host(p_room_id) then raise exception 'only_host'; end if;
+  if p_code is null or p_code = '' then
+    delete from public.room_secrets where room_id = p_room_id;
+    delete from public.room_access where room_id = p_room_id;
+    update public.rooms set is_locked = false where id = p_room_id;
+    return;
+  end if;
+  if p_code !~ '^[0-9]{6}$' then raise exception 'invalid_code'; end if;
+  insert into public.room_secrets (room_id, code_hash, updated_at)
+  values (p_room_id, crypt(p_code, gen_salt('bf')), now())
+  on conflict (room_id) do update set code_hash = excluded.code_hash, updated_at = now();
+  -- Al cambiar la contraseña, los que habían entrado tienen que volver a escribirla.
+  delete from public.room_access where room_id = p_room_id;
+  update public.rooms set is_locked = true where id = p_room_id;
+end $$;
+
+-- ¿Puedo entrar? Sí si no es privada, si soy anfitrión/moderador, del equipo, o ya puse la contraseña.
+create or replace function public.room_can_enter(p_room_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select not r.is_locked from public.rooms r where r.id = p_room_id), true)
+      or public.is_room_staff(p_room_id)
+      or exists (select 1 from public.profiles p where p.id = auth.uid() and p.team_role in ('owner', 'admin'))
+      or exists (select 1 from public.room_access a where a.room_id = p_room_id and a.user_id = auth.uid());
+$$;
+
+create or replace function public.room_enter_password(p_room_id uuid, p_code text)
+returns boolean language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_hash text;
+  v_recent int;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  select count(*) into v_recent from public.room_pass_attempts
+   where user_id = auth.uid() and room_id = p_room_id and at > now() - interval '5 minutes';
+  if v_recent >= 5 then raise exception 'too_many_attempts'; end if;
+  select code_hash into v_hash from public.room_secrets where room_id = p_room_id;
+  if v_hash is null then return true; end if;
+  if crypt(coalesce(p_code, ''), v_hash) = v_hash then
+    insert into public.room_access (room_id, user_id) values (p_room_id, auth.uid()) on conflict do nothing;
+    return true;
+  end if;
+  insert into public.room_pass_attempts (room_id, user_id) values (p_room_id, auth.uid());
+  return false;
+end $$;
+
+revoke all on function public.room_set_password(uuid, text) from public, anon;
+revoke all on function public.room_can_enter(uuid) from public, anon;
+revoke all on function public.room_enter_password(uuid, text) from public, anon;
+grant execute on function public.room_set_password(uuid, text) to authenticated;
+grant execute on function public.room_can_enter(uuid) to authenticated;
+grant execute on function public.room_enter_password(uuid, text) to authenticated;
+
+-- 15. Marcos de multi-cámara (tienda): ref_id 'cam-*' se guarda en profiles.camera_frame_id.
+alter table public.profiles add column if not exists camera_frame_id text;
+insert into public.store_items (id, name, kind, ref_id, price_coins, duration_days, emoji) values
+  ('s-camframe-celestial', 'Cámara Celestial', 'frame', 'cam-celestial', 6000, 30, '🔮'),
+  ('s-camframe-royal', 'Cámara Real Latino', 'frame', 'cam-royal', 12000, 30, '👑'),
+  ('s-camframe-gold-star', 'Cámara Estrella Dorada', 'frame', 'cam-gold-star', 8000, 30, '⭐')
+on conflict (id) do nothing;

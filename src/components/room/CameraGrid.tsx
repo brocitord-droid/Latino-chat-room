@@ -7,6 +7,7 @@ import { useApp } from '@/store/appStore';
 import { colors, radius } from '@/theme';
 import { SEAT_STICKERS } from '@/constants/catalog';
 import { AnimatedSticker } from './AnimatedSticker';
+import { cameraFrameImage } from '@/constants/cameraFrames';
 import { HIDDEN_AVATAR } from '@/utils';
 import type { Seat, SeatThemeState } from '@/types';
 
@@ -19,6 +20,9 @@ interface CameraGridProps {
   volumes: Record<string, number>;
   hostId: string;
   onSeatPress: (seat: Seat) => void;
+  onSeatLongPress?: (seat: Seat) => void;
+  /** Girar la cámara (botón en tu propio recuadro). */
+  onFlipCamera?: () => void;
   /** Modo compacto (hay un juego abierto): una sola fila de 4 cámaras. */
   compact?: boolean;
   /** Tema de asientos de la sala (comprado por el anfitrión). */
@@ -26,7 +30,7 @@ interface CameraGridProps {
 }
 
 /** Cuadrícula multi-cámara: 1×4, 2×4, 3×4 o 3×5 (filas × columnas). */
-export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onSeatPress, compact, seatTheme }: CameraGridProps) => {
+export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onSeatPress, onSeatLongPress, onFlipCamera, compact, seatTheme }: CameraGridProps) => {
   const theme = activeSeatTheme(seatTheme);
   const seats = compact ? allSeats.slice(0, 4) : allSeats;
   const { width } = useWindowDimensions();
@@ -49,6 +53,8 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
           <Pressable
             key={seat.index}
             onPress={() => onSeatPress(seat)}
+            onLongPress={onSeatLongPress ? () => onSeatLongPress(seat) : undefined}
+            delayLongPress={450}
             style={[styles.tile, { width: tileWidth, height: tileHeight }, speaking && styles.speaking]}
             accessibilityRole="button"
             accessibilityLabel={user ? `Cámara de ${user.displayName}` : `Espacio ${seat.index + 1} libre`}
@@ -63,6 +69,14 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
                 <Text style={styles.emptyText}>{seat.isLocked ? 'Bloqueado' : 'Unirse'}</Text>
               </View>
             )}
+            {user && !hidden && cameraFrameImage(user.cameraFrameId) ? (
+              <Image source={cameraFrameImage(user.cameraFrameId)!} style={styles.camFrame} resizeMode="stretch" pointerEvents="none" />
+            ) : null}
+            {user && user.id === meId && seat.cameraOn && onFlipCamera ? (
+              <Pressable onPress={onFlipCamera} hitSlop={8} style={styles.flip} accessibilityRole="button" accessibilityLabel="Girar la cámara">
+                <Ionicons name="camera-reverse" size={17} color="#fff" />
+              </Pressable>
+            ) : null}
             {user && seat.stickerId ? (() => {
               const st = SEAT_STICKERS.find((x) => x.id === seat.stickerId);
               return st ? <AnimatedSticker key={`${seat.stickerExpiresAt}`} sticker={st} size={tileWidth} frame={{ w: tileWidth, h: tileHeight }} /> : null;
@@ -87,9 +101,12 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingTop: 6 },
   tile: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.glassBorder },
   speaking: { borderColor: colors.gold, borderWidth: 2 },
+  camFrame: { position: 'absolute', left: -2, top: -2, right: -2, bottom: -2, width: undefined, height: undefined, zIndex: 20 },
+  flip: { position: 'absolute', top: 5, right: 5, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', zIndex: 40 },
   emptyTile: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.05)' },
   emptyText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
   label: {
+    zIndex: 30,
     position: 'absolute',
     left: 4,
     bottom: 4,

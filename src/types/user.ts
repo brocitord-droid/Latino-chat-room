@@ -21,6 +21,8 @@ export interface UserProfile {
   level: number;
   vipTier: VipTier;
   frameId: FrameId;
+  /** Marco del recuadro de cámara (multi-cámara). */
+  cameraFrameId?: string | null;
   entranceEffectId: EntranceEffectId;
   followers: number;
   following: number;
@@ -51,6 +53,8 @@ export interface PublicUser {
   level: number;
   vipTier: VipTier;
   frameId: FrameId;
+  /** Marco del recuadro de cámara (multi-cámara). */
+  cameraFrameId?: string | null;
   country: string;
 }
 

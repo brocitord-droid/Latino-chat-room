@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { SuperChatBanner } from '@/components/SuperChatBanner';
+import { MiniRoomBubble } from '@/components/MiniRoomBubble';
 import { loadRemoteCatalog } from '@/services/remoteCatalog';
 import { Button, ToastHost } from '@/components/ui';
 import * as Linking from 'expo-linking';
@@ -110,6 +111,7 @@ export default function RootLayout() {
           </View>
         )}
         {ready && user ? <SuperChatBanner /> : null}
+        {ready && user ? <MiniRoomBubble /> : null}
         <ToastHost />
       </ThemeProvider>
     </SafeAreaProvider>

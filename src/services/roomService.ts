@@ -41,6 +41,7 @@ interface RoomRow {
     vip_tier: PublicUser['vipTier'];
     frame_id: PublicUser['frameId'];
     country: string;
+    camera_frame_id?: string | null;
   } | null;
 }
 
@@ -288,7 +289,7 @@ export const fetchSeats = async (room: Room): Promise<Seat[]> => {
 
   const { data, error } = await supabase
     .from('room_seats')
-    .select('seat_index, is_locked, is_muted, mic_on, camera_on, user:profiles(id, display_name, avatar_url, level, vip_tier, frame_id, country)')
+    .select('seat_index, is_locked, is_muted, mic_on, camera_on, user:profiles(id, display_name, avatar_url, level, vip_tier, frame_id, country, camera_frame_id)')
     .eq('room_id', room.id);
   if (error) throw error;
   type SeatRow = {
@@ -309,7 +310,7 @@ export const fetchSeats = async (room: Room): Promise<Seat[]> => {
       micOn: row.mic_on,
       cameraOn: row.camera_on,
       user: u
-        ? { id: u.id, displayName: u.display_name, avatarUrl: u.avatar_url, level: u.level, vipTier: u.vip_tier, frameId: u.frame_id, country: u.country }
+        ? { id: u.id, displayName: u.display_name, avatarUrl: u.avatar_url, level: u.level, vipTier: u.vip_tier, frameId: u.frame_id, country: u.country, cameraFrameId: u.camera_frame_id ?? null }
         : null,
     };
   });

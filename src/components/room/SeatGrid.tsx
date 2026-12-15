@@ -19,6 +19,8 @@ interface SeatGridProps {
   moderatorIds: string[];
   interactions: SeatInteraction[];
   onSeatPress: (seat: Seat) => void;
+  /** Mantener presionado (moderadores: bloquear o invitar en asientos vacíos). */
+  onSeatLongPress?: (seat: Seat) => void;
   /** Modo compacto (hay un juego abierto): anfitrión + una fila de 5 asientos. */
   compact?: boolean;
   /** Hay un video arriba: todos los asientos, más pequeños. */
@@ -30,7 +32,7 @@ interface SeatGridProps {
 type Point = { x: number; y: number };
 
 /** Cuadrícula multi-audio (5/10/15/20 asientos) con anillos de voz, pegatinas, reacciones e interacciones. */
-export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, interactions, onSeatPress, compact, dense, seatTheme }: SeatGridProps) => {
+export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, interactions, onSeatPress, onSeatLongPress, compact, dense, seatTheme }: SeatGridProps) => {
   const theme = activeSeatTheme(seatTheme);
   // En modo compacto (juego abierto) se muestra una sola fila de 5 asientos, anfitrión incluido.
   const seats = compact ? allSeats.slice(0, 5) : allSeats;
@@ -70,6 +72,7 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
               isModerator={!!seat.user && moderatorIds.includes(seat.user.id)}
               theme={theme}
               onPress={() => onSeatPress(seat)}
+              onLongPress={onSeatLongPress ? () => onSeatLongPress(seat) : undefined}
             />
           </View>
         ))}
@@ -104,9 +107,10 @@ interface SeatItemProps {
   isModerator: boolean;
   theme: SeatTheme;
   onPress: () => void;
+  onLongPress?: () => void;
 }
 
-const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress }: SeatItemProps) => {
+const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress, onLongPress }: SeatItemProps) => {
   const hiddenIds = useApp((s) => s.hiddenIds);
   const blockedIds = useApp((s) => s.blockedIds);
   const user = seat.user;
@@ -116,6 +120,8 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress }: S
   return (
     <PressableScale
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={450}
       scaleTo={0.9}
       haptic="select"
       style={styles.seat}

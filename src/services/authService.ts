@@ -34,6 +34,7 @@ interface ProfileRow {
   agency_name?: string | null;
   cover_urls?: string[] | null;
   display_id?: string | null;
+  camera_frame_id?: string | null;
   support_badge?: boolean;
 }
 
@@ -64,6 +65,7 @@ export const profileFromRow = (row: ProfileRow): UserProfile => ({
   agencyName: row.agency_name ?? null,
   coverUrls: row.cover_urls ?? [],
   displayId: row.display_id ?? null,
+  cameraFrameId: row.camera_frame_id ?? null,
 });
 
 const profileToRow = (p: UserProfile): Partial<ProfileRow> => ({
@@ -88,6 +90,7 @@ export const toPublicUser = (p: UserProfile): PublicUser => ({
   vipTier: p.vipTier,
   frameId: p.frameId,
   country: p.country,
+  cameraFrameId: p.cameraFrameId ?? null,
 });
 
 /**

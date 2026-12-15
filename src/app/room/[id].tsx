@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -28,6 +28,9 @@ import { SeatGrid } from '@/components/room/SeatGrid';
 import { RoomVideoPlayer } from '@/components/room/RoomVideoPlayer';
 import { VideoPickerSheet } from '@/components/room/VideoPickerSheet';
 import { useRoomVideo } from '@/hooks/useRoomVideo';
+import { getMiniRoom, onLeaveMiniRoom, setMiniRoom } from '@/store/miniRoom';
+import { RoomPasswordSheet, RoomGate } from '@/components/room/RoomPrivate';
+import { ConfirmDialog } from '@/components/ui';
 import { rtcService } from '@/services/rtcService';
 import { updateSettings, useApp } from '@/store/appStore';
 import { enterPip, pipSupported, usePipMode } from '@/hooks/usePipMode';
@@ -57,9 +60,10 @@ type SheetName =
   | 'seatTheme'
   | 'helpReport'
   | 'video'
+  | 'password'
   | null;
 
-export default function RoomScreen() {
+function RoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const roomId = String(id);
   const { state, me, myRole, mySeatIndex, canModerate, canConfigure, volumes, channelStatus, micOn, cameraOn, actions } = useRoom(roomId);
@@ -77,6 +81,24 @@ export default function RoomScreen() {
     void rtcService.setBeauty(beautyLevel);
   }, [beautyLevel]);
   const [sheet, setSheet] = useState<SheetName>(null);
+  const [dialog, setDialog] = useState<'exit' | 'leaveSeat' | null>(null);
+  const [privateOn, setPrivateOn] = useState<boolean | null>(null);
+  const navigation = useNavigation();
+  // Al volver a la sala desde el cuadrito, se quita el cuadrito.
+  useFocusEffect(
+    useCallback(() => {
+      const m = getMiniRoom();
+      if (m && m.id === roomId) setMiniRoom(null);
+    }, [roomId]),
+  );
+  // Cerrar desde el cuadrito: salimos de la sala (sigue montada debajo de la pantalla actual).
+  useEffect(
+    () =>
+      onLeaveMiniRoom((id) => {
+        if (id === roomId) navigation.goBack();
+      }),
+    [roomId, navigation],
+  );
   const [selectedUser, setSelectedUser] = useState<PublicUser | null>(null);
   const [selectedSeat, setSelectedSeat] = useState<Seat | null>(null);
   const [inviteSeatIndex, setInviteSeatIndex] = useState<number | undefined>(undefined);
@@ -164,13 +186,27 @@ export default function RoomScreen() {
     setSheet('user');
   };
 
+  // Tocar un asiento vacío = subirte. Tocar tu propio asiento = bajarte (con confirmación).
   const onSeatPress = (seat: Seat) => {
     if (seat.user) {
-      openUser(seat.user);
-    } else {
-      setSelectedSeat(seat);
-      setSheet('emptySeat');
+      if (seat.user.id === me?.id) setDialog('leaveSeat');
+      else openUser(seat.user);
+      return;
     }
+    if (seat.isLocked && !canModerate) {
+      showToast('Este asiento está bloqueado por el anfitrión.', 'info');
+      return;
+    }
+    void actions.takeSeat(seat.index).then((ok) =>
+      ok ? showToast(`Te subiste al asiento ${seat.index + 1} 🎙️`, 'success') : showToast('No se pudo tomar el asiento (¿permiso de micrófono?)', 'error'),
+    );
+  };
+  // Mantener presionado: moderadores bloquean o invitan en asientos vacíos.
+  const onSeatLongPress = (seat: Seat) => {
+    if (seat.user) return openUser(seat.user);
+    if (!canModerate) return onSeatPress(seat);
+    setSelectedSeat(seat);
+    setSheet('emptySeat');
   };
 
   const onMessageLongPress = (message: ChatMessage) => setMenuMessage(message);
@@ -179,16 +215,12 @@ export default function RoomScreen() {
     if (result && result.error) showToast(result.error, result.ok ? 'info' : 'error');
   };
 
-  const leave = () => {
-    if (isHost && !room.isHouse) {
-      Alert.alert('Salir', '¿Quieres salir o cerrar la sala para todos?', [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Salir', onPress: () => router.back() },
-        { text: 'Cerrar sala', style: 'destructive', onPress: () => void actions.closeRoom().then(() => router.back()) },
-      ]);
-    } else {
-      router.back();
-    }
+  const leave = () => setDialog('exit');
+
+  // Minimizar: la sala sigue sonando en un cuadrito flotante mientras navegas por la app.
+  const minimize = () => {
+    setMiniRoom({ id: room.id, title: room.title, coverUrl: room.coverUrl, seated: !!mySeat });
+    router.push('/');
   };
 
   const isVertical = room.mode === 'vertical_live';
@@ -277,9 +309,9 @@ export default function RoomScreen() {
 
           {room.mode === 'multi_audio' && roomVideo ? <RoomVideoPlayer roomId={room.id} video={roomVideo} canControl={canModerate} /> : null}
           {room.mode === 'multi_audio' && !(pip && roomVideo) ? (
-            <SeatGrid compact={gameOpen} dense={!!roomVideo} seatTheme={room.seatTheme} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} />
+            <SeatGrid compact={gameOpen} dense={!!roomVideo} seatTheme={room.seatTheme} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} onSeatLongPress={onSeatLongPress} />
           ) : room.mode === 'multi_camera' ? (
-            <CameraGrid compact={gameOpen} seatTheme={room.seatTheme} roomId={room.id} seats={seats} meId={me.id} volumes={volumes} hostId={room.host.id} onSeatPress={onSeatPress} />
+            <CameraGrid compact={gameOpen} seatTheme={room.seatTheme} roomId={room.id} seats={seats} meId={me.id} volumes={volumes} hostId={room.host.id} onSeatPress={onSeatPress} onSeatLongPress={onSeatLongPress} onFlipCamera={() => void actions.switchCamera()} />
           ) : (
             <View style={styles.flex} />
           )}
@@ -325,6 +357,7 @@ export default function RoomScreen() {
             cameraOn={cameraOn}
             isMuted={!!mySeat?.isMuted}
             showCamera={room.mode !== 'multi_audio'}
+            flipInBar={isVertical}
             onSend={(t) => {
               void actions.sendChat(t, replyTo ?? undefined);
               setReplyTo(null);
@@ -489,6 +522,18 @@ export default function RoomScreen() {
               showToast(next ? `Filtro de belleza: ${['', 'bajo', 'medio', 'alto'][next]} ✨` : 'Filtro de belleza apagado', 'info');
             },
           },
+          {
+            icon: (privateOn ?? room.isLocked) ? 'lock-closed' : 'lock-open',
+            title: 'Privada',
+            tone: 'slate',
+            section: 'room',
+            badge: (privateOn ?? room.isLocked) ? 'ON' : 'OFF',
+            badgeOn: !!(privateOn ?? room.isLocked),
+            subtitle: 'Sala privada con contraseña de 6 dígitos',
+            hidden: !isHost || !!room.isHouse,
+            onPress: () => setTimeout(() => setSheet('password'), 250),
+          },
+          { icon: 'remove-circle', title: 'Minimizar', tone: 'blue', section: 'room', subtitle: 'Seguir en la sala mientras navegas por la app', onPress: () => setTimeout(minimize, 250) },
           { icon: 'albums', title: 'PiP', tone: 'teal', section: 'room', subtitle: 'Ver la sala en una ventana flotante fuera de la app', hidden: !pipSupported(), onPress: () => setTimeout(() => { if (!enterPip()) showToast('Tu teléfono no permite ventana flotante (PiP).', 'error'); }, 300) },
           { icon: 'flash', title: 'PK', tone: 'orange', section: 'fun', badge: state.pk.phase === 'idle' ? undefined : 'EN VIVO', badgeOn: true, subtitle: 'Enfrenta a otra sala', onPress: () => setTimeout(() => setSheet('pk'), 250) },
           { icon: 'musical-notes', title: 'Música', tone: 'pink', section: 'fun', subtitle: djUser ? `DJ: ${djUser.displayName}` : 'Pon música para todos', onPress: () => setTimeout(() => setSheet('dj'), 250) },
@@ -608,6 +653,35 @@ export default function RoomScreen() {
         }}
       />
       <HelpReportSheet visible={sheet === 'helpReport'} onClose={() => setSheet(null)} />
+      <RoomPasswordSheet
+        visible={sheet === 'password'}
+        onClose={() => setSheet(null)}
+        roomId={room.id}
+        isPrivate={!!(privateOn ?? room.isLocked)}
+        onChanged={(on) => setPrivateOn(on)}
+      />
+      <ConfirmDialog
+        visible={dialog === 'exit'}
+        onClose={() => setDialog(null)}
+        icon="exit-outline"
+        title="Salir de la sala"
+        message={isHost && !room.isHouse ? 'Puedes minimizarla y seguir escuchando, salir, o cerrarla para todos.' : 'Puedes minimizarla y seguir escuchando mientras navegas, o salir.'}
+        actions={[
+          { label: 'Minimizar', icon: 'remove-circle', tone: 'gold', onPress: minimize },
+          { label: 'Salir', icon: 'log-out-outline', tone: 'plain', onPress: () => router.back() },
+          ...(isHost && !room.isHouse
+            ? [{ label: 'Cerrar sala para todos', icon: 'close-circle' as const, tone: 'danger' as const, onPress: () => void actions.closeRoom().then(() => router.back()) }]
+            : []),
+        ]}
+      />
+      <ConfirmDialog
+        visible={dialog === 'leaveSeat'}
+        onClose={() => setDialog(null)}
+        icon="arrow-down-circle"
+        title="¿Seguro que te quieres bajar?"
+        message="Dejarás tu asiento y tu micrófono se apagará."
+        actions={[{ label: 'Sí, bajarme', icon: 'arrow-down', tone: 'gold', onPress: () => void actions.leaveSeat() }]}
+      />
       {room.mode === 'multi_audio' && canModerate ? (
         <VideoPickerSheet visible={sheet === 'video'} onClose={() => setSheet(null)} roomId={room.id} current={roomVideo} roomSeatCount={room.seatCount} meId={me.id} />
       ) : null}
@@ -653,3 +727,13 @@ const styles = StyleSheet.create({
   reportBtnInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 11 },
   reportBtnText: { color: '#2A1A00', fontWeight: '900', fontSize: 15 },
 });
+
+/** Entrada a la sala: si es privada, primero se pide la contraseña de 6 dígitos. */
+export default function RoomScreenGate() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <RoomGate roomId={String(id)}>
+      <RoomScreen />
+    </RoomGate>
+  );
+}

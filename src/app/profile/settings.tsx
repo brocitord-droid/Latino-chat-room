@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
@@ -103,6 +104,25 @@ export default function SettingsScreen() {
           />
         </View>
         <Text style={typography.tiny}>También la encuentras en Buscar escribiendo el ID.</Text>
+      </GlassView>
+
+      <SectionTitle title="Almacenamiento" />
+      <GlassView padded>
+        <ListRow
+          icon="trash-bin"
+          title="Eliminar caché"
+          subtitle="Borra imágenes y archivos temporales guardados. No borra tu cuenta ni tus datos."
+          onPress={() =>
+            void (async () => {
+              try {
+                await Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]);
+                showToast('Caché eliminada 🧹', 'success');
+              } catch {
+                showToast('No se pudo eliminar la caché', 'error');
+              }
+            })()
+          }
+        />
       </GlassView>
 
       <SectionTitle title="Cuenta" />

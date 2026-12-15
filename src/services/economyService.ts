@@ -99,7 +99,9 @@ export const purchaseVip = async (tier: VipTier): Promise<EconomyResult> => {
 export const purchaseStoreItem = async (item: StoreItem): Promise<EconomyResult> => {
   const state = appStore.getState();
   const owned =
-    item.kind === 'frame'
+    item.kind === 'frame' && item.refId.startsWith('cam-')
+      ? state.user?.cameraFrameId === item.refId
+      : item.kind === 'frame'
       ? state.ownedFrames.includes(item.refId as never)
       : item.kind === 'bubble'
         ? state.user?.bubbleId === item.refId
@@ -110,7 +112,9 @@ export const purchaseStoreItem = async (item: StoreItem): Promise<EconomyResult>
     if (error) return { ok: false, error: error.message };
   }
   if (!spendCoins(item.priceCoins, 'store', `Tienda: ${item.name}`)) return { ok: false, error: 'Saldo insuficiente.' };
-  if (item.kind === 'frame') {
+  if (item.kind === 'frame' && item.refId.startsWith('cam-')) {
+    updateUser({ cameraFrameId: item.refId });
+  } else if (item.kind === 'frame') {
     appStore.setState((s) => ({ ownedFrames: [...s.ownedFrames, item.refId as (typeof s.ownedFrames)[number]] }));
     updateUser({ frameId: item.refId as never });
   } else if (item.kind === 'bubble') {

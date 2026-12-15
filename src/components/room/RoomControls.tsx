@@ -25,7 +25,10 @@ interface RoomControlsProps {
   videoOn?: boolean;
   /** Botón de foto (solo si el anfitrión permite fotos). */
   onPhoto?: () => void;
-  onLeaveSeat: () => void;
+  /** Ya no hay botón: para bajarte toca tu propio asiento. */
+  onLeaveSeat?: () => void;
+  /** Girar cámara en la barra (solo live vertical; en multi-cámara está en tu recuadro). */
+  flipInBar?: boolean;
   unreadBadge?: number;
   /** Mensaje al que se está respondiendo. */
   replyTo?: ChatMessage | null;
@@ -49,7 +52,7 @@ export const RoomControls = ({
   onVideo,
   videoOn,
   onPhoto,
-  onLeaveSeat,
+  flipInBar,
   unreadBadge,
   replyTo,
   onCancelReply,
@@ -122,7 +125,7 @@ export const RoomControls = ({
             onPress={onToggleMic}
           />
           {showCamera ? <IconButton size={btn} icon={cameraOn ? 'videocam' : 'videocam-off'} active={cameraOn} label="Cámara" onPress={onToggleCamera} /> : null}
-          {showCamera && cameraOn ? <IconButton size={btn} icon="camera-reverse" label="Cambiar cámara" onPress={onSwitchCamera} /> : null}
+          {showCamera && cameraOn && flipInBar ? <IconButton size={btn} icon="camera-reverse" label="Cambiar cámara" onPress={onSwitchCamera} /> : null}
         </>
       ) : null}
       {onVideo ? <IconButton size={btn} icon="logo-youtube" label="Video" color={videoOn ? '#FF3B4A' : colors.text} active={videoOn} onPress={onVideo} /> : null}
@@ -136,7 +139,6 @@ export const RoomControls = ({
         </PressableScale>
       </View>
       <IconButton size={btn} icon="ellipsis-horizontal" label="Más opciones" onPress={onMore} badge={unreadBadge} />
-      {seated ? <IconButton size={btn} icon="arrow-down" label="Bajar del asiento" onPress={onLeaveSeat} /> : null}
     </View>
     </View>
   );
