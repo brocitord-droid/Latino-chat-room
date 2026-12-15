@@ -19,8 +19,11 @@ const DEMO_RESULTS: VideoItem[] = [
   { videoId: 'JGwWNGJdvx8', title: 'Ed Sheeran - Shape of You', channel: 'Ed Sheeran', thumbnail: 'https://i.ytimg.com/vi/JGwWNGJdvx8/hqdefault.jpg', durationText: '4:24', durationSec: 264, isLive: false },
 ];
 const demoVideos = new Map<string, RoomVideo | null>();
-const demoListeners = new Map<string, Set<(v: RoomVideo | null) => void>>();
-const demoEmit = (roomId: string) => demoListeners.get(roomId)?.forEach((l) => l(demoVideos.get(roomId) ?? null));
+/** Oyentes locales: quien pone o controla el video lo ve al instante, sin esperar al tiempo real. */
+const localListeners = new Map<string, Set<(v: RoomVideo | null) => void>>();
+const emitLocal = (roomId: string, v: RoomVideo | null) => localListeners.get(roomId)?.forEach((l) => l(v));
+const demoEmit = (roomId: string) => emitLocal(roomId, demoVideos.get(roomId) ?? null);
+const refreshLocal = async (roomId: string) => emitLocal(roomId, await fetchRoomVideo(roomId));
 
 // ---------------- Búsqueda ----------------
 export const searchVideos = async (q: string, filter: VideoFilter): Promise<VideoItem[]> => {
@@ -113,13 +116,13 @@ export const fetchRoomVideo = async (roomId: string): Promise<RoomVideo | null> 
 
 /** Escucha los cambios del video (los escribe solo el servidor, tras comprobar anfitrión o moderador). */
 export const subscribeRoomVideo = (roomId: string, onChange: (v: RoomVideo | null) => void): (() => void) => {
-  if (!supabase) {
-    const set = demoListeners.get(roomId) ?? new Set();
-    set.add(onChange);
-    demoListeners.set(roomId, set);
-    return () => set.delete(onChange);
-  }
+  const set = localListeners.get(roomId) ?? new Set();
+  set.add(onChange);
+  localListeners.set(roomId, set);
+  if (!supabase) return () => set.delete(onChange);
   const client = supabase;
+  // Respaldo por si el tiempo real se corta: revisamos cada 15 s.
+  const poll = setInterval(() => void fetchRoomVideo(roomId).then(onChange), 15000);
   const channel = client
     .channel(`room-video:${roomId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'room_video', filter: `room_id=eq.${roomId}` }, (payload) => {
@@ -131,6 +134,8 @@ export const subscribeRoomVideo = (roomId: string, onChange: (v: RoomVideo | nul
       if (status === 'SUBSCRIBED') void fetchRoomVideo(roomId).then(onChange);
     });
   return () => {
+    set.delete(onChange);
+    clearInterval(poll);
     void client.removeChannel(channel);
   };
 };
@@ -140,7 +145,7 @@ const rpcError = (m: string): string => {
   if (m.includes('only_multi_audio')) return 'El video solo está disponible en salas de multi-audio.';
   if (m.includes('no_video')) return 'No hay video puesto.';
   if (m.includes('invalid_seats')) return 'Elige 4, 6, 8 o 10 asientos.';
-  return 'No se pudo cambiar el video. Inténtalo otra vez.';
+  return `No se pudo cambiar el video (${m.slice(0, 80)}). Inténtalo otra vez.`;
 };
 
 export const setRoomVideo = async (roomId: string, item: VideoItem, seatCount: number, prevSeatCount: number, me: string): Promise<string | null> => {
@@ -160,7 +165,9 @@ export const setRoomVideo = async (roomId: string, item: VideoItem, seatCount: n
     p_is_live: item.isLive,
     p_seat_count: seatCount,
   });
-  return error ? rpcError(error.message) : null;
+  if (error) return rpcError(error.message);
+  await refreshLocal(roomId);
+  return null;
 };
 
 export const controlRoomVideo = async (roomId: string, playing: boolean, positionSec: number): Promise<string | null> => {
@@ -172,7 +179,9 @@ export const controlRoomVideo = async (roomId: string, playing: boolean, positio
     return null;
   }
   const { error } = await supabase.rpc('room_video_control', { p_room_id: roomId, p_playing: playing, p_position_sec: Math.max(0, positionSec) });
-  return error ? rpcError(error.message) : null;
+  if (error) return rpcError(error.message);
+  await refreshLocal(roomId);
+  return null;
 };
 
 export const clearRoomVideo = async (roomId: string): Promise<{ error: string | null; prevSeatCount: number | null }> => {
@@ -183,7 +192,9 @@ export const clearRoomVideo = async (roomId: string): Promise<{ error: string | 
     return { error: null, prevSeatCount: v?.prevSeatCount ?? null };
   }
   const { data, error } = await supabase.rpc('room_video_clear', { p_room_id: roomId });
-  return error ? { error: rpcError(error.message), prevSeatCount: null } : { error: null, prevSeatCount: typeof data === 'number' ? data : null };
+  if (error) return { error: rpcError(error.message), prevSeatCount: null };
+  emitLocal(roomId, null);
+  return { error: null, prevSeatCount: typeof data === 'number' ? data : null };
 };
 
 export const formatClock = (sec: number): string => {

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Chip, Sheet, showToast } from '@/components/ui';
@@ -13,6 +13,40 @@ const FILTERS: { id: VideoFilter; label: string }[] = [
   { id: 'live', label: 'En vivo' },
   { id: 'music', label: 'Música' },
 ];
+
+/** Fila de resultado (componente fijo: no se vuelve a montar en cada render, así el toque nunca se pierde). */
+const VideoRow = memo(({ item, busy, disabled, onPick }: { item: VideoItem; busy: boolean; disabled: boolean; onPick: (item: VideoItem) => void }) => (
+  <Pressable
+    onPress={() => onPick(item)}
+    disabled={disabled}
+    style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
+    accessibilityRole="button"
+    accessibilityLabel={`Poner ${item.title}${item.isLive ? ', en vivo' : ''}`}
+  >
+    <View style={styles.thumb}>
+      {item.thumbnail ? <Image source={{ uri: item.thumbnail }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="radio" size={26} color={colors.textMuted} />}
+      {item.isLive ? (
+        <View style={styles.live}>
+          <Text style={styles.liveText}>EN VIVO</Text>
+        </View>
+      ) : item.durationText ? (
+        <View style={styles.dur}>
+          <Text style={styles.durText}>{item.durationText}</Text>
+        </View>
+      ) : null}
+    </View>
+    <View style={styles.meta}>
+      <Text style={styles.title} numberOfLines={2}>
+        {item.title}
+      </Text>
+      <Text style={styles.channel} numberOfLines={1}>
+        {item.channel}
+      </Text>
+    </View>
+    <View style={styles.put}>{busy ? <ActivityIndicator color="#2A1A00" size="small" /> : <Text style={styles.putText}>Poner</Text>}</View>
+  </Pressable>
+));
+VideoRow.displayName = 'VideoRow';
 
 /** Elegir video de YouTube para la sala (solo anfitrión o moderador). Se busca por nombre, sin pegar enlaces. */
 export const VideoPickerSheet = ({
@@ -68,6 +102,13 @@ export const VideoPickerSheet = ({
     }
   };
 
+  const onPick = (item: VideoItem) => {
+    void pick(item).catch((e: unknown) => {
+      setBusyId(null);
+      showToast(`No se pudo poner el video: ${e instanceof Error ? e.message : 'error'}`, 'error');
+    });
+  };
+
   const pick = async (item: VideoItem) => {
     let chosen = item;
     if (!chosen.videoId) {
@@ -82,9 +123,11 @@ export const VideoPickerSheet = ({
       chosen = found;
     }
     setBusyId(chosen.videoId);
+    showToast('Poniendo el video…', 'info');
     const err = await setRoomVideo(roomId, chosen, seats, roomSeatCount, meId);
     setBusyId(null);
     if (err) return showToast(err, 'error');
+    showToast('🎬 Video puesto para toda la sala', 'success');
     onClose();
   };
 
@@ -94,41 +137,6 @@ export const VideoPickerSheet = ({
     setBusyId(null);
     if (r.error) return showToast(r.error, 'error');
     onClose();
-  };
-
-  const Row = ({ item }: { item: VideoItem }) => {
-    const busy = busyId !== null && (busyId === item.videoId || busyId === item.title);
-    return (
-      <Pressable
-        onPress={() => void pick(item)}
-        disabled={busyId !== null}
-        style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
-        accessibilityRole="button"
-        accessibilityLabel={`Poner ${item.title}${item.isLive ? ', en vivo' : ''}`}
-      >
-        <View style={styles.thumb}>
-          {item.thumbnail ? <Image source={{ uri: item.thumbnail }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="radio" size={26} color={colors.textMuted} />}
-          {item.isLive ? (
-            <View style={styles.live}>
-              <Text style={styles.liveText}>EN VIVO</Text>
-            </View>
-          ) : item.durationText ? (
-            <View style={styles.dur}>
-              <Text style={styles.durText}>{item.durationText}</Text>
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.meta}>
-          <Text style={styles.title} numberOfLines={2}>
-            {item.title}
-          </Text>
-          <Text style={styles.channel} numberOfLines={1}>
-            {item.channel}
-          </Text>
-        </View>
-        {busy ? <ActivityIndicator color={colors.gold} /> : <Ionicons name="play-circle" size={26} color={colors.gold} />}
-      </Pressable>
-    );
   };
 
   return (
@@ -189,13 +197,13 @@ export const VideoPickerSheet = ({
       {results && !loading ? (
         <>
           <Text style={styles.label}>Resultados</Text>
-          {results.length ? results.map((r) => <Row key={r.videoId} item={r} />) : <Text style={styles.note}>No encontramos nada. Prueba con otras palabras.</Text>}
+          {results.length ? results.map((r) => <VideoRow key={r.videoId} item={r} busy={busyId === r.videoId} disabled={busyId !== null} onPick={onPick} />) : <Text style={styles.note}>No encontramos nada. Prueba con otras palabras.</Text>}
         </>
       ) : null}
 
       <Text style={styles.label}>Sugeridos para ti</Text>
       {suggested.map((s, i) => (
-        <Row key={s.videoId || `s${i}`} item={s} />
+        <VideoRow key={s.videoId || `s${i}`} item={s} busy={busyId !== null && (busyId === s.videoId || busyId === s.title)} disabled={busyId !== null} onPick={onPick} />
       ))}
     </Sheet>
   );
@@ -218,4 +226,6 @@ const styles = StyleSheet.create({
   meta: { flex: 1, gap: 2 },
   title: { color: colors.text, fontWeight: '700', fontSize: 13.5 },
   channel: { color: colors.textSecondary, fontSize: 12 },
+  put: { minWidth: 58, height: 32, paddingHorizontal: 10, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
+  putText: { color: '#2A1A00', fontWeight: '900', fontSize: 12.5 },
 });

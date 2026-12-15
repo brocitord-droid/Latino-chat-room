@@ -222,7 +222,7 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
         mediaPlaybackRequiresUserAction={false}
         allowsFullscreenVideo={false}
         setSupportMultipleWindows={false}
-        onShouldStartLoadWithRequest={(r) => /youtube\.com|youtube-nocookie\.com|google\.com|gstatic\.com|ytimg\.com|googlevideo\.com|about:blank/.test(r.url)}
+        onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || /youtube\.com|youtube-nocookie\.com|youtu\.be|google\.com|gstatic\.com|ytimg\.com|googlevideo\.com|googleapis\.com|doubleclick\.net|about:blank/.test(r.url)}
         onError={() => (source === 'embed' ? setSource('mobile') : setFailed(true))}
         style={styles.web}
         containerStyle={styles.fill}
