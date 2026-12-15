@@ -11,7 +11,7 @@ import { GameTablePanel } from '@/components/games/GameTablePanel';
 import { ReportModal } from '@/components/profile/ReportModal';
 import { CameraGrid } from '@/components/room/CameraGrid';
 import { DiceOverlay, type DiceOverlayHandle } from '@/components/room/dice/DiceOverlay';
-import { diceChatText } from '@/components/room/dice/diceRandom';
+import { diceChatText, rouletteChatText } from '@/components/room/dice/diceRandom';
 import { ChatPanel } from '@/components/room/ChatPanel';
 import { DjSheet } from '@/components/room/DjSheet';
 import { GiftAnimationLayer } from '@/components/room/GiftAnimationLayer';
@@ -126,8 +126,9 @@ function RoomScreen() {
   }, [beautyLevel]);
   const [sheet, setSheet] = useState<SheetName>(null);
   const [dialog, setDialog] = useState<'exit' | 'leaveSeat' | null>(null);
-  // Dados 3D: en modo dados, tocar cualquier asiento lanza los 2 dados desde ese asiento.
-  const [diceMode, setDiceMode] = useState(false);
+  // Dados 3D / ruleta 000–999: los activa el anfitrión (solo uno a la vez).
+  const funMode = state.room?.funMode ?? 'none';
+  const diceMode = funMode === 'dice';
   const [floorY, setFloorY] = useState<number | undefined>(undefined);
   const diceRef = useRef<DiceOverlayHandle>(null);
   const controlsRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -204,6 +205,12 @@ function RoomScreen() {
     if (d) diceRef.current?.rollTwoDiceFromSeat(d.seatIndex, d.userName, d.values);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastDiceId]);
+  const lastSpinId = state.lastRoulette?.id;
+  useEffect(() => {
+    const r = state.lastRoulette;
+    if (r) diceRef.current?.spinRouletteFromSeat(r.seatIndex, r.userName, r.number, r.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastSpinId]);
 
   // ---------- Estados terminales ----------
   if (state.status !== 'ready' || !room || !me) {
@@ -252,8 +259,9 @@ function RoomScreen() {
 
   // Tocar un asiento vacío = subirte. Tocar tu propio asiento = bajarte (con confirmación).
   const onSeatPress = (seat: Seat) => {
-    if (diceMode) {
-      void actions.rollDice(seat.index);
+    // Con los dados activos, tocar un asiento lanza los dados desde ahí (si no estás sentado, tocar uno vacío te sube).
+    if (diceMode && !(!seat.user && !mySeat)) {
+      void actions.rollDice(seat.index).then(toast);
       return;
     }
     if (seat.user) {
@@ -449,15 +457,25 @@ function RoomScreen() {
               requestAnimationFrame(() => controlsRef.current?.measureInWindow((_x, y) => { if (y > 0) setFloorY(y); }))
             }
           >
-          {diceMode ? (
+          {funMode !== 'none' ? (
             <View style={styles.diceBar}>
-              <Text style={styles.diceBarText}>🎲 Toca un asiento para tirar desde ahí</Text>
-              <PressableScale onPress={() => void actions.rollDice(mySeat?.index ?? 0)} style={styles.diceBtn} accessibilityRole="button" accessibilityLabel="Tirar los dados">
-                <Text style={styles.diceBtnText}>Tirar</Text>
+              <Image source={require('../../../assets/logo-256.webp')} style={styles.funLogo} />
+              <Text style={styles.diceBarText} numberOfLines={2}>
+                {diceMode ? 'Dados 🎲 · toca un asiento o Tirar' : mySeat ? 'Ruleta 000–999 🎰' : 'Ruleta 000–999 · súbete a un asiento'}
+              </Text>
+              <PressableScale
+                onPress={() => void (diceMode ? actions.rollDice(mySeat?.index ?? 0) : actions.spinRoulette()).then(toast)}
+                style={styles.diceBtn}
+                accessibilityRole="button"
+                accessibilityLabel={diceMode ? 'Tirar los dados' : 'Girar la ruleta'}
+              >
+                <Text style={styles.diceBtnText}>{diceMode ? 'Tirar' : 'Girar'}</Text>
               </PressableScale>
-              <Pressable onPress={() => setDiceMode(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Salir de los dados">
-                <Ionicons name="close-circle" size={26} color="rgba(255,255,255,0.8)" />
-              </Pressable>
+              {canModerate ? (
+                <Pressable onPress={() => void actions.setFunMode('none').then(toast)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Desactivar">
+                  <Ionicons name="close-circle" size={26} color="rgba(255,255,255,0.8)" />
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
           <RoomControls
@@ -508,7 +526,12 @@ function RoomScreen() {
       {/* Capas superpuestas */}
       <GiftAnimationLayer queue={state.giftQueue} onDone={actions.giftAnimationDone} />
       {/* Dados 3D: encima de todo (también del chat) y sin bloquear toques. */}
-      <DiceOverlay ref={diceRef} floorY={floorY} onRollEnd={(r) => actions.localNote(diceChatText(r.userName, r.seatIndex, r))} />
+      <DiceOverlay
+        ref={diceRef}
+        floorY={floorY}
+        onRollEnd={(r) => actions.localNote(diceChatText(r.userName, r.seatIndex, r), true)}
+        onSpinEnd={(r) => actions.localNote(rouletteChatText(r.userName, r.number), true)}
+      />
       <EntranceBanner entrance={state.entrance} onDone={actions.dismissEntrance} />
       <InvitePrompt
         invite={state.invites[0]}
@@ -618,20 +641,22 @@ function RoomScreen() {
                 : 'Solo el anfitrión o un administrador puede abrir una mesa',
             onPress: () => setTimeout(() => setSheet('games'), 250),
           },
-          {
-            icon: 'dice',
-            title: 'Dados',
-            tone: 'gold',
-            section: 'fun',
-            badge: diceMode ? 'ON' : undefined,
+          ...(['dice', 'roulette'] as const).map((m) => ({
+            icon: (m === 'dice' ? 'dice' : 'aperture') as 'dice' | 'aperture',
+            title: m === 'dice' ? 'Dados' : 'Ruleta',
+            tone: (m === 'dice' ? 'gold' : 'pink') as 'gold' | 'pink',
+            section: 'fun' as const,
+            badge: funMode === m ? 'ON' : undefined,
             badgeOn: true,
-            subtitle: 'Tira 2 dados 3D desde cualquier asiento',
+            subtitle: m === 'dice' ? '2 dados 3D desde los asientos' : 'Número al azar del 000 al 999',
             onPress: () => {
-              const next = !diceMode;
-              setDiceMode(next);
-              showToast(next ? '🎲 Modo dados: toca un asiento o el botón Tirar' : 'Modo dados apagado', 'info');
+              if (!canModerate) {
+                showToast(funMode === m ? (m === 'dice' ? 'Toca un asiento o Tirar 🎲' : 'Súbete a un asiento y toca Girar 🎰') : 'Solo el anfitrión puede activarlo', 'info');
+                return;
+              }
+              void actions.setFunMode(funMode === m ? 'none' : m).then(toast);
             },
-          },
+          })),
           { icon: 'logo-youtube', title: 'Video', tone: 'red', section: 'fun', badge: roomVideo ? 'ON' : undefined, badgeOn: true, subtitle: 'Pon un video de YouTube para todos', hidden: !(room.mode === 'multi_audio' && canModerate), onPress: () => setTimeout(() => setSheet('video'), 250) },
           {
             icon: 'sparkles',
@@ -835,6 +860,7 @@ const styles = StyleSheet.create({
   chat: { flex: 1, minHeight: 140, justifyContent: 'flex-end', overflow: 'hidden' },
   diceBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 10, marginBottom: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(20,8,40,0.55)', borderWidth: 1, borderColor: 'rgba(245,197,66,0.6)' },
   diceBarText: { flex: 1, color: '#fff', fontWeight: '700', fontSize: 12 },
+  funLogo: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: '#F5C542' },
   diceBtn: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, backgroundColor: '#F5C542' },
   diceBtnText: { color: '#2A1A00', fontWeight: '900' },
   chatWithGame: { minHeight: 72 },

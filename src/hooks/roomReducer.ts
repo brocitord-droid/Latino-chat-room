@@ -55,6 +55,8 @@ export interface RoomViewState {
   entrance: EntranceBanner | null;
   /** Última tirada de dados recibida (la sala la anima y luego avisa en el chat). */
   lastDice: { id: string; seatIndex: number; userName: string; values: [number, number] } | null;
+  /** Última tirada de la ruleta (000–999). */
+  lastRoulette: { id: string; seatIndex: number; userName: string; number: string } | null;
 }
 
 export const initialPk: PkState = {
@@ -80,6 +82,7 @@ export const initialDj: DjState = {
 
 export const initialRoomState: RoomViewState = {
   lastDice: null,
+  lastRoulette: null,
   status: 'loading',
   error: null,
   room: null,
@@ -400,7 +403,16 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       return { ...state, lastDice: { id: event.id, seatIndex: event.seatIndex, userName: event.userName, values: event.values } };
 
     case 'local_note':
-      return { ...state, messages: pushMessage(state, system(roomId, event.text)) };
+      return { ...state, messages: pushMessage(state, system(roomId, event.text, event.fun ? 'fun' : 'system')) };
+
+    case 'roulette':
+      return { ...state, lastRoulette: { id: event.id, seatIndex: event.seatIndex, userName: event.userName, number: event.number } };
+
+    case 'fun_mode': {
+      if (!state.room) return state;
+      const label = event.mode === 'dice' ? '🎲 activó los dados' : event.mode === 'roulette' ? '🎰 activó la ruleta 000–999' : 'apagó los dados y la ruleta';
+      return { ...state, room: { ...state.room, funMode: event.mode }, messages: pushMessage(state, system(roomId, `${event.by.displayName} ${label}`)) };
+    }
 
     case 'announcement':
       return {

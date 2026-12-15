@@ -30,3 +30,19 @@ export const rollPair = (forced?: readonly number[] | null): DiceRoll => {
 /** Texto del aviso en el chat. */
 export const diceChatText = (userName: string, seatIndex: number | null, r: DiceRoll): string =>
   `🎲 ${userName}${seatIndex != null && seatIndex >= 0 ? ` (asiento ${seatIndex + 1})` : ''} tiró los dados: ${r.values[0]} + ${r.values[1]} = ${r.sum}${r.doubles ? ' · ¡DOBLES! 🎉' : ''}`;
+
+/** Un dígito del 0 al 9 sin sesgo (crypto.getRandomValues con respaldo a Math.random). */
+export const randomDigit = (): number => {
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c?.getRandomValues) {
+    const buf = new Uint8Array(1);
+    for (let i = 0; i < 20; i += 1) {
+      c.getRandomValues(buf);
+      if (buf[0] < 250) return buf[0] % 10;
+    }
+  }
+  return Math.floor(Math.random() * 10);
+};
+
+/** Texto del aviso de la ruleta en el chat. */
+export const rouletteChatText = (userName: string, number: string): string => `🎰 ${userName} tiró la ruleta → [${number}]`;

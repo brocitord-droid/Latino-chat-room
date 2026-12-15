@@ -45,7 +45,11 @@ export interface Room extends RoomSummary {
   backgroundUrl?: string | null;
   /** El anfitrión permite enviar fotos en el chat. */
   allowPhotos?: boolean;
+  /** Juego rápido activo en la sala (lo activa el anfitrión; solo uno a la vez). */
+  funMode?: FunMode;
 }
+
+export type FunMode = 'none' | 'dice' | 'roulette';
 
 export interface Seat {
   index: number;
@@ -68,7 +72,7 @@ export interface RoomMember {
   seatIndex: number | null;
 }
 
-export type ChatMessageKind = 'text' | 'gift' | 'system' | 'join' | 'pk' | 'moderation' | 'image';
+export type ChatMessageKind = 'text' | 'gift' | 'system' | 'join' | 'pk' | 'moderation' | 'image' | 'fun';
 
 export interface ChatMessage {
   id: string;

@@ -1,5 +1,5 @@
 import type { GiftEvent } from './economy';
-import type { ChatMessage, DjState, GameResult, PkState, RoomGameState, RoomMode, SeatThemeState, ScreenShareState, Seat, SeatInvite } from './room';
+import type { ChatMessage, DjState, FunMode, GameResult, PkState, RoomGameState, RoomMode, SeatThemeState, ScreenShareState, Seat, SeatInvite } from './room';
 import type { PublicUser } from './user';
 
 /** Eventos que viajan por el canal de tiempo real de una sala. */
@@ -35,7 +35,9 @@ export type RoomEvent =
   | { type: 'game_mp'; sessionId: string; kind: 'commit' | 'intent'; seq?: number; action: unknown; from: string }
   | { type: 'dice'; id: string; seatIndex: number; userName: string; values: [number, number] }
   /** Solo local (no viaja por el canal): aviso del sistema en el chat. */
-  | { type: 'local_note'; text: string }
+  | { type: 'local_note'; text: string; fun?: boolean }
+  | { type: 'fun_mode'; mode: FunMode; by: PublicUser }
+  | { type: 'roulette'; id: string; seatIndex: number; userName: string; number: string }
   | { type: 'room_style'; backgroundUrl?: string | null; allowPhotos?: boolean; by: PublicUser };
 
 export type RoomEventHandler = (event: RoomEvent) => void;

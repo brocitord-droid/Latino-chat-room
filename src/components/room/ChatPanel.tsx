@@ -95,6 +95,16 @@ const ChatRow = ({
   onQuotePress: () => void;
   onImagePress?: (url: string) => void;
 }) => {
+  if (message.kind === 'fun') {
+    // Resultado de dados o ruleta: tarjeta dorada con el mini-logo de la app.
+    return (
+      <View style={[styles.bubble, styles.fun]}>
+        <Image source={require('../../../assets/logo-256.webp')} style={styles.funLogo} />
+        <Text style={styles.funText}>{message.text}</Text>
+      </View>
+    );
+  }
+
   if (message.kind === 'system' || message.kind === 'moderation' || message.kind === 'pk') {
     return (
       <View style={[styles.bubble, styles.system, message.kind === 'moderation' && styles.moderation, message.kind === 'pk' && styles.pk]}>
@@ -158,6 +168,9 @@ const ChatRow = ({
 };
 
 const styles = StyleSheet.create({
+  fun: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(20,8,40,0.82)', borderWidth: 1.5, borderColor: '#F5C542', shadowColor: '#F5C542', shadowOpacity: 0.5, shadowRadius: 8, elevation: 3 },
+  funLogo: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: '#F5C542' },
+  funText: { flexShrink: 1, color: '#FFE08A', fontWeight: '900', fontSize: 14 },
   photo: { width: 170, height: 170, borderRadius: 12, marginTop: 2, backgroundColor: 'rgba(255,255,255,0.08)' },
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
   viewerImg: { width: '100%', height: '80%' },

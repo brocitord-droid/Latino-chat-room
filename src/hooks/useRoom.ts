@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { rollPair } from '@/components/room/dice/diceRandom';
+import { randomDigit, rollPair } from '@/components/room/dice/diceRandom';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { isFreeSeatTheme } from '@/constants/seatImages';
@@ -27,7 +27,7 @@ import {
   updateRoomConfig,
 } from '@/services/roomService';
 import { rtcService } from '@/services/rtcService';
-import { isMockBackend } from '@/services/supabase';
+import { isMockBackend, supabase } from '@/services/supabase';
 import { detectLanguage, translate } from '@/services/translationService';
 import { appStore, trackMission, useApp } from '@/store/appStore';
 import type {
@@ -35,6 +35,7 @@ import type {
   ChatMessage,
   ChatReplyRef,
   DjState,
+  FunMode,
   GameId,
   Gift,
   SeatThemeId,
@@ -505,18 +506,64 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         return { ok: true, error: null };
       },
 
+      /** El anfitrión o un moderador activa/desactiva dados o ruleta. Solo uno a la vez. */
+      setFunMode: async (mode: FunMode): Promise<{ ok: boolean; error: string | null }> => {
+        const { room, me } = ctx();
+        if (!canModerate) return { ok: false, error: 'Solo el anfitrión o un moderador puede activar los dados o la ruleta.' };
+        const cur = room.funMode ?? 'none';
+        if (mode !== 'none' && cur !== 'none' && cur !== mode) {
+          return { ok: false, error: `Primero desactiva ${cur === 'dice' ? 'los dados' : 'la ruleta'} y luego activa ${mode === 'dice' ? 'los dados' : 'la ruleta'}.` };
+        }
+        if (supabase && !isMockBackend) {
+          const { error } = await supabase.rpc('set_room_fun', { p_room: room.id, p_mode: mode });
+          if (error) {
+            if (error.message.includes('other_active')) return { ok: false, error: 'Primero desactiva el otro juego.' };
+            if (error.message.includes('only_host')) return { ok: false, error: 'Solo el anfitrión o un moderador puede hacerlo.' };
+            return { ok: false, error: 'No se pudo cambiar. Inténtalo otra vez.' };
+          }
+        }
+        await broadcast({ type: 'fun_mode', mode, by: me });
+        return { ok: true, error: null };
+      },
+
+      /** Ruleta 000–999: el número sale del servidor (o de crypto en modo demo) y se ve igual en todos los teléfonos. */
+      spinRoulette: async (): Promise<{ ok: boolean; error: string | null }> => {
+        const { room, me } = ctx();
+        if ((room.funMode ?? 'none') !== 'roulette') return { ok: false, error: 'La ruleta no está activada.' };
+        const seat = mySeat();
+        if (!seat) return { ok: false, error: 'Súbete a un asiento para tirar la ruleta.' };
+        let id = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+        let number = '';
+        if (supabase && !isMockBackend) {
+          const { data, error } = await supabase.rpc('spin_roulette', { p_room: room.id });
+          if (error) {
+            if (error.message.includes('too_fast')) return { ok: false, error: 'Espera unos segundos para volver a tirar.' };
+            if (error.message.includes('roulette_off')) return { ok: false, error: 'La ruleta no está activada.' };
+            return { ok: false, error: 'No se pudo tirar la ruleta.' };
+          }
+          const d = data as { id: string; number: string };
+          id = d.id;
+          number = d.number;
+        } else {
+          number = [0, 1, 2].map(() => String(randomDigit())).join('');
+        }
+        await broadcast({ type: 'roulette', id, seatIndex: seat.index, userName: me.displayName, number });
+        return { ok: true, error: null };
+      },
+
       /** Tira 2 dados desde un asiento; todos en la sala los ven caer con los mismos valores. */
       rollDice: async (seatIndex: number) => {
-        const { me } = ctx();
+        const { me, room } = ctx();
+        if ((room.funMode ?? 'none') !== 'dice') return { ok: false, error: 'Los dados no están activados.' };
         const roll = rollPair();
         await broadcast({ type: 'dice', id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, seatIndex, userName: me.displayName, values: roll.values });
         return { ok: true, error: null };
       },
 
       /** Aviso del sistema solo en este teléfono (p. ej. el resultado de los dados al terminar de girar). */
-      localNote: (text: string) => {
+      localNote: (text: string, fun = false) => {
         const me = meRef.current;
-        dispatch({ type: 'event', event: { type: 'local_note', text }, meId: me?.id ?? '' });
+        dispatch({ type: 'event', event: { type: 'local_note', text, fun }, meId: me?.id ?? '' });
       },
 
       sendReaction: async (emoji: string) => {

@@ -2798,3 +2798,56 @@ revoke all on function public.profile_card(uuid) from public, anon;
 revoke all on function public.admin_set_card_bg(uuid, text) from public, anon;
 grant execute on function public.profile_card(uuid) to authenticated;
 grant execute on function public.admin_set_card_bg(uuid, text) to authenticated;
+-- 20. Dados y ruleta: el anfitrión/moderador activa uno a la vez; la ruleta se sortea en el servidor.
+alter table public.rooms add column if not exists fun_mode text not null default 'none' check (fun_mode in ('none', 'dice', 'roulette'));
+
+create or replace function public.set_room_fun(p_room uuid, p_mode text) returns text
+language plpgsql security definer set search_path = public as $$
+declare cur text;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if p_mode not in ('none', 'dice', 'roulette') then raise exception 'invalid_mode'; end if;
+  if not public.is_room_staff(p_room) then raise exception 'only_host'; end if;
+  select fun_mode into cur from public.rooms where id = p_room for update;
+  if not found then raise exception 'room_not_found'; end if;
+  -- No se pueden tener los dos: primero se desactiva uno y luego se activa el otro.
+  if p_mode <> 'none' and cur <> 'none' and cur <> p_mode then raise exception 'other_active'; end if;
+  update public.rooms set fun_mode = p_mode where id = p_room;
+  return p_mode;
+end $$;
+
+create table if not exists public.roulette_spins (
+  id         uuid primary key default gen_random_uuid(),
+  room_id    uuid not null references public.rooms (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  number     text not null check (number ~ '^[0-9]{3}$'),
+  created_at timestamptz not null default now()
+);
+create index if not exists roulette_spins_room_idx on public.roulette_spins (room_id, created_at desc);
+alter table public.roulette_spins enable row level security;
+drop policy if exists "roulette_select" on public.roulette_spins;
+create policy "roulette_select" on public.roulette_spins for select to authenticated using (true);
+
+-- Sorteo en el servidor: 3 dígitos independientes y uniformes (0-9) con bytes aleatorios criptográficos.
+create or replace function public.spin_roulette(p_room uuid) returns json
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare d int[] := '{}'; b bytea; v int; n text; sid uuid; last timestamptz;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if (select fun_mode from public.rooms where id = p_room) is distinct from 'roulette' then raise exception 'roulette_off'; end if;
+  select max(created_at) into last from public.roulette_spins where user_id = auth.uid();
+  if last is not null and last > now() - interval '4 seconds' then raise exception 'too_fast'; end if;
+  while coalesce(array_length(d, 1), 0) < 3 loop
+    b := gen_random_bytes(1);
+    v := get_byte(b, 0);
+    if v < 250 then d := d || (v % 10); end if; -- se descarta 250..255 para no tener sesgo
+  end loop;
+  n := d[1]::text || d[2]::text || d[3]::text;
+  insert into public.roulette_spins (room_id, user_id, number) values (p_room, auth.uid(), n) returning id into sid;
+  return json_build_object('id', sid, 'number', n);
+end $$;
+
+revoke all on function public.set_room_fun(uuid, text) from public, anon;
+revoke all on function public.spin_roulette(uuid) from public, anon;
+grant execute on function public.set_room_fun(uuid, text) to authenticated;
+grant execute on function public.spin_roulette(uuid) to authenticated;

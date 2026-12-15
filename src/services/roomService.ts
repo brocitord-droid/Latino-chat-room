@@ -33,6 +33,7 @@ interface RoomRow {
   seat_theme_expires_at: string | null;
   background_url?: string | null;
   allow_photos?: boolean | null;
+  fun_mode?: string | null;
   created_at: string;
   host?: {
     id: string;
@@ -93,6 +94,7 @@ const roomFromRow = (row: RoomRow, moderatorIds: string[] = [], bannedUserIds: s
     : DEFAULT_SEAT_THEME,
   backgroundUrl: row.background_url ?? null,
   allowPhotos: !!row.allow_photos,
+  funMode: row.fun_mode === 'dice' || row.fun_mode === 'roulette' ? row.fun_mode : 'none',
 });
 
 // Salas creadas localmente en modo mock.
