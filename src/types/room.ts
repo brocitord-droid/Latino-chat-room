@@ -211,6 +211,8 @@ export interface RoomVideo extends VideoItem {
   seatCount: number;
   prevSeatCount: number;
   setBy: string | null;
+  /** Luz RGB detrás de la pantalla (la apaga el anfitrión o un moderador). */
+  rgbOn: boolean;
 }
 
 export const VIDEO_SEAT_COUNTS = [4, 6, 8, 10] as const;

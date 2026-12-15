@@ -2399,3 +2399,16 @@ grant execute on function public.room_video_set(uuid, text, text, text, text, in
 grant execute on function public.room_video_control(uuid, boolean, double precision) to authenticated;
 grant execute on function public.room_video_clear(uuid) to authenticated;
 grant execute on function public.server_now_ms() to authenticated;
+
+-- 13. Luz RGB de la pantalla de video (anfitrión o moderador).
+alter table public.room_video add column if not exists rgb_on boolean not null default true;
+create or replace function public.room_video_rgb(p_room_id uuid, p_on boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if not public.is_room_staff(p_room_id) then raise exception 'only_staff'; end if;
+  update public.room_video set rgb_on = coalesce(p_on, true) where room_id = p_room_id;
+  if not found then raise exception 'no_video'; end if;
+end $$;
+revoke all on function public.room_video_rgb(uuid, boolean) from public, anon;
+grant execute on function public.room_video_rgb(uuid, boolean) to authenticated;

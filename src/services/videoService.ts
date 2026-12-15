@@ -90,6 +90,7 @@ type Row = {
   prev_seat_count: number;
   set_by: string | null;
   updated_at: string;
+  rgb_on?: boolean | null;
 };
 const fromRow = (r: Row): RoomVideo => ({
   videoId: r.video_id,
@@ -105,6 +106,7 @@ const fromRow = (r: Row): RoomVideo => ({
   seatCount: r.seat_count,
   prevSeatCount: r.prev_seat_count,
   setBy: r.set_by,
+  rgbOn: r.rgb_on ?? true,
 });
 
 export const fetchRoomVideo = async (roomId: string): Promise<RoomVideo | null> => {
@@ -151,7 +153,7 @@ const rpcError = (m: string): string => {
 export const setRoomVideo = async (roomId: string, item: VideoItem, seatCount: number, prevSeatCount: number, me: string): Promise<string | null> => {
   if (!supabase) {
     const prev = demoVideos.get(roomId);
-    demoVideos.set(roomId, { ...item, playing: true, positionSec: 0, updatedAt: serverNow(), seatCount, prevSeatCount: prev?.prevSeatCount ?? prevSeatCount, setBy: me });
+    demoVideos.set(roomId, { ...item, playing: true, positionSec: 0, updatedAt: serverNow(), seatCount, prevSeatCount: prev?.prevSeatCount ?? prevSeatCount, setBy: me, rgbOn: prev?.rgbOn ?? true });
     demoEmit(roomId);
     return null;
   }
@@ -203,4 +205,19 @@ export const formatClock = (sec: number): string => {
   const m = Math.floor(sec / 60) % 60;
   const h = Math.floor(sec / 3600);
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+};
+
+/** Enciende o apaga la luz RGB de la pantalla (solo anfitrión o moderador; lo comprueba el servidor). */
+export const setRoomVideoRgb = async (roomId: string, on: boolean): Promise<string | null> => {
+  if (!supabase) {
+    const v = demoVideos.get(roomId);
+    if (!v) return 'No hay video puesto.';
+    demoVideos.set(roomId, { ...v, rgbOn: on });
+    demoEmit(roomId);
+    return null;
+  }
+  const { error } = await supabase.rpc('room_video_rgb', { p_room_id: roomId, p_on: on });
+  if (error) return rpcError(error.message);
+  await refreshLocal(roomId);
+  return null;
 };

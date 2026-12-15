@@ -24,8 +24,10 @@ export const AnimatedSticker = ({ sticker, size }: { sticker: Sticker; size: num
   // Figura completa (9:16), un poco más grande que el asiento y centrada sobre él.
   const h = Math.round(size * 1.75);
   const w = Math.round((h * 9) / 16);
+  // La foto del asiento mide size + 14 (con su aro): centramos la pegatina exactamente sobre ella.
+  const box = size + 14;
   return (
-    <Animated.View pointerEvents="none" style={[styles.wrap, { width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, transform: [{ scale }] }]}>
+    <Animated.View pointerEvents="none" style={[styles.wrap, { width: w, height: h, left: (box - w) / 2, top: (box - h) / 2, transform: [{ scale }] }]}>
       <Image source={sticker.animation} style={{ width: w, height: h }} contentFit="contain" autoplay cachePolicy="memory" />
       {sticker.sound ? <StickerSound source={sticker.sound} /> : null}
     </Animated.View>
@@ -55,6 +57,6 @@ export const StickerThumb = ({ sticker, size }: { sticker: Sticker; size: number
   );
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: '50%', top: '50%', zIndex: 50, elevation: 12 },
+  wrap: { position: 'absolute', zIndex: 50, elevation: 12 },
   emoji: { position: 'absolute', alignSelf: 'center', top: '20%', fontSize: 30 },
 });

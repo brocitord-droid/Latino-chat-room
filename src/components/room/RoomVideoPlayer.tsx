@@ -6,9 +6,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { WebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 
 import { showToast } from '@/components/ui';
-import { controlRoomVideo, expectedPosition, formatClock } from '@/services/videoService';
+import { controlRoomVideo, expectedPosition, formatClock, setRoomVideoRgb } from '@/services/videoService';
+import { RgbGlow } from './RgbGlow';
 import { useApp } from '@/store/appStore';
-import { colors, radius } from '@/theme';
+import { colors } from '@/theme';
 import type { RoomVideo } from '@/types';
 
 interface NativeWebViewHandle {
@@ -59,8 +60,11 @@ const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string; video: RoomVideo; canControl: boolean }) => {
   const { width } = useWindowDimensions();
   const lowData = useApp((s) => s.settings.lowDataMode);
-  const playerWidth = Math.min(width - 20, 720);
-  const playerHeight = Math.round((playerWidth * 9) / 16);
+  // Pantalla tipo televisor: marco fino, pie plateado y luz RGB detrás.
+  const BEZEL = 5;
+  const playerWidth = Math.min(width - 32, 720);
+  const screenW = playerWidth - BEZEL * 2;
+  const playerHeight = Math.round((screenW * 9) / 16);
 
   const webRef = useRef<NativeWebViewHandle>(null);
   const [armed, setArmed] = useState(!lowData);
@@ -247,6 +251,8 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
   const overlayOn = showUi && armed && !failed;
   return (
     <View style={[styles.wrap, { width: playerWidth }]}>
+      <RgbGlow on={video.rgbOn} width={playerWidth} height={playerHeight + BEZEL * 2 + 2} radius={10}>
+      <View style={styles.tv}>
       <View style={[styles.screen, { height: playerHeight }]}>
         {renderPlayer()}
         {/* Capa que recibe los toques: muestra u oculta los controles. */}
@@ -283,8 +289,8 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
           <>
             <LinearGradient colors={['rgba(0,0,0,0.75)', 'transparent']} style={styles.topShade} pointerEvents="none" />
             <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={styles.bottomShade} pointerEvents="none" />
-            <View style={styles.topRow} pointerEvents="none">
-              <View style={{ flex: 1 }}>
+            <View style={styles.topRow} pointerEvents="box-none">
+              <View style={{ flex: 1 }} pointerEvents="none">
                 <Text style={styles.title} numberOfLines={1}>
                   {video.title}
                 </Text>
@@ -292,6 +298,17 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
                   {video.channel}
                 </Text>
               </View>
+              {canControl ? (
+                <Ctl
+                  icon={video.rgbOn ? 'bulb' : 'bulb-outline'}
+                  label={video.rgbOn ? 'Apagar luz RGB' : 'Encender luz RGB'}
+                  text="RGB"
+                  onPress={() => {
+                    poke();
+                    void setRoomVideoRgb(roomId, !video.rgbOn).then((err) => err && showToast(err, 'error'));
+                  }}
+                />
+              ) : null}
             </View>
             <View style={styles.middle} pointerEvents="box-none">
               {canControl ? (
@@ -365,6 +382,11 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
           </View>
         ) : null}
       </View>
+      </View>
+      </RgbGlow>
+      {/* Pie del televisor */}
+      <View style={styles.neck} />
+      <LinearGradient colors={['#E9EDF2', '#9AA3AE', '#5D6570']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.stand} />
     </View>
   );
 };
@@ -377,8 +399,11 @@ const Ctl = ({ icon, label, onPress, text, big }: { icon: React.ComponentProps<t
 );
 
 const styles = StyleSheet.create({
-  wrap: { alignSelf: 'center', borderRadius: radius.lg, overflow: 'hidden', backgroundColor: 'rgba(10,6,20,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  screen: { width: '100%', backgroundColor: '#000' },
+  wrap: { alignSelf: 'center', alignItems: 'center', marginTop: 8, marginBottom: 2 },
+  tv: { padding: 5, borderRadius: 10, backgroundColor: '#0E0E12', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', overflow: 'hidden' },
+  neck: { width: 26, height: 7, backgroundColor: '#7C8591' },
+  stand: { width: '34%', height: 6, borderRadius: 3 },
+  screen: { width: '100%', backgroundColor: '#000', borderRadius: 4, overflow: 'hidden' },
   fill: { flex: 1, backgroundColor: '#000' },
   web: { flex: 1, backgroundColor: '#000' },
   center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 10 },
