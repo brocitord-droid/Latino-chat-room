@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+
+import { enterRoom } from '@/services/roomNavigation';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { Button, GlassView, Screen } from '@/components/ui';
@@ -28,7 +29,7 @@ export default function PrivacyScreen() {
           ))}
         </GlassView>
       ))}
-      <Button title="Ir a Reportes y ayuda" onPress={() => router.push(`/room/${REPORTS_ROOM_ID}`)} />
+      <Button title="Ir a Reportes y ayuda" onPress={() => void enterRoom(REPORTS_ROOM_ID)} />
     </Screen>
   );
 }

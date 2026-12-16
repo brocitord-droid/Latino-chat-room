@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { enterRoom } from '@/services/roomNavigation';
 import { useEffect, useState } from 'react';
 import { Alert, FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -85,7 +86,7 @@ export default function TeamPanelScreen() {
       back
       title="Panel del equipo"
       right={
-        <PressableScale onPress={() => router.push(`/room/${REPORTS_ROOM_ID}`)} accessibilityLabel="Abrir sala Reportes y ayuda" style={styles.headerBtn}>
+        <PressableScale onPress={() => void enterRoom(REPORTS_ROOM_ID)} accessibilityLabel="Abrir sala Reportes y ayuda" style={styles.headerBtn}>
           <Ionicons name="chatbubbles" size={20} color={colors.gold} />
         </PressableScale>
       }

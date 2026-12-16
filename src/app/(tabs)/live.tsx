@@ -17,6 +17,7 @@ import { ensurePermission, pickImage } from '@/services/deviceService';
 import { setRoomPassword } from '@/services/roomAccessService';
 import { createRoom, emptySeat, updateRoomConfig } from '@/services/roomService';
 import { uploadImage } from '@/services/socialService';
+import { leaveMinimizedRoomFor } from '@/services/roomNavigation';
 import { trackMission, useApp } from '@/store/appStore';
 import { colors, radius } from '@/theme';
 import { coverFor } from '@/utils';
@@ -146,6 +147,8 @@ export default function GoLiveScreen() {
 
   const start = async () => {
     if (!profile) return;
+    // Solo una sala a la vez: si tienes otra minimizada, se cierra (si es tuya) o sales de ella.
+    if (!(await leaveMinimizedRoomFor(null))) return;
     if (!(await ensurePermission('microphone'))) {
       showToast('Necesitas permitir el micrófono para transmitir.', 'error');
       return;

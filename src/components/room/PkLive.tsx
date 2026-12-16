@@ -12,22 +12,24 @@ import { colors } from '@/theme';
  * - Con la voz aceptada, cada anfitrión manda su voz a la otra sala (relay de Agora).
  * - Si mi anfitrión silenció al rival, en mi sala nadie lo escucha.
  */
-export const usePkAudio = (match: PkMatch | null, side: 'a' | 'b' | null, iAmHost: boolean, opponentHostId: string | null) => {
+export const usePkAudio = (match: PkMatch | null, side: 'a' | 'b' | null, iAmHost: boolean, opponentHostId: string | null, sendVideo = false) => {
   const relayOn = useRef(false);
   const voiceOn = !!match && match.status === 'active' && match.voice === 'on';
+  // Salas multi-cámara: la imagen del anfitrión se manda a la sala rival durante todo el PK (el audio solo con la voz aceptada).
+  const relayWanted = voiceOn || (sendVideo && !!match && match.status === 'active');
   const opponentRoom = match && side ? (side === 'a' ? match.roomB : match.roomA) : null;
   const mutedHere = !!match && !!side && (side === 'a' ? match.muteA : match.muteB);
 
   useEffect(() => {
     if (!iAmHost || !opponentRoom || !opponentHostId) return;
-    if (voiceOn && !relayOn.current) {
+    if (relayWanted && !relayOn.current) {
       relayOn.current = true;
       void rtcService.startPk(opponentRoom, opponentHostId).catch(() => undefined);
-    } else if (!voiceOn && relayOn.current) {
+    } else if (!relayWanted && relayOn.current) {
       relayOn.current = false;
       void rtcService.stopPk().catch(() => undefined);
     }
-  }, [voiceOn, iAmHost, opponentRoom, opponentHostId]);
+  }, [relayWanted, iAmHost, opponentRoom, opponentHostId]);
 
   useEffect(
     () => () => {
@@ -95,6 +97,11 @@ export const PkInviteDialogs = ({
   onChanged: () => void;
 }) => {
   const [dismissed, setDismissed] = useState<string | null>(null);
+  // Cada nueva solicitud de voz vuelve a mostrarse (antes, tras rechazar una, las siguientes no aparecían).
+  const voiceNow = match?.voice ?? 'off';
+  useEffect(() => {
+    if (!voiceNow.startsWith('requested')) setDismissed((d) => (d && d.startsWith('voice-') ? null : d));
+  }, [voiceNow]);
   if (!match || !side || !isHost) return null;
   const inviteKey = `inv-${match.id}`;
   const otherReq = `requested_${side === 'a' ? 'b' : 'a'}`;

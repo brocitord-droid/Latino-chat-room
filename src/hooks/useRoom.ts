@@ -24,6 +24,7 @@ import {
   getRoom,
   persistChatMessage,
   persistSeat,
+  persistSeatMedia,
   setModerator as setModeratorRemote,
   updateRoomConfig,
 } from '@/services/roomService';
@@ -149,15 +150,17 @@ export const useRoom = (roomId: string): UseRoomResult => {
         if (cancelled) return;
 
         const amHost = room.host.id === me.id;
-        await rtcService.joinRoom({ roomId: room.id, userId: me.id, mode: room.mode, asBroadcaster: amHost });
-        rtcService.registerUsers(seats.filter((s) => s.user).map((s) => s.user!.id));
-
+        // Primero avisar a la sala (así los demás te ven al instante) y después conectar el audio/vídeo,
+        // que puede tardar unos segundos mientras se pide el permiso de Agora.
         await channel.send({ type: 'member_join', user: me, entranceEffectId: appStore.getState().user?.entranceEffectId ?? 'none' });
 
         // El anfitrión ocupa automáticamente el asiento 0 si está libre.
         if (amHost && !seats[0]?.user) {
           await channel.send({ type: 'seat_take', seatIndex: 0, user: me });
         }
+
+        await rtcService.joinRoom({ roomId: room.id, userId: me.id, mode: room.mode, asBroadcaster: amHost });
+        rtcService.registerUsers(seats.filter((s) => s.user).map((s) => s.user!.id));
       } catch (error) {
         if (!cancelled) dispatch({ type: 'status', status: 'error', error: error instanceof Error ? error.message : String(error) });
       }
@@ -505,6 +508,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         const next = !rtcService.getState().micOn;
         await rtcService.setMic(next);
         await broadcast({ type: 'seat_state', seatIndex: seat.index, micOn: next, cameraOn: rtcService.getState().cameraOn });
+        void persistSeatMedia(ctx().room.id, seat.index, ctx().me.id, next, rtcService.getState().cameraOn).catch(() => undefined);
         return { ok: true, error: null };
       },
 
@@ -515,6 +519,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         const next = !rtcService.getState().cameraOn;
         await rtcService.setCamera(next);
         await broadcast({ type: 'seat_state', seatIndex: seat.index, micOn: rtcService.getState().micOn, cameraOn: next });
+        void persistSeatMedia(ctx().room.id, seat.index, ctx().me.id, rtcService.getState().micOn, next).catch(() => undefined);
         return { ok: true, error: null };
       },
 

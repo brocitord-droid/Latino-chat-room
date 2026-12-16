@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { enterRoom } from '@/services/roomNavigation';
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -19,7 +19,7 @@ export const RoomCard = ({ room, width }: { room: RoomSummary; width: number }) 
   const mode = MODE_LABEL[room.mode];
   return (
     <PressableScale
-      onPress={() => router.push(`/room/${room.id}`)}
+      onPress={() => void enterRoom(room.id)}
       style={[styles.card, { width }]}
       scaleTo={0.97}
       accessibilityRole="button"

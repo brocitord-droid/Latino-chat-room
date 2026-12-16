@@ -3189,3 +3189,23 @@ do $$ begin
     create policy "app_crash_reports_insert" on public.app_crash_reports for insert to authenticated with check (user_id = auth.uid());
   end if;
 end $$;
+
+-- 26. Si una sala se cierra, su PK (pendiente o en curso) se cancela automáticamente.
+create or replace function public.rooms_close_cancel_pk() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v public.pk_matches;
+begin
+  if new.is_closed and not coalesce(old.is_closed, false) then
+    for v in select * from public.pk_matches where (room_a = new.id or room_b = new.id) and status in ('pending', 'active') for update loop
+      update public.pk_matches
+         set status = 'cancelled',
+             ends_at = case when v.status = 'active' then least(coalesce(v.ends_at, now()), now()) else v.ends_at end,
+             voice = 'off'
+       where id = v.id;
+      update public.rooms set is_pk_active = false where id in (v.room_a, v.room_b);
+    end loop;
+  end if;
+  return new;
+end $$;
+create or replace trigger rooms_close_cancel_pk_trg after update of is_closed on public.rooms
+  for each row execute function public.rooms_close_cancel_pk();

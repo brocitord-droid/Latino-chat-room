@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { enterRoom } from '@/services/roomNavigation';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Chip, GlassView, ListRow, Screen, SectionTitle, ToggleRow, showToast } from '@/components/ui';
@@ -79,7 +80,7 @@ export default function SettingsScreen() {
       <GlassView padded>
         <ListRow icon="shield-checkmark" title="Política de privacidad y seguridad" onPress={() => router.push('/profile/privacy')} />
         <ListRow icon="key" title="Permisos de la app" subtitle="Micrófono, cámara, fotos y notificaciones" onPress={() => router.push('/profile/permissions')} />
-        <ListRow icon="flag" title="Reportar un problema" subtitle="Usuarios, pagos, fallas de la app" onPress={() => router.push(`/room/${REPORTS_ROOM_ID}`)} />
+        <ListRow icon="flag" title="Reportar un problema" subtitle="Usuarios, pagos, fallas de la app" onPress={() => void enterRoom(REPORTS_ROOM_ID)} />
       </GlassView>
 
       <SectionTitle title="Contáctanos" />
@@ -92,7 +93,7 @@ export default function SettingsScreen() {
           <Text style={styles.idText}>{REPORTS_ROOM_ID.slice(-6).toUpperCase()}</Text>
         </View>
         <View style={styles.row}>
-          <Button small title="Ir a la sala" icon="chatbubbles" onPress={() => router.push(`/room/${REPORTS_ROOM_ID}`)} />
+          <Button small title="Ir a la sala" icon="chatbubbles" onPress={() => void enterRoom(REPORTS_ROOM_ID)} />
           <Button
             small
             variant="ghost"

@@ -193,6 +193,10 @@ class RtcService {
     await this.adapter.startPkRelay(opponentRoomId, opponentHostId);
   }
 
+  async setReceiveVideo(on: boolean): Promise<void> {
+    await this.adapter.setReceiveVideo?.(on);
+  }
+
   async stopPk(): Promise<void> {
     await this.adapter.stopPkRelay();
   }

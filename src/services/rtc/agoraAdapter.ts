@@ -230,13 +230,24 @@ export class AgoraRtcAdapter implements RtcAdapter {
 
   async startPkRelay(opponentChannelId: string, _opponentHostUid: string): Promise<void> {
     if (!this.engine || !this.options) return;
-    const destToken =
-      (await fetchRtcToken(env.agoraTokenUrl, { channel: opponentChannelId, uid: this.localUidNumeric, role: 'publisher' }, this.getAccessToken())) ?? '';
+    const access = this.getAccessToken();
+    const [destToken, srcToken] = await Promise.all([
+      fetchRtcToken(env.agoraTokenUrl, { channel: opponentChannelId, uid: this.localUidNumeric, role: 'publisher' }, access),
+      // Agora pide que el canal de origen use un token creado con uid 0 (no el token propio del anfitrión).
+      fetchRtcToken(env.agoraTokenUrl, { channel: this.options.channelId, uid: 0, role: 'publisher' }, access),
+    ]);
+    if (!this.engine || !this.options) return;
     this.engine.startOrUpdateChannelMediaRelay({
-      srcInfo: { channelName: this.options.channelId, uid: 0, token: this.options.token ?? '' },
-      destInfos: [{ channelName: opponentChannelId, uid: this.localUidNumeric, token: destToken }],
+      srcInfo: { channelName: this.options.channelId, uid: 0, token: srcToken ?? '' },
+      destInfos: [{ channelName: opponentChannelId, uid: this.localUidNumeric, token: destToken ?? '' }],
       destCount: 1,
     });
+  }
+
+  async setReceiveVideo(on: boolean): Promise<void> {
+    if (!this.engine) return;
+    if (on) this.engine.enableVideo();
+    this.engine.updateChannelMediaOptions({ autoSubscribeVideo: on || this.options?.mode !== 'multi_audio' });
   }
 
   async stopPkRelay(): Promise<void> {

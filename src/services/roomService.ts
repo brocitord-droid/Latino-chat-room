@@ -339,6 +339,12 @@ export const fetchSeats = async (room: Room): Promise<Seat[]> => {
 };
 
 /** Persiste un asiento (fuente de verdad para quien entra tarde a la sala). */
+/** Guarda si el micrófono y la cámara de un asiento están encendidos (lo ven la sala rival en el PK y quien entra después). */
+export const persistSeatMedia = async (roomId: string, seatIndex: number, userId: string, micOn: boolean, cameraOn: boolean): Promise<void> => {
+  if (!supabase) return;
+  await supabase.from('room_seats').update({ mic_on: micOn, camera_on: cameraOn, updated_at: new Date().toISOString() }).eq('room_id', roomId).eq('seat_index', seatIndex).eq('user_id', userId);
+};
+
 export const persistSeat = async (roomId: string, seat: Seat): Promise<void> => {
   if (!supabase) return;
   // Una persona solo puede estar en un asiento: al cambiarse (o si quedó un asiento viejo guardado), se libera el anterior primero.

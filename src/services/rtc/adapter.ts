@@ -22,6 +22,8 @@ export interface RtcAdapter {
   /** Conecta el audio/vídeo con la sala rival durante un PK. */
   startPkRelay(opponentChannelId: string, opponentHostUid: string): Promise<void>;
   stopPkRelay(): Promise<void>;
+  /** Recibir vídeo aunque la sala sea solo de voz (p. ej. la cámara del rival en un PK). */
+  setReceiveVideo?(on: boolean): Promise<void>;
   playMusic(url: string, durationSec: number): Promise<void>;
   pauseMusic(): Promise<void>;
   resumeMusic(): Promise<void>;

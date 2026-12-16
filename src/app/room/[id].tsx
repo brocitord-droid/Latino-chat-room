@@ -42,7 +42,7 @@ import { fetchPkStreaks, stopPkMatch } from '@/services/pkService';
 import { isMockBackend } from '@/services/supabase';
 import { VideoPickerSheet } from '@/components/room/VideoPickerSheet';
 import { useRoomVideo } from '@/hooks/useRoomVideo';
-import { getMiniRoom, onLeaveMiniRoom, setMiniRoom } from '@/store/miniRoom';
+import { getMiniRoom, onCloseMiniRoom, onLeaveMiniRoom, setMiniRoom } from '@/store/miniRoom';
 import { RoomPasswordSheet, RoomGate } from '@/components/room/RoomPrivate';
 import { CompactConfirm, IconMenu } from '@/components/ui';
 import { rtcService } from '@/services/rtcService';
@@ -110,7 +110,14 @@ function RoomScreen() {
     return idle;
   }, [realPk, state.pk, pkMatch, pkSide, pkReal.opponent]);
   // Voz entre las dos salas (los anfitriones) y silencio del rival en mi sala.
-  usePkAudio(pkMatch, pkSide, state.room?.host.id === me?.id, pkReal.opponent?.host.id ?? null);
+  usePkAudio(pkMatch, pkSide, state.room?.host.id === me?.id, pkReal.opponent?.host.id ?? null, state.room?.mode === 'multi_camera');
+  // Sala de voz en PK con una sala multi-cámara: se recibe la imagen del anfitrión rival.
+  const pkVideoOn = state.room?.mode === 'multi_audio' && state.pk.phase !== 'idle' && state.pk.phase !== 'matching' && !!state.pk.opponentRoomId;
+  useEffect(() => {
+    if (!pkVideoOn) return undefined;
+    void rtcService.setReceiveVideo(true).catch(() => undefined);
+    return () => void rtcService.setReceiveVideo(false).catch(() => undefined);
+  }, [pkVideoOn]);
   // Racha de PK ganados seguidos de cada sala.
   const [streaks, setStreaks] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -151,6 +158,17 @@ function RoomScreen() {
     () =>
       onLeaveMiniRoom((id) => {
         if (id === roomId) navigation.goBack();
+      }),
+    [roomId, navigation],
+  );
+  // El anfitrión entra a otra sala: su sala minimizada se cierra para todos.
+  const closeRoomRef = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(
+    () =>
+      onCloseMiniRoom(async (id) => {
+        if (id !== roomId) return;
+        await closeRoomRef.current().catch(() => undefined);
+        navigation.goBack();
       }),
     [roomId, navigation],
   );
@@ -326,10 +344,11 @@ function RoomScreen() {
   };
 
   const leave = () => setDialog('exit');
+  closeRoomRef.current = actions.closeRoom;
 
   // Minimizar: la sala sigue sonando en un cuadrito flotante mientras navegas por la app.
   const minimize = () => {
-    setMiniRoom({ id: room.id, title: room.title, coverUrl: room.coverUrl, seated: !!mySeat });
+    setMiniRoom({ id: room.id, title: room.title, coverUrl: room.coverUrl, seated: !!mySeat, isHost: isHost && !room.isHouse });
     router.push('/');
   };
 
@@ -422,6 +441,8 @@ function RoomScreen() {
           {pk.phase !== 'idle' && pk.phase !== 'matching' && pk.opponentRoomId && !isVertical ? (
             <PkStage
               seats={seats}
+              roomId={room.id}
+              meId={me.id}
               opponentRoomId={pk.opponentRoomId}
               onSeatPress={onSeatPress}
               controls={
@@ -894,7 +915,8 @@ function RoomScreen() {
         onClose={() => setDialog(null)}
         actions={[
           { icon: 'contract', label: 'Minimizar la sala', onPress: minimize },
-          { icon: 'log-out-outline', label: 'Salir de la sala', onPress: () => router.back() },
+          // El anfitrión no puede irse dejando su sala abierta: la minimiza o la cierra.
+          ...(isHost && !room.isHouse ? [] : [{ icon: 'log-out-outline' as const, label: 'Salir de la sala', onPress: () => router.back() }]),
           ...(isHost && !room.isHouse ? [{ icon: 'power' as const, label: 'Cerrar la sala para todos', danger: true, onPress: () => void actions.closeRoom().then(() => router.back()) }] : []),
         ]}
       />
