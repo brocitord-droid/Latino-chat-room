@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraGrid } from '@/components/room/CameraGrid';
 import { SeatGrid } from '@/components/room/SeatGrid';
 import { showToast } from '@/components/ui';
+import { GlassView } from '@/components/ui/Glass';
 import { CAMERA_DESIGNS, seatCountLabel, type CameraDesign } from '@/constants/cameraLayouts';
 import { layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
 import { toPublicUser } from '@/services/authService';
@@ -17,7 +18,10 @@ import { setRoomPassword } from '@/services/roomAccessService';
 import { createRoom, emptySeat, updateRoomConfig } from '@/services/roomService';
 import { uploadImage } from '@/services/socialService';
 import { trackMission, useApp } from '@/store/appStore';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
+import { coverFor } from '@/utils';
+import { DriftingLayer } from '@/components/room/DriftingLayer';
+import { TEXTURES } from '@/constants/textures';
 import type { RoomMode, Seat } from '@/types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -145,65 +149,77 @@ export default function GoLiveScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Fondo de la sala: lo que elijas se ve al instante. */}
-      {bgUri ? <Image source={{ uri: bgUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-      <LinearGradient
-        colors={bgUri ? ['rgba(20,6,50,0.55)', 'rgba(20,6,50,0.25)', 'rgba(20,6,50,0.85)'] : ['#4C1D95', '#2E1065', '#1E0B4B']}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View style={styles.topRow}>
-          <Pressable onPress={() => setIsPrivate((v) => !v)} style={[styles.chip, isPrivate && styles.chipOn]} accessibilityRole="switch" accessibilityState={{ checked: isPrivate }}>
-            <Ionicons name={isPrivate ? 'lock-closed' : 'lock-open'} size={14} color={isPrivate ? '#2A1A00' : '#fff'} />
-            <Text style={[styles.chipText, isPrivate && { color: '#2A1A00' }]}>{isPrivate ? 'Privada' : 'Pública'}</Text>
-          </Pressable>
-          <Pressable onPress={() => router.navigate('/')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar">
-            <Ionicons name="close" size={30} color="#fff" />
-          </Pressable>
+      {/* Fondo: exactamente el mismo que tendrá la sala. */}
+      {bgUri ? (
+        <View style={StyleSheet.absoluteFill}>
+          <Image source={{ uri: bgUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <LinearGradient colors={['rgba(5,2,12,0.45)', 'rgba(5,2,12,0.15)', 'rgba(5,2,12,0.75)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
         </View>
+      ) : (
+        <>
+          <Image source={{ uri: coverFor(roomTitle) }} style={[StyleSheet.absoluteFill, { opacity: 0.25 }]} blurRadius={20} />
+          <LinearGradient colors={['rgba(26,11,51,0.85)', 'rgba(11,6,20,0.95)', '#05020C']} style={StyleSheet.absoluteFill} />
+          <DriftingLayer source={TEXTURES.roomBokeh} opacity={0.45} />
+          <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.55)']} locations={[0, 0.18, 0.7, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        </>
+      )}
 
-        {/* Portada + título */}
-        <View style={styles.head}>
-          <Pressable onPress={chooseBg} onLongPress={() => setBgUri(null)} style={styles.cover} accessibilityRole="button" accessibilityLabel="Elegir portada y fondo de la sala">
-            <View style={styles.coverClip}>
-              {bgUri || host?.avatarUrl ? (
-                <Image source={{ uri: bgUri ?? host?.avatarUrl ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" />
-              ) : (
-                <Ionicons name="image" size={34} color="rgba(255,255,255,0.7)" />
-              )}
-            </View>
-            <View style={styles.camBadge}>
-              <Ionicons name="camera" size={16} color="#fff" />
-            </View>
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.headLabel}>Título de la sala</Text>
-            <View style={styles.titleLine}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {/* Cabecera igual a la de la sala, pero editable: toca la foto para poner el fondo y escribe el título. */}
+        <View style={styles.header}>
+          <View style={styles.hostPill}>
+            <Pressable onPress={chooseBg} onLongPress={() => setBgUri(null)} style={styles.cover} accessibilityRole="button" accessibilityLabel="Elegir fondo de la sala">
+              <View style={styles.coverClip}>
+                {bgUri || host?.avatarUrl ? <Image source={{ uri: bgUri ?? host?.avatarUrl ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              </View>
+              <View style={styles.camBadge}>
+                <Ionicons name="camera" size={10} color="#fff" />
+              </View>
+            </Pressable>
+            <View style={{ width: 150 }}>
               <TextInput
                 style={styles.titleInput}
                 placeholder={`Sala de ${profile?.displayName ?? ''}`}
-                placeholderTextColor="rgba(255,255,255,0.55)"
+                placeholderTextColor="rgba(255,255,255,0.85)"
                 value={title}
                 onChangeText={(t) => setTitle(t.slice(0, TITLE_MAX))}
                 maxLength={TITLE_MAX}
+                accessibilityLabel="Título de la sala"
               />
-              <Text style={styles.counter}>
-                {title.length}/{TITLE_MAX}
+              <Text style={styles.roomSub}>
+                ID ······ · {title.length}/{TITLE_MAX}
               </Text>
             </View>
-            {isPrivate ? (
-              <TextInput
-                style={styles.codeInput}
-                placeholder="Contraseña de 6 dígitos"
-                placeholderTextColor="rgba(255,255,255,0.5)"
-                value={code}
-                onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-                keyboardType="number-pad"
-                maxLength={6}
-              />
-            ) : null}
+            {isPrivate ? <Ionicons name="lock-closed" size={13} color={colors.goldLight} /> : <Ionicons name="pencil" size={12} color="rgba(255,255,255,0.6)" />}
           </View>
+          <View style={styles.headerRight}>
+            <Ionicons name="trophy" size={18} color={colors.gold} style={{ paddingHorizontal: 4 }} />
+            <View style={styles.viewers}>
+              <Ionicons name="people" size={14} color="#fff" />
+              <Text style={styles.viewersText}>1</Text>
+            </View>
+            <Pressable onPress={() => router.navigate('/')} hitSlop={10} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Cerrar">
+              <Ionicons name="close" size={20} color="#fff" />
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.privRow}>
+          <Pressable onPress={() => setIsPrivate((v) => !v)} style={[styles.chip, isPrivate && styles.chipOn]} accessibilityRole="switch" accessibilityState={{ checked: isPrivate }}>
+            <Ionicons name={isPrivate ? 'lock-closed' : 'lock-open'} size={13} color={isPrivate ? '#2A1A00' : '#fff'} />
+            <Text style={[styles.chipText, isPrivate && { color: '#2A1A00' }]}>{isPrivate ? 'Privada' : 'Pública'}</Text>
+          </Pressable>
+          {isPrivate ? (
+            <TextInput
+              style={styles.codeInput}
+              placeholder="Contraseña 6 dígitos"
+              placeholderTextColor="rgba(255,255,255,0.5)"
+              value={code}
+              onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+          ) : null}
         </View>
 
         {/* Vista previa real: los mismos asientos/cámaras que verás en la sala. */}
@@ -221,6 +237,18 @@ export default function GoLiveScreen() {
           )}
         </View>
 
+        {/* El chat aparece aquí, debajo de los asientos: nunca queda tapado. */}
+        <View pointerEvents="none" style={styles.chat}>
+          <View style={styles.bubble}>
+            <Text style={styles.bubbleText} numberOfLines={1}>📢 ¡Bienvenidos! Respeta a todos 💛</Text>
+          </View>
+          <View style={styles.bubble}>
+            <Text style={[styles.bubbleText, { color: colors.goldLight }]} numberOfLines={1}>👋 {host?.displayName ?? 'Tú'} entró a la sala</Text>
+          </View>
+        </View>
+
+        {/* Panel de creación de sala: cristal con desenfoque. */}
+        <GlassView translucent intensity={45} variant="purple" style={styles.panel}>
         {/* Número de asientos / cámaras */}
         {current.counts.length > 1 ? (
           <View style={styles.counts}>
@@ -271,6 +299,7 @@ export default function GoLiveScreen() {
             );
           })}
         </View>
+        </GlassView>
       </ScrollView>
     </View>
   );
@@ -278,24 +307,36 @@ export default function GoLiveScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#1E0B4B' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 6 },
+  hostPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: radius.pill, paddingRight: 10, paddingVertical: 2, paddingLeft: 2 },
+  roomSub: { color: colors.textMuted, fontSize: 10 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  viewers: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 6 },
+  viewersText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
+  privRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, marginBottom: 4 },
+  chat: { paddingHorizontal: 12, gap: 6, marginTop: 10 },
+  bubble: { alignSelf: 'flex-start', maxWidth: '88%', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(0,0,0,0.4)' },
+  bubbleText: { color: '#fff', fontWeight: '700', fontSize: 12 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, marginTop: 10 },
-  cover: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
-  coverClip: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 42, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  camBadge: { position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15, backgroundColor: '#1F1235', borderWidth: 2, borderColor: '#4C1D95', alignItems: 'center', justifyContent: 'center' },
+  cover: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.18)' },
+  coverClip: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  camBadge: { position: 'absolute', right: -4, bottom: -4, width: 16, height: 16, borderRadius: 8, backgroundColor: '#1F1235', borderWidth: 1, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   headLabel: { color: '#fff', fontWeight: '900', fontSize: 18 },
   titleLine: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.3)', marginTop: 4 },
-  titleInput: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '700', paddingVertical: 6 },
+  titleInput: { color: '#fff', fontWeight: '800', fontSize: 13, padding: 0, margin: 0 },
   counter: { color: 'rgba(255,255,255,0.6)', fontSize: 12 },
-  codeInput: { marginTop: 8, height: 34, borderRadius: 10, paddingHorizontal: 10, color: '#fff', fontWeight: '900', letterSpacing: 4, backgroundColor: 'rgba(0,0,0,0.25)', borderWidth: 1, borderColor: colors.gold },
-  stage: { marginTop: 16, justifyContent: 'center' },
+  codeInput: { width: 150, height: 28, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 0, color: '#fff', fontWeight: '900', letterSpacing: 3, fontSize: 12, backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: colors.gold },
+  stage: { marginTop: 6, justifyContent: 'center' },
   vertical: { marginHorizontal: 16, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   verticalText: { color: 'rgba(255,255,255,0.85)', fontWeight: '800' },
-  counts: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 10 },
+  counts: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipText: { color: '#fff', fontWeight: '800', fontSize: 12 },
-  carouselBand: { marginTop: 12, backgroundColor: 'rgba(10,4,25,0.45)', paddingVertical: 10 },
+  carouselBand: { marginTop: 10, marginHorizontal: -12 },
+  panel: { marginTop: 14, marginHorizontal: 8, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 26 },
   carousel: { gap: 10, paddingHorizontal: 14 },
   tileWrap: { alignItems: 'center' },
   tile: { width: 92, height: 76, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 2, borderColor: 'transparent' },
@@ -303,11 +344,11 @@ const styles = StyleSheet.create({
   tileText: { color: '#fff', fontWeight: '900', fontSize: 13, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 },
   tileLock: { position: 'absolute', top: 6, right: 6 },
   tileBar: { marginTop: 6, width: 40, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
-  startWrap: { marginTop: 18, marginHorizontal: 40 },
+  startWrap: { marginTop: 12, marginHorizontal: 28 },
   start: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   startText: { color: '#fff', fontSize: 19, fontWeight: '800' },
   rules: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center', marginTop: 10 },
-  modes: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 22, paddingHorizontal: 10 },
+  modes: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 14, paddingHorizontal: 10 },
   mode: { alignItems: 'center', gap: 6, flex: 1 },
   modeIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)' },
   modeIconOn: { backgroundColor: '#7C3AED' },
