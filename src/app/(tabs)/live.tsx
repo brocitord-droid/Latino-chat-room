@@ -1,70 +1,75 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { RoomPreview } from '@/components/live/RoomPreview';
-import { Button, Screen, showToast } from '@/components/ui';
+import { CameraGrid } from '@/components/room/CameraGrid';
+import { SeatGrid } from '@/components/room/SeatGrid';
+import { showToast } from '@/components/ui';
 import { CAMERA_DESIGNS, seatCountLabel, type CameraDesign } from '@/constants/cameraLayouts';
-import { ROOM_TAGS } from '@/constants/catalog';
-import { SEAT_LAYOUTS, SEAT_SHAPES, layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
+import { layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
 import { toPublicUser } from '@/services/authService';
 import { ensurePermission, pickImage } from '@/services/deviceService';
 import { setRoomPassword } from '@/services/roomAccessService';
-import { createRoom, updateRoomConfig } from '@/services/roomService';
+import { createRoom, emptySeat, updateRoomConfig } from '@/services/roomService';
 import { uploadImage } from '@/services/socialService';
 import { trackMission, useApp } from '@/store/appStore';
-import { colors, radius } from '@/theme';
-import type { RoomMode } from '@/types';
+import { colors } from '@/theme';
+import type { RoomMode, Seat } from '@/types';
 
-const MODES: { id: RoomMode; title: string; icon: 'mic' | 'videocam' | 'phone-portrait'; counts: number[] }[] = [
-  { id: 'multi_audio', title: 'Multi-audio', icon: 'mic', counts: [5, 10, 15, 20] },
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+const noop = () => undefined;
+const TITLE_MAX = 30;
+
+const MODES: { id: RoomMode; title: string; icon: IconName; counts: number[] }[] = [
+  { id: 'multi_audio', title: 'Audio en vivo', icon: 'mic', counts: [5, 10, 15, 20] },
   { id: 'multi_camera', title: 'Multi-cámara', icon: 'videocam', counts: [4, 8, 12, 15] },
-  { id: 'vertical_live', title: 'Live vertical', icon: 'phone-portrait', counts: [1] },
+  { id: 'vertical_live', title: 'Solo en vivo', icon: 'play', counts: [1] },
 ];
 
-const LAYOUT_ICONS: Record<SeatLayout, React.ComponentProps<typeof Ionicons>['name']> = {
-  grid: 'grid-outline',
-  circle: 'ellipse-outline',
-  pyramid: 'triangle-outline',
-  stage: 'podium-outline',
-  arc: 'radio-outline',
-};
-const CAMERA_ICONS: Record<CameraDesign, React.ComponentProps<typeof Ionicons>['name']> = {
-  grid: 'apps-outline',
-  spotlight: 'tv-outline',
-  mosaic: 'albums-outline',
+/** Tarjetas del carrusel de diseños (colores e iconos propios de cada una). */
+type DesignCard = { key: string; label: string; icon: IconName; colors: [string, string] };
+const AUDIO_CARDS: (DesignCard & { layout: SeatLayout; shape: SeatShape })[] = [
+  { key: 'grid', layout: 'grid', shape: 'circle', label: 'Clásico', icon: 'grid', colors: ['#7C3AED', '#3B82F6'] },
+  { key: 'heart', layout: 'circle', shape: 'heart', label: 'Sala de cita', icon: 'heart', colors: ['#F472B6', '#BE185D'] },
+  { key: 'circle', layout: 'circle', shape: 'circle', label: 'Círculo', icon: 'ellipse-outline', colors: ['#F59E0B', '#B45309'] },
+  { key: 'pyramid', layout: 'pyramid', shape: 'circle', label: 'Pirámide', icon: 'triangle', colors: ['#22C55E', '#15803D'] },
+  { key: 'stage', layout: 'stage', shape: 'circle', label: 'Escenario', icon: 'musical-notes', colors: ['#06B6D4', '#1E40AF'] },
+  { key: 'arc', layout: 'arc', shape: 'circle', label: 'Arco', icon: 'radio', colors: ['#EF4444', '#7F1D1D'] },
+  { key: 'heart-grid', layout: 'grid', shape: 'heart', label: 'Corazones', icon: 'heart-circle', colors: ['#E879F9', '#7E22CE'] },
+];
+const CAMERA_CARDS: Record<CameraDesign, { icon: IconName; colors: [string, string] }> = {
+  grid: { icon: 'apps', colors: ['#7C3AED', '#3B82F6'] },
+  spotlight: { icon: 'person', colors: ['#F59E0B', '#B45309'] },
+  mosaic: { icon: 'albums', colors: ['#EC4899', '#7E22CE'] },
 };
 
-/** Fila con un título pequeño a la izquierda y opciones a la derecha. */
-const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <View style={styles.rowWrap}>
-    <Text style={styles.rowLabel}>{label}</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rowItems}>
-      {children}
-    </ScrollView>
-  </View>
-);
-
-const Pill = ({ label, active, onPress, icon }: { label: string; active?: boolean; onPress: () => void; icon?: React.ComponentProps<typeof Ionicons>['name'] }) => (
-  <Pressable onPress={onPress} style={[styles.pill, active && styles.pillOn]} accessibilityRole="button" accessibilityState={{ selected: active }}>
-    {icon ? <Ionicons name={icon} size={14} color={active ? '#2A1A00' : colors.textSecondary} /> : null}
-    <Text style={[styles.pillText, active && styles.pillTextOn]}>{label}</Text>
+const DesignTile = ({ card, active, disabled, onPress }: { card: DesignCard; active: boolean; disabled?: boolean; onPress: () => void }) => (
+  <Pressable onPress={onPress} disabled={disabled} style={[styles.tileWrap, disabled && { opacity: 0.35 }]} accessibilityRole="button" accessibilityState={{ selected: active, disabled }} accessibilityLabel={card.label}>
+    <LinearGradient colors={card.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.tile, active && styles.tileOn]}>
+      <Ionicons name={card.icon} size={30} color="rgba(255,255,255,0.95)" />
+      <Text style={styles.tileText} numberOfLines={1}>
+        {card.label}
+      </Text>
+      {disabled ? <Ionicons name="lock-closed" size={12} color="#fff" style={styles.tileLock} /> : null}
+    </LinearGradient>
+    <View style={[styles.tileBar, active && { backgroundColor: '#fff' }]} />
   </Pressable>
 );
 
 export default function GoLiveScreen() {
   const profile = useApp((s) => s.user);
   const host = useMemo(() => (profile ? toPublicUser(profile) : null), [profile]);
+  const insets = useSafeAreaInsets();
+  const { height: H } = useWindowDimensions();
   const [mode, setMode] = useState<RoomMode>('multi_audio');
   const [seatCount, setSeatCount] = useState(10);
   const [title, setTitle] = useState('');
-  const [announcement, setAnnouncement] = useState('¡Bienvenidos! Respeta a todos 💛');
-  const [tags, setTags] = useState<string[]>(['Charla']);
   const [loading, setLoading] = useState(false);
-  const [layout, setLayout] = useState<SeatLayout>('grid');
-  const [shape, setShape] = useState<SeatShape>('circle');
+  const [cardKey, setCardKey] = useState('grid');
   const [camDesign, setCamDesign] = useState<CameraDesign>('grid');
   const [bgUri, setBgUri] = useState<string | null>(null);
   const [isPrivate, setIsPrivate] = useState(false);
@@ -72,9 +77,18 @@ export default function GoLiveScreen() {
 
   const current = MODES.find((m) => m.id === mode)!;
   const count = current.counts.includes(seatCount) ? seatCount : current.counts[current.counts.length > 1 ? 1 : 0];
-  // Si el diseño no sirve para ese número de asientos, se usa el clásico.
-  const effLayout: SeatLayout = mode === 'multi_audio' && layoutFits(layout, count) ? layout : 'grid';
+  const card = AUDIO_CARDS.find((c) => c.key === cardKey) ?? AUDIO_CARDS[0];
+  // Si el diseño no sirve para ese número de asientos, se usa el clásico (con la misma forma).
+  const effLayout: SeatLayout = mode === 'multi_audio' && layoutFits(card.layout, count) ? card.layout : 'grid';
+  const shape: SeatShape = card.shape;
   const roomTitle = title.trim() || `Sala de ${profile?.displayName ?? ''}`;
+
+  // Asientos de muestra: tú en el asiento 1 y el resto libres. Se dibujan con los mismos componentes de la sala.
+  const seats: Seat[] = useMemo(
+    () => Array.from({ length: mode === 'vertical_live' ? 1 : count }, (_, i) => (i === 0 && host ? { ...emptySeat(0), user: host, micOn: true } : emptySeat(i))),
+    [count, host, mode],
+  );
+  const seatsMaxH = Math.round(H * 0.35);
 
   const start = async () => {
     if (!profile) return;
@@ -96,9 +110,9 @@ export default function GoLiveScreen() {
         title: roomTitle,
         mode,
         seatCount: count,
-        tags,
+        tags: ['Charla'],
         host: toPublicUser(profile),
-        announcement: announcement.trim() || 'Bienvenidos',
+        announcement: '¡Bienvenidos! Respeta a todos 💛',
         seatLayout: effLayout,
         seatShape: shape,
         cameraLayout: camDesign,
@@ -124,144 +138,178 @@ export default function GoLiveScreen() {
     }
   };
 
+  const chooseBg = async () => {
+    const uri = await pickImage();
+    if (uri) setBgUri(uri);
+  };
+
   return (
-    <Screen title="Iniciar LIVE" scroll>
-      {/* Vista previa en tiempo real: cambia al instante con cada opción. */}
-      <RoomPreview
-        mode={mode}
-        count={count}
-        layout={effLayout}
-        shape={shape}
-        cameraDesign={camDesign}
-        title={roomTitle}
-        announcement={announcement}
-        host={host}
-        backgroundUri={bgUri}
-        isPrivate={isPrivate}
+    <View style={styles.root}>
+      {/* Fondo de la sala: lo que elijas se ve al instante. */}
+      {bgUri ? <Image source={{ uri: bgUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      <LinearGradient
+        colors={bgUri ? ['rgba(20,6,50,0.55)', 'rgba(20,6,50,0.25)', 'rgba(20,6,50,0.85)'] : ['#4C1D95', '#2E1065', '#1E0B4B']}
+        style={StyleSheet.absoluteFill}
       />
 
-      <View style={styles.card}>
-        <View style={styles.modes}>
-          {MODES.map((m) => (
-            <Pressable key={m.id} onPress={() => setMode(m.id)} style={[styles.mode, mode === m.id && styles.modeOn]} accessibilityRole="button" accessibilityState={{ selected: mode === m.id }}>
-              <Ionicons name={m.icon} size={18} color={mode === m.id ? '#2A1A00' : colors.text} />
-              <Text style={[styles.modeText, mode === m.id && { color: '#2A1A00' }]} numberOfLines={1}>
-                {m.title}
-              </Text>
-            </Pressable>
-          ))}
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View style={styles.topRow}>
+          <Pressable onPress={() => setIsPrivate((v) => !v)} style={[styles.chip, isPrivate && styles.chipOn]} accessibilityRole="switch" accessibilityState={{ checked: isPrivate }}>
+            <Ionicons name={isPrivate ? 'lock-closed' : 'lock-open'} size={14} color={isPrivate ? '#2A1A00' : '#fff'} />
+            <Text style={[styles.chipText, isPrivate && { color: '#2A1A00' }]}>{isPrivate ? 'Privada' : 'Pública'}</Text>
+          </Pressable>
+          <Pressable onPress={() => router.navigate('/')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar">
+            <Ionicons name="close" size={30} color="#fff" />
+          </Pressable>
         </View>
 
-        {current.counts.length > 1 ? (
-          <Row label={mode === 'multi_audio' ? 'Asientos' : 'Cámaras'}>
-            {current.counts.map((c) => (
-              <Pill key={c} label={seatCountLabel(current.id, c)} active={count === c} onPress={() => setSeatCount(c)} />
-            ))}
-          </Row>
-        ) : null}
-
-        {mode === 'multi_audio' ? (
-          <>
-            <Row label="Diseño">
-              {SEAT_LAYOUTS.filter((l) => l.counts.includes(count)).map((l) => (
-                <Pill key={l.id} label={l.label} icon={LAYOUT_ICONS[l.id]} active={effLayout === l.id} onPress={() => setLayout(l.id)} />
-              ))}
-            </Row>
-            <Row label="Forma">
-              {SEAT_SHAPES.map((sh) => (
-                <Pill key={sh.id} label={sh.label} icon={sh.id === 'heart' ? 'heart' : 'ellipse'} active={shape === sh.id} onPress={() => setShape(sh.id)} />
-              ))}
-            </Row>
-          </>
-        ) : mode === 'multi_camera' ? (
-          <Row label="Diseño">
-            {CAMERA_DESIGNS.map((d) => (
-              <Pill key={d.id} label={d.label} icon={CAMERA_ICONS[d.id]} active={camDesign === d.id} onPress={() => setCamDesign(d.id)} />
-            ))}
-          </Row>
-        ) : null}
-      </View>
-
-      <View style={styles.card}>
-        <TextInput
-          style={styles.input}
-          placeholder={`Título: Sala de ${profile?.displayName ?? ''}`}
-          placeholderTextColor={colors.textMuted}
-          value={title}
-          onChangeText={setTitle}
-          maxLength={40}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Anuncio de la sala"
-          placeholderTextColor={colors.textMuted}
-          value={announcement}
-          onChangeText={setAnnouncement}
-          maxLength={120}
-        />
-        <Row label="Etiquetas">
-          {ROOM_TAGS.map((t) => (
-            <Pill key={t} label={t} active={tags.includes(t)} onPress={() => setTags((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t].slice(0, 3)))} />
-          ))}
-        </Row>
-        <View style={styles.inline}>
-          <Pressable
-            onPress={async () => {
-              const uri = await pickImage();
-              if (uri) setBgUri(uri);
-            }}
-            onLongPress={() => setBgUri(null)}
-            style={styles.bgBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Elegir fondo de la sala"
-          >
-            {bgUri ? <Image source={{ uri: bgUri }} style={styles.bgThumb} /> : <Ionicons name="image" size={18} color={colors.goldLight} />}
-            <Text style={styles.bgText}>{bgUri ? 'Cambiar fondo' : 'Fondo'}</Text>
+        {/* Portada + título */}
+        <View style={styles.head}>
+          <Pressable onPress={chooseBg} onLongPress={() => setBgUri(null)} style={styles.cover} accessibilityRole="button" accessibilityLabel="Elegir portada y fondo de la sala">
+            <View style={styles.coverClip}>
+              {bgUri || host?.avatarUrl ? (
+                <Image source={{ uri: bgUri ?? host?.avatarUrl ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              ) : (
+                <Ionicons name="image" size={34} color="rgba(255,255,255,0.7)" />
+              )}
+            </View>
+            <View style={styles.camBadge}>
+              <Ionicons name="camera" size={16} color="#fff" />
+            </View>
           </Pressable>
-          <View style={styles.privateBox}>
-            <Ionicons name="lock-closed" size={15} color={isPrivate ? colors.gold : colors.textMuted} />
-            <Text style={styles.bgText}>Privada</Text>
-            <Switch value={isPrivate} onValueChange={setIsPrivate} trackColor={{ true: colors.gold, false: 'rgba(255,255,255,0.2)' }} thumbColor="#fff" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headLabel}>Título de la sala</Text>
+            <View style={styles.titleLine}>
+              <TextInput
+                style={styles.titleInput}
+                placeholder={`Sala de ${profile?.displayName ?? ''}`}
+                placeholderTextColor="rgba(255,255,255,0.55)"
+                value={title}
+                onChangeText={(t) => setTitle(t.slice(0, TITLE_MAX))}
+                maxLength={TITLE_MAX}
+              />
+              <Text style={styles.counter}>
+                {title.length}/{TITLE_MAX}
+              </Text>
+            </View>
+            {isPrivate ? (
+              <TextInput
+                style={styles.codeInput}
+                placeholder="Contraseña de 6 dígitos"
+                placeholderTextColor="rgba(255,255,255,0.5)"
+                value={code}
+                onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+                keyboardType="number-pad"
+                maxLength={6}
+              />
+            ) : null}
           </View>
         </View>
-        {isPrivate ? (
-          <TextInput
-            style={[styles.input, { letterSpacing: 6, textAlign: 'center', fontWeight: '900' }]}
-            placeholder="Contraseña de 6 dígitos"
-            placeholderTextColor={colors.textMuted}
-            value={code}
-            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            maxLength={6}
-          />
-        ) : null}
-      </View>
 
-      <Button title="¡Comenzar transmisión!" icon="radio" onPress={start} loading={loading} />
-      <Text style={styles.rules}>Al transmitir aceptas las normas: nada de contenido para adultos, acoso, spam ni pedir dinero.</Text>
-      <View style={{ height: 90 }} />
-    </Screen>
+        {/* Vista previa real: los mismos asientos/cámaras que verás en la sala. */}
+        <View pointerEvents="none" style={[styles.stage, { minHeight: Math.min(seatsMaxH, 260) }]}>
+          {mode === 'multi_audio' ? (
+            <SeatGrid seats={seats} volumes={{}} hostId={host?.id ?? ''} moderatorIds={[]} interactions={[]} onSeatPress={noop} layout={effLayout} shape={shape} maxHeight={seatsMaxH} />
+          ) : mode === 'multi_camera' ? (
+            <CameraGrid roomId="preview" seats={seats} meId={host?.id ?? ''} volumes={{}} hostId={host?.id ?? ''} onSeatPress={noop} design={camDesign} maxHeight={seatsMaxH} />
+          ) : (
+            <View style={[styles.vertical, { height: Math.min(seatsMaxH, 300) }]}>
+              {host?.avatarUrl ? <Image source={{ uri: host.avatarUrl }} style={[StyleSheet.absoluteFill, { opacity: 0.45 }]} contentFit="cover" blurRadius={8} /> : null}
+              <Ionicons name="videocam" size={46} color="rgba(255,255,255,0.8)" />
+              <Text style={styles.verticalText}>Tu cámara a pantalla completa</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Número de asientos / cámaras */}
+        {current.counts.length > 1 ? (
+          <View style={styles.counts}>
+            {current.counts.map((c) => (
+              <Pressable key={c} onPress={() => setSeatCount(c)} style={[styles.chip, count === c && styles.chipOn]} accessibilityRole="button" accessibilityState={{ selected: count === c }}>
+                <Ionicons name={mode === 'multi_audio' ? 'mic' : 'videocam'} size={13} color={count === c ? '#2A1A00' : '#fff'} />
+                <Text style={[styles.chipText, count === c && { color: '#2A1A00' }]}>{mode === 'multi_audio' ? `${c}` : seatCountLabel(mode, c)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {/* Carrusel de diseños */}
+        {mode !== 'vertical_live' ? (
+          <View style={styles.carouselBand}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
+              {mode === 'multi_audio'
+                ? AUDIO_CARDS.map((c) => (
+                    <DesignTile key={c.key} card={c} active={cardKey === c.key} disabled={!layoutFits(c.layout, count)} onPress={() => setCardKey(c.key)} />
+                  ))
+                : CAMERA_DESIGNS.map((d) => (
+                    <DesignTile key={d.id} card={{ key: d.id, label: d.label, ...CAMERA_CARDS[d.id] }} active={camDesign === d.id} onPress={() => setCamDesign(d.id)} />
+                  ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        <Pressable onPress={start} disabled={loading} style={styles.startWrap} accessibilityRole="button">
+          <LinearGradient colors={['#C084FC', '#8B5CF6', '#6D28D9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.start, loading && { opacity: 0.6 }]}>
+            <Text style={styles.startText}>{loading ? 'Abriendo sala…' : 'Empezar en directo'}</Text>
+          </LinearGradient>
+        </Pressable>
+        <Text style={styles.rules}>
+          Al transmitir aceptas las <Text style={{ fontStyle: 'italic', color: '#fff' }}>Normas de la comunidad</Text>
+        </Text>
+
+        {/* Tipo de transmisión */}
+        <View style={styles.modes}>
+          {MODES.map((m) => {
+            const on = mode === m.id;
+            return (
+              <Pressable key={m.id} onPress={() => setMode(m.id)} style={styles.mode} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                <View style={[styles.modeIcon, on && styles.modeIconOn]}>
+                  <Ionicons name={m.icon} size={24} color={on ? '#fff' : 'rgba(255,255,255,0.55)'} />
+                </View>
+                <Text style={[styles.modeText, on && { color: '#fff' }]}>{m.title}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10, padding: 12, borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  modes: { flexDirection: 'row', gap: 6 },
-  mode: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  modeOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  modeText: { color: colors.text, fontWeight: '800', fontSize: 12 },
-  rowWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowLabel: { width: 64, color: colors.gold, fontWeight: '800', fontSize: 12 },
-  rowItems: { gap: 6, alignItems: 'center', paddingRight: 8 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  pillOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  pillText: { color: colors.textSecondary, fontWeight: '700', fontSize: 12 },
-  pillTextOn: { color: '#2A1A00', fontWeight: '900' },
-  input: { height: 42, borderRadius: 12, paddingHorizontal: 12, color: colors.text, fontSize: 14, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  inline: { flexDirection: 'row', gap: 8 },
-  bgBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingHorizontal: 12, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  bgThumb: { width: 26, height: 26, borderRadius: 6, borderWidth: 1, borderColor: colors.gold },
-  bgText: { color: colors.text, fontWeight: '700', fontSize: 13 },
-  privateBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingLeft: 12, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', justifyContent: 'space-between' },
-  rules: { color: colors.textMuted, fontSize: 11, textAlign: 'center' },
+  root: { flex: 1, backgroundColor: '#1E0B4B' },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, marginTop: 10 },
+  cover: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
+  coverClip: { ...StyleSheet.absoluteFillObject, borderRadius: 42, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  camBadge: { position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15, backgroundColor: '#1F1235', borderWidth: 2, borderColor: '#4C1D95', alignItems: 'center', justifyContent: 'center' },
+  headLabel: { color: '#fff', fontWeight: '900', fontSize: 18 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.3)', marginTop: 4 },
+  titleInput: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '700', paddingVertical: 6 },
+  counter: { color: 'rgba(255,255,255,0.6)', fontSize: 12 },
+  codeInput: { marginTop: 8, height: 34, borderRadius: 10, paddingHorizontal: 10, color: '#fff', fontWeight: '900', letterSpacing: 4, backgroundColor: 'rgba(0,0,0,0.25)', borderWidth: 1, borderColor: colors.gold },
+  stage: { marginTop: 16, justifyContent: 'center' },
+  vertical: { marginHorizontal: 16, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
+  verticalText: { color: 'rgba(255,255,255,0.85)', fontWeight: '800' },
+  counts: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 10 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  chipText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  carouselBand: { marginTop: 12, backgroundColor: 'rgba(10,4,25,0.45)', paddingVertical: 10 },
+  carousel: { gap: 10, paddingHorizontal: 14 },
+  tileWrap: { alignItems: 'center' },
+  tile: { width: 92, height: 76, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 2, borderColor: 'transparent' },
+  tileOn: { borderColor: '#fff' },
+  tileText: { color: '#fff', fontWeight: '900', fontSize: 13, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 },
+  tileLock: { position: 'absolute', top: 6, right: 6 },
+  tileBar: { marginTop: 6, width: 40, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
+  startWrap: { marginTop: 18, marginHorizontal: 40 },
+  start: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  startText: { color: '#fff', fontSize: 19, fontWeight: '800' },
+  rules: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center', marginTop: 10 },
+  modes: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 22, paddingHorizontal: 10 },
+  mode: { alignItems: 'center', gap: 6, flex: 1 },
+  modeIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)' },
+  modeIconOn: { backgroundColor: '#7C3AED' },
+  modeText: { color: 'rgba(255,255,255,0.55)', fontWeight: '700', fontSize: 13 },
 });
