@@ -2,12 +2,13 @@
 export type SeatLayout = 'grid' | 'circle' | 'pyramid' | 'stage' | 'arc';
 export type SeatShape = 'circle' | 'heart';
 
+// Máximo 10 (15 en escenario) para que los asientos tengan espacio y los marcos de perfil no se encimen.
 export const SEAT_LAYOUTS: { id: SeatLayout; label: string; icon: string; counts: number[] }[] = [
   { id: 'grid', label: 'Clásico', icon: 'grid', counts: [5, 10, 15, 20] },
-  { id: 'circle', label: 'Círculo', icon: 'ellipse-outline', counts: [5, 10, 15] },
-  { id: 'pyramid', label: 'Pirámide', icon: 'triangle-outline', counts: [10, 15, 20] },
-  { id: 'stage', label: 'Escenario', icon: 'easel-outline', counts: [10, 15, 20] },
-  { id: 'arc', label: 'Arco', icon: 'radio-outline', counts: [5, 10, 15, 20] },
+  { id: 'circle', label: 'Círculo', icon: 'ellipse-outline', counts: [5, 10] },
+  { id: 'pyramid', label: 'Pirámide', icon: 'triangle-outline', counts: [10] },
+  { id: 'stage', label: 'Escenario', icon: 'easel-outline', counts: [10, 15] },
+  { id: 'arc', label: 'Arco', icon: 'radio-outline', counts: [5, 10] },
 ];
 
 export const SEAT_SHAPES: { id: SeatShape; label: string; icon: string }[] = [
@@ -32,110 +33,74 @@ export interface LayoutResult {
  * Calcula dónde va cada asiento para un ancho dado. `label` es el alto reservado para el nombre debajo.
  * Todos los diseños dejan el asiento 1 (anfitrión) destacado y más grande.
  */
+// Distancia mínima entre centros = tamaño × FRAME (el marco de perfil sobresale del avatar).
+const FRAME = 1.6;
+
 export const computeLayout = (layout: SeatLayout, count: number, width: number, label = 16): LayoutResult => {
   const others = Math.max(0, count - 1);
-  const size = Math.max(30, Math.min(54, Math.floor(width / (count > 15 ? 7.4 : count > 10 ? 6.6 : 6))));
-  const hostSize = Math.round(size * 1.35);
-  const cellH = size + label + 8;
-  const pts: { x: number; y: number }[] = [];
+  let size = Math.max(30, Math.min(52, Math.floor(width / 6.6)));
   const cx = width / 2;
-
-  const rows = (counts: number[], top: number) => {
-    let i = 0;
-    counts.forEach((n, r) => {
-      const gap = Math.min(width / Math.max(n, 1), size + 26);
-      const startX = cx - (gap * (n - 1)) / 2;
-      for (let k = 0; k < n && i < others; k += 1, i += 1) pts.push({ x: startX + k * gap, y: top + r * cellH + size / 2 });
-    });
-    return top + counts.length * cellH;
-  };
+  const pts: { x: number; y: number }[] = [];
 
   if (layout === 'circle') {
-    const rx = width / 2 - size * 0.8;
-    const ry = Math.min(rx * 0.9, rx);
-    const cy = ry + size / 2 + 6;
+    const rx0 = width / 2 - size * 0.9;
+    // Separación a lo largo del óvalo: si no alcanza, los asientos se achican.
+    size = Math.max(30, Math.min(size, Math.floor((2 * Math.PI * rx0 * 0.95) / Math.max(others, 1) / FRAME)));
+    const hostSize = Math.round(size * 1.35);
+    const rx = width / 2 - size * 0.9;
+    const ry = rx * 0.92;
+    const cy = ry + size * 0.75 + 6;
     pts.push({ x: cx, y: cy });
     for (let k = 0; k < others; k += 1) {
       const a = -Math.PI / 2 + (2 * Math.PI * k) / others;
       pts.push({ x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) });
     }
-    return { points: pts, size, hostSize, height: cy + ry + size / 2 + label + 10 };
+    return { points: pts, size, hostSize, height: cy + ry + size * 0.75 + label + 12, slot: (2 * Math.PI * rx) / Math.max(others, 1) };
   }
 
   if (layout === 'pyramid' || layout === 'stage') {
-    pts.push({ x: cx, y: hostSize / 2 + 4 });
-    const top = hostSize + label + 14;
     const plan: number[] = [];
-    if (layout === 'pyramid') {
-      let n = 2;
-      let left = others;
-      while (left > 0) {
-        const take = Math.min(n, 5, left);
-        plan.push(take);
-        left -= take;
-        n += 1;
-      }
-    } else {
-      let left = others;
-      while (left > 0) {
-        const take = Math.min(5, left);
-        plan.push(take);
-        left -= take;
-      }
+    let left = others;
+    let n = 2;
+    while (left > 0) {
+      const take = Math.min(layout === 'pyramid' ? n : 5, layout === 'pyramid' ? 4 : 5, left);
+      plan.push(take);
+      left -= take;
+      n += 1;
     }
-    const end = rows(plan, top);
-    return { points: pts, size, hostSize, height: end + 4 };
-  }
-
-  if (layout === 'arc' && others > 9) {
-    // 15 o 20 asientos: 2 o 3 filas curvas (más altas en el centro) sobre el anfitrión.
-    const sz = Math.max(30, Math.min(46, Math.floor(width / 8.2)));
-    const hs = Math.round(sz * 1.35);
-    const plan = others <= 14 ? [7, others - 7] : [7, 6, others - 13];
-    const rowH = sz + label + 28;
-    const sag = sz * 0.55;
-    let minGap = width;
-    plan.forEach((n, r) => {
-      const span = width * (0.94 - r * 0.12) - sz;
-      const gap = n > 1 ? span / (n - 1) : 0;
-      if (n > 1) minGap = Math.min(minGap, gap);
-      const rowY = sag + sz / 2 + 4 + r * rowH;
-      for (let k = 0; k < n; k += 1) {
-        const u = n > 1 ? (2 * k) / (n - 1) - 1 : 0;
-        pts.push({ x: cx - span / 2 + k * gap, y: rowY - sag * (1 - u * u) + sag });
-      }
+    const widest = Math.max(...plan, 1);
+    const gap = width / widest;
+    size = Math.max(30, Math.min(size, Math.floor(gap / FRAME)));
+    const hostSize = Math.round(size * 1.35);
+    const cellH = Math.round(size * 1.35) + label + 14;
+    pts.push({ x: cx, y: hostSize * 0.6 + 4 });
+    let y = hostSize * 1.2 + label + 28;
+    let i = 0;
+    plan.forEach((cnt) => {
+      const startX = cx - (gap * (cnt - 1)) / 2;
+      for (let k = 0; k < cnt && i < others; k += 1, i += 1) pts.push({ x: startX + k * gap, y: y + size * 0.6 });
+      y += cellH;
     });
-    const lastRowY = sag + sz / 2 + 4 + (plan.length - 1) * rowH + sag;
-    const hostY = lastRowY + rowH * 0.55 + hs / 2;
-    pts.unshift({ x: cx, y: hostY });
-    return { points: pts, size: sz, hostSize: hs, height: hostY + hs / 2 + label + 8, slot: minGap };
+    return { points: pts, size, hostSize, height: y + 4, slot: gap };
   }
 
   if (layout === 'arc') {
-    // Media luna por encima del anfitrión. 1 anillo hasta 9 asientos; si no, 2 anillos repartidos según su tamaño.
-    const sz = others > 9 ? Math.max(30, Math.min(50, Math.floor(width / 7.4))) : size;
-    const hs = Math.round(sz * 1.35);
-    const spacing = sz + label + 14;
-    const outer = width / 2 - sz * 0.65;
-    const radii = others > 9 ? [outer - spacing, outer] : [outer];
-    const total = radii.reduce((a, r) => a + r, 0);
-    const caps = radii.map((r) => Math.round((others * r) / total));
-    caps[caps.length - 1] = others - caps.slice(0, -1).reduce((a, n) => a + n, 0);
-    // El arco es un poco más alto que ancho para que el anillo interior no toque al anfitrión.
-    const hostY = outer * 1.12 + sz / 2 + 6;
+    // Media luna por encima del anfitrión.
+    const outer = width / 2 - size * 0.8;
+    const from = Math.PI * 0.97;
+    const to = Math.PI * 0.03;
+    const step = others > 1 ? ((from - to) * outer) / (others - 1) : width;
+    size = Math.max(30, Math.min(size, Math.floor(step / FRAME)));
+    const hostSize = Math.round(size * 1.35);
+    const r = width / 2 - size * 0.8;
+    const ry = r * 1.05;
+    const hostY = ry + size * 0.75 + 6;
     pts.push({ x: cx, y: hostY });
-    radii.forEach((r, ring) => {
-      const n = caps[ring];
-      const ry = r * 1.12;
-      const inner = radii.length > 1 && ring === 0;
-      const from = Math.PI * (inner ? 0.88 : 0.97);
-      const to = Math.PI * (inner ? 0.12 : 0.03);
-      for (let k = 0; k < n; k += 1) {
-        const a = n === 1 ? Math.PI / 2 : from - ((from - to) * k) / (n - 1);
-        pts.push({ x: cx + r * Math.cos(a), y: hostY - ry * Math.sin(a) });
-      }
-    });
-    return { points: pts, size: sz, hostSize: hs, height: hostY + hs / 2 + label + 10 };
+    for (let k = 0; k < others; k += 1) {
+      const a = others === 1 ? Math.PI / 2 : from - ((from - to) * k) / (others - 1);
+      pts.push({ x: cx + r * Math.cos(a), y: hostY - ry * Math.sin(a) });
+    }
+    return { points: pts, size, hostSize, height: hostY + hostSize * 0.7 + label + 12, slot: step };
   }
 
   // Clásico: 5 por fila (lo dibuja SeatGrid con su cuadrícula normal).
@@ -148,7 +113,7 @@ export const fitLayout = (lay: LayoutResult, width: number, maxH: number): Layou
   const k = maxH / lay.height;
   const cx = width / 2;
   return {
-    points: lay.points.map((p) => ({ x: cx + (p.x - cx) * Math.max(k, 0.85), y: p.y * k })),
+    points: lay.points.map((p) => ({ x: cx + (p.x - cx) * Math.max(k, 0.92), y: p.y * k })),
     size: Math.round(lay.size * k),
     hostSize: Math.round(lay.hostSize * k),
     height: maxH,
