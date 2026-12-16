@@ -1,4 +1,4 @@
-import { cameraLayout } from '@/constants/cameraLayouts';
+import { cameraLayout, cameraRects, type CameraDesign } from '@/constants/cameraLayouts';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -28,13 +28,17 @@ interface CameraGridProps {
   compact?: boolean;
   /** Tema de asientos de la sala (comprado por el anfitrión). */
   seatTheme?: SeatThemeState;
+  /** Diseño: cuadrícula, protagonista o mosaico. */
+  design?: CameraDesign;
+  /** Alto máximo (para no tapar el chat). */
+  maxHeight?: number;
 }
 
 /** Cuadrícula multi-cámara: 1×4, 2×4, 3×4 o 3×5 (filas × columnas). */
-export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onSeatPress, onSeatLongPress, onFlipCamera, compact, seatTheme }: CameraGridProps) => {
+export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onSeatPress, onSeatLongPress, onFlipCamera, compact, seatTheme, design = 'grid', maxHeight }: CameraGridProps) => {
   const theme = activeSeatTheme(seatTheme);
   const seats = compact ? allSeats.slice(0, 4) : allSeats;
-  const { width } = useWindowDimensions();
+  const { width, height: winH } = useWindowDimensions();
   const hiddenIds = useApp((s) => s.hiddenIds);
   const blockedIds = useApp((s) => s.blockedIds);
   const layout = cameraLayout(allSeats.length);
@@ -44,19 +48,25 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
   // Más filas → mosaicos un poco más bajos para que quepa el chat.
   const tileHeight = compact ? tileWidth * 1.15 : tileWidth * (layout.rows === 1 ? 1.45 : layout.rows === 2 ? 1.25 : 1.12);
 
+  const special = design !== 'grid' && !compact ? cameraRects(design, allSeats.length, width, maxHeight ?? winH * 0.46) : null;
+
   return (
-    <View style={[styles.grid, { gap }]}>
-      {seats.map((seat) => {
+    <View style={special ? { height: special.height + 6, paddingTop: 6 } : [styles.grid, { gap }]}>
+      {seats.map((seat, i) => {
+        const rect = special?.rects[i];
+        if (special && !rect) return null;
+        const w = rect ? rect.w : tileWidth;
+        const h = rect ? rect.h : tileHeight;
         const user = seat.user;
         const hidden = !!user && (hiddenIds.includes(user.id) || blockedIds.includes(user.id));
         const speaking = !!user && seat.micOn && !seat.isMuted && (volumes[user.id] ?? 0) > 0.12;
         return (
-          <SeatAnchor key={seat.index} index={seat.index}>
+          <SeatAnchor key={seat.index} index={seat.index} style={rect ? { position: 'absolute', left: rect.x, top: rect.y + 6 } : undefined}>
           <Pressable
             onPress={() => onSeatPress(seat)}
             onLongPress={onSeatLongPress ? () => onSeatLongPress(seat) : undefined}
             delayLongPress={450}
-            style={[styles.tile, { width: tileWidth, height: tileHeight }, speaking && styles.speaking]}
+            style={[styles.tile, { width: w, height: h }, speaking && styles.speaking, rect && i === 0 && styles.hostTile]}
             accessibilityRole="button"
             accessibilityLabel={user ? `Cámara de ${user.displayName}` : `Espacio ${seat.index + 1} libre`}
           >
@@ -66,7 +76,7 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
               <AvatarTile user={{ ...user, avatarUrl: HIDDEN_AVATAR }} />
             ) : (
               <View style={styles.emptyTile}>
-                <Image source={seat.isLocked ? theme.locked : theme.open} style={{ width: Math.min(64, tileWidth * 0.5), height: Math.min(64, tileWidth * 0.5) }} resizeMode="contain" />
+                <Image source={seat.isLocked ? theme.locked : theme.open} style={{ width: Math.min(64, w * 0.5, h * 0.5), height: Math.min(64, w * 0.5, h * 0.5) }} resizeMode="contain" />
                 <Text style={styles.emptyText}>{seat.isLocked ? 'Bloqueado' : 'Unirse'}</Text>
               </View>
             )}
@@ -80,7 +90,7 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
             ) : null}
             {user && seat.stickerId ? (() => {
               const st = SEAT_STICKERS.find((x) => x.id === seat.stickerId);
-              return st ? <AnimatedSticker key={`${seat.stickerExpiresAt}`} sticker={st} size={tileWidth} frame={{ w: tileWidth, h: tileHeight }} /> : null;
+              return st ? <AnimatedSticker key={`${seat.stickerExpiresAt}`} sticker={st} size={w} frame={{ w, h }} /> : null;
             })() : null}
             {user ? (
               <View style={styles.label}>
@@ -101,6 +111,7 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingTop: 6 },
   tile: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.glassBorder },
+  hostTile: { borderColor: colors.gold, borderWidth: 1.5 },
   speaking: { borderColor: colors.gold, borderWidth: 2 },
   camFrame: { position: 'absolute', left: -2, top: -2, right: -2, bottom: -2, width: undefined, height: undefined, zIndex: 20 },
   flip: { position: 'absolute', top: 5, right: 5, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', zIndex: 40 },

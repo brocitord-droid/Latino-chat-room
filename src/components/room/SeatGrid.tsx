@@ -7,7 +7,7 @@ import { SEAT_STICKERS } from '@/constants/catalog';
 import { AnimatedSticker } from './AnimatedSticker';
 import { SeatAnchor } from './dice/SeatAnchor';
 import { activeSeatTheme, type SeatTheme } from '@/constants/seatImages';
-import { computeLayout, layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
+import { computeLayout, fitLayout, layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
 import type { SeatInteraction } from '@/hooks/roomReducer';
 import { useApp } from '@/store/appStore';
 import { colors } from '@/theme';
@@ -33,16 +33,18 @@ interface SeatGridProps {
   layout?: SeatLayout;
   /** Forma de los asientos vacíos. */
   shape?: SeatShape;
+  /** Alto máximo para los diseños especiales (así nunca tapan el chat). */
+  maxHeight?: number;
 }
 
 type Point = { x: number; y: number };
 
 /** Cuadrícula multi-audio (5/10/15/20 asientos) con anillos de voz, pegatinas, reacciones e interacciones. */
-export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, interactions, onSeatPress, onSeatLongPress, compact, dense, seatTheme, layout = 'grid', shape = 'circle' }: SeatGridProps) => {
+export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, interactions, onSeatPress, onSeatLongPress, compact, dense, seatTheme, layout = 'grid', shape = 'circle', maxHeight }: SeatGridProps) => {
   const theme = activeSeatTheme(seatTheme);
   // En modo compacto (juego abierto) se muestra una sola fila de 5 asientos, anfitrión incluido.
   const seats = compact ? allSeats.slice(0, 5) : allSeats;
-  const { width } = useWindowDimensions();
+  const { width, height: winH } = useWindowDimensions();
   const positions = useRef<Record<number, Point>>({});
   const gridY = useRef(0);
   const [, force] = useState(0);
@@ -61,7 +63,7 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
 
   const [boxW, setBoxW] = useState(width - 24);
   const useLayout = layout !== 'grid' && !compact && !dense && layoutFits(layout, allSeats.length);
-  const lay = useLayout ? computeLayout(layout, allSeats.length, boxW) : null;
+  const lay = useLayout ? fitLayout(computeLayout(layout, allSeats.length, boxW), boxW, maxHeight ?? winH * 0.44) : null;
 
   const item = (seat: Seat, sz: number) => (
     <SeatItem

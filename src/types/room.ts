@@ -50,6 +50,8 @@ export interface Room extends RoomSummary {
   /** Diseño de asientos (multi-audio). */
   seatLayout?: import('@/constants/seatLayouts').SeatLayout;
   seatShape?: import('@/constants/seatLayouts').SeatShape;
+  /** Diseño multi-cámara. */
+  cameraLayout?: import('@/constants/cameraLayouts').CameraDesign;
 }
 
 export type FunMode = 'none' | 'dice' | 'roulette';

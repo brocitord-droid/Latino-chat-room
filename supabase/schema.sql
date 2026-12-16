@@ -3035,3 +3035,4 @@ grant execute on function public.admin_review_withdrawal(uuid, boolean, text) to
 -- 24. Diseño y forma de asientos (multi-audio), elegidos al crear la sala.
 alter table public.rooms add column if not exists seat_layout text not null default 'grid' check (seat_layout in ('grid', 'circle', 'pyramid', 'stage', 'arc'));
 alter table public.rooms add column if not exists seat_shape text not null default 'circle' check (seat_shape in ('circle', 'heart'));
+alter table public.rooms add column if not exists camera_layout text not null default 'grid' check (camera_layout in ('grid', 'spotlight', 'mosaic'));

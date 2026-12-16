@@ -141,3 +141,17 @@ export const computeLayout = (layout: SeatLayout, count: number, width: number, 
   // Clásico: 5 por fila (lo dibuja SeatGrid con su cuadrícula normal).
   return { points: [], size, hostSize: size, height: 0 };
 };
+
+/** Encoge un diseño (posiciones y tamaños) para que no pase de `maxH` y nunca tape el chat. */
+export const fitLayout = (lay: LayoutResult, width: number, maxH: number): LayoutResult => {
+  if (lay.height <= maxH) return lay;
+  const k = maxH / lay.height;
+  const cx = width / 2;
+  return {
+    points: lay.points.map((p) => ({ x: cx + (p.x - cx) * Math.max(k, 0.85), y: p.y * k })),
+    size: Math.round(lay.size * k),
+    hostSize: Math.round(lay.hostSize * k),
+    height: maxH,
+    slot: lay.slot,
+  };
+};
