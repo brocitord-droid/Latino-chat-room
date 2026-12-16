@@ -39,7 +39,7 @@ import { VideoPickerSheet } from '@/components/room/VideoPickerSheet';
 import { useRoomVideo } from '@/hooks/useRoomVideo';
 import { getMiniRoom, onLeaveMiniRoom, setMiniRoom } from '@/store/miniRoom';
 import { RoomPasswordSheet, RoomGate } from '@/components/room/RoomPrivate';
-import { ConfirmDialog, IconMenu } from '@/components/ui';
+import { CompactConfirm, IconMenu } from '@/components/ui';
 import { rtcService } from '@/services/rtcService';
 import { updateSettings, useApp } from '@/store/appStore';
 import { enterPip, pipSupported, usePipMode } from '@/hooks/usePipMode';
@@ -828,13 +828,13 @@ function RoomScreen() {
           ...(isHost && !room.isHouse ? [{ icon: 'power' as const, label: 'Cerrar la sala para todos', danger: true, onPress: () => void actions.closeRoom().then(() => router.back()) }] : []),
         ]}
       />
-      <ConfirmDialog
+      <CompactConfirm
         visible={dialog === 'leaveSeat'}
         onClose={() => setDialog(null)}
-        icon="arrow-down-circle"
-        title="¿Seguro que te quieres bajar?"
-        message="Dejarás tu asiento y tu micrófono se apagará."
-        actions={[{ label: 'Sí, bajarme', icon: 'arrow-down', tone: 'gold', onPress: () => void actions.leaveSeat() }]}
+        title="¿Bajarte del asiento?"
+        confirmLabel="Bajarme"
+        confirmIcon="arrow-down"
+        onConfirm={() => void actions.leaveSeat()}
       />
       {room.mode === 'multi_audio' && canModerate ? (
         <VideoPickerSheet visible={sheet === 'video'} onClose={() => setSheet(null)} roomId={room.id} current={roomVideo} roomSeatCount={room.seatCount} meId={me.id} />

@@ -43,7 +43,7 @@ const SeatTile = ({ seat, w, h, big, hostLabel, onPress }: { seat: Seat | undefi
         <>
           <Avatar uri={u.avatarUrl} size={Math.min(w, h) * (big ? 0.62 : 0.56)} frameId={u.frameId} />
           <Text style={[styles.name, big && { fontSize: 12 }]} numberOfLines={1}>
-            {hostLabel ? '👑 ' : ''}
+            
             {u.displayName}
           </Text>
           {seat && (seat.isMuted || !seat.micOn) ? <Ionicons name="mic-off" size={11} color={colors.danger} style={styles.mic} /> : null}

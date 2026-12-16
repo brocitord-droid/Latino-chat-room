@@ -86,7 +86,6 @@ export const CameraGrid = ({ roomId, seats: allSeats, meId, volumes, hostId, onS
               <View style={styles.label}>
                 {seat.isMuted || !seat.micOn ? <Ionicons name="mic-off" size={11} color={colors.danger} /> : <Ionicons name="mic" size={11} color={colors.gold} />}
                 <Text style={styles.labelText} numberOfLines={1}>
-                  {user.id === hostId ? '👑 ' : ''}
                   {hidden ? 'Usuario oculto' : user.displayName}
                 </Text>
               </View>

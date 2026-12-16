@@ -138,7 +138,7 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress, onL
             size={size}
             frameId={hidden ? 'none' : user.frameId}
             speakingVolume={seat.micOn && !seat.isMuted ? volume : 0}
-            showCrown={isHost}
+            showCrown={false}
             dimmed={hidden}
           />
         ) : (

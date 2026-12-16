@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Button, Chip, Sheet } from '@/components/ui';
 import { ENTRY_OPTIONS, GAMES, GAME_LOGOS, PLAYER_OPTIONS, gameInfo, potPrize } from '@/constants/games';
@@ -139,9 +139,8 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
   }
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="🎮 Abrir mesa de juego" scroll maxHeight="88%">
-      <View style={{ gap: 12 }}>
-        <Text style={styles.label}>Juego</Text>
+    <Sheet visible={visible} onClose={onClose} title="🎮 Abrir mesa de juego" scroll maxHeight="48%">
+      <View style={{ gap: 8 }}>
         <View style={styles.games}>
           {GAMES.map((g) => (
             <Pressable
@@ -152,26 +151,25 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
               accessibilityState={{ selected: selected === g.id }}
             >
               <Image source={GAME_LOGOS[g.id]} style={styles.gameLogo} contentFit="contain" accessibilityIgnoresInvertColors />
-              <Text style={styles.gameName}>{g.name}</Text>
-              <Text style={styles.gamePlayers}>{g.players}</Text>
+              <Text style={styles.gameName} numberOfLines={1}>{g.name}</Text>
             </Pressable>
           ))}
         </View>
-        <Text style={styles.label}>Jugadores</Text>
-        <View style={styles.row}>
+        {/* Jugadores y entrada en una sola fila deslizable cada una, para que el panel quede pequeño. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+          <Text style={styles.label}>👥</Text>
           {options.map((n) => (
-            <Chip key={n} label={`${n} jugadores`} active={count === n} onPress={() => setPlayers(n)} />
+            <Chip key={n} label={`${n}`} active={count === n} onPress={() => setPlayers(n)} />
           ))}
-        </View>
-        <Text style={styles.label}>Entrada por jugador</Text>
-        <View style={styles.row}>
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+          <Text style={styles.label}>Entrada</Text>
           {ENTRY_OPTIONS.map((v) => (
             <Chip key={v} label={v ? `${v.toLocaleString()} 🪙` : 'Gratis'} active={entry === v} onPress={() => setEntry(v)} />
           ))}
-        </View>
-        <Text style={styles.note}>
-          Solo pueden unirse quienes estén sentados en un asiento, en orden de llegada. Tú decides cuándo empieza.
-          {entry ? ` El ganador se lleva ${potPrize(entry, count).toLocaleString()} 🪙 (el bote menos 10%). En empate se devuelven las entradas.` : ''}
+        </ScrollView>
+        <Text style={styles.note} numberOfLines={2}>
+          {entry ? `Premio: ${potPrize(entry, count).toLocaleString()} 🪙 · ` : ''}Se unen los que están sentados; tú decides cuándo empieza.
         </Text>
         <Button
           title={game.table && game.table.status !== 'cancelled' ? 'Abrir mesa nueva' : 'Abrir mesa'}
@@ -205,12 +203,12 @@ const styles = StyleSheet.create({
   pillGhostText: { color: '#fff' },
   hint: { color: '#fff', fontWeight: '800', fontSize: 12, paddingVertical: 6 },
   label: { color: colors.textSecondary, fontWeight: '800' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  games: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  gameCard: { width: '48.5%', padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  games: { flexDirection: 'row', gap: 6 },
+  gameCard: { flex: 1, padding: 4, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', gap: 2 },
   gameCardOn: { borderColor: colors.gold, backgroundColor: 'rgba(245,197,66,0.14)' },
-  gameLogo: { width: '100%', aspectRatio: 1, maxHeight: 150 },
-  gameName: { color: colors.goldLight, fontWeight: '900', fontSize: 16 },
+  gameLogo: { width: '100%', aspectRatio: 1 },
+  gameName: { color: colors.goldLight, fontWeight: '900', fontSize: 12 },
   gamePlayers: { color: colors.textMuted, fontSize: 11 },
   note: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
 });
