@@ -212,6 +212,31 @@ function RoomScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastSpinId]);
 
+  // Live vertical: el anfitrión entra directo al asiento de transmisión con cámara y micrófono encendidos
+  // (en esta vista no hay asientos para tocar, por eso antes nunca empezaba la transmisión).
+  const autoLiveDone = useRef(false);
+  const vRoom = state.room;
+  const vHostSeatEmpty = !state.seats[0]?.user;
+  useEffect(() => {
+    if (autoLiveDone.current || state.status !== 'ready' || !vRoom || vRoom.mode !== 'vertical_live') return;
+    if (!me || vRoom.host.id !== me.id || !vHostSeatEmpty) return;
+    autoLiveDone.current = true;
+    void (async () => {
+      const ok = await actions.takeSeat(0);
+      if (!ok) {
+        autoLiveDone.current = false;
+        showToast('Activa los permisos de cámara y micrófono para transmitir', 'error');
+        return;
+      }
+      // Se espera a que el asiento quede registrado antes de encender la cámara y el micrófono.
+      await new Promise((r) => setTimeout(r, 700));
+      const cam = await actions.toggleCamera();
+      if (!cam.ok && cam.error) showToast(cam.error, 'error');
+      await actions.toggleMic();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.status, vRoom?.id, vHostSeatEmpty, me?.id]);
+
   // ---------- Estados terminales ----------
   if (state.status !== 'ready' || !room || !me) {
     const info: Record<string, { icon: 'hourglass' | 'alert-circle' | 'lock-closed' | 'exit' | 'ban' | 'search'; title: string; subtitle?: string }> = {

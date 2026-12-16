@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Button, Chip, EmptyState, LevelBadge, Screen } from '@/components/ui';
-import { MOCK_USERS } from '@/services/mockData';
-import { followUser } from '@/services/socialService';
+import { useAsync } from '@/hooks/useAsync';
+import { fetchConnections, followUser } from '@/services/socialService';
 import { toggleFollow, useApp } from '@/store/appStore';
 import { typography } from '@/theme';
 import type { PublicUser } from '@/types';
@@ -18,13 +18,15 @@ export default function ConnectionsScreen() {
   const hiddenIds = useApp((s) => s.hiddenIds);
   const blockedIds = useApp((s) => s.blockedIds);
 
-  // En modo demo, los seguidores son usuarios simulados; con Supabase se leerían de `follows`.
-  const followers = useMemo(() => MOCK_USERS.slice(2, 9), []);
+  const me = useApp((s) => s.user);
+  // Seguidores y seguidos reales (tabla `follows`); se recarga cuando sigues o dejas de seguir a alguien.
+  const conn = useAsync(() => (me ? fetchConnections(me.id) : Promise.resolve({ followers: [], following: [] })), [me?.id, followingIds.length]);
   const data: PublicUser[] = useMemo(() => {
-    const following = MOCK_USERS.filter((u) => followingIds.includes(u.id));
+    const followers = conn.data?.followers ?? [];
+    const following = conn.data?.following ?? [];
     const list = tab === 'followers' ? followers : tab === 'following' ? following : following.filter((u) => followers.some((f) => f.id === u.id));
     return list.filter((u) => !hiddenIds.includes(u.id) && !blockedIds.includes(u.id));
-  }, [tab, followingIds, followers, hiddenIds, blockedIds]);
+  }, [tab, conn.data, hiddenIds, blockedIds]);
 
   return (
     <Screen back title="Conexiones">

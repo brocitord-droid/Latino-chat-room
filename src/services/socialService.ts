@@ -455,3 +455,17 @@ export const fetchProfileCard = async (userId: string): Promise<ProfileCardData>
     badges: (d.badges ?? []).map((b) => ({ name: b.name, imageUrl: b.image_url })),
   };
 };
+
+/** Seguidores y seguidos reales de un usuario (con servidor). En modo demo devuelve usuarios simulados. */
+export const fetchConnections = async (userId: string): Promise<{ followers: PublicUser[]; following: PublicUser[] }> => {
+  if (!supabase) {
+    const followingIds = new Set(appStore.getState().followingIds);
+    return { followers: MOCK_USERS.slice(2, 9), following: MOCK_USERS.filter((u) => followingIds.has(u.id)) };
+  }
+  const [a, b] = await Promise.all([
+    supabase.from('follows').select(`user:profiles!follows_follower_id_fkey(${PROFILE_FIELDS})`).eq('following_id', userId).limit(500),
+    supabase.from('follows').select(`user:profiles!follows_following_id_fkey(${PROFILE_FIELDS})`).eq('follower_id', userId).limit(500),
+  ]);
+  const map = (rows: unknown) => ((rows ?? []) as { user: ProfileLite | ProfileLite[] | null }[]).filter((r) => r.user).map((r) => toPublic(r.user));
+  return { followers: map(a.data), following: map(b.data) };
+};
