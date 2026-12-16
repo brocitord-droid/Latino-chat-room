@@ -18,10 +18,12 @@ interface SheetProps {
   bare?: boolean;
   /** Cristal gris en vez de morado. */
   gray?: boolean;
+  /** Cristal transparente con desenfoque: se ve la sala detrás. */
+  glass?: boolean;
 }
 
 /** Hoja inferior modal con efecto glass (tienda de regalos, acciones de asiento, etc.). */
-export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', scroll, bare, gray }: SheetProps) => {
+export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', scroll, bare, gray, glass }: SheetProps) => {
   const insets = useSafeAreaInsets();
   // Ancho explícito: en web el Modal se ajusta al contenido y un texto largo lo ensanchaba.
   const { width, height } = useWindowDimensions();
@@ -30,11 +32,11 @@ export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', sc
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.flex, { width, height }]}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Cerrar" />
+        <Pressable style={[styles.backdrop, glass && styles.backdropGlass]} onPress={onClose} accessibilityLabel="Cerrar" />
         {bare ? (
           <View style={{ width: '100%', maxHeight: sheetMax }}>{children}</View>
         ) : (
-        <GlassView intensity={60} variant={gray ? 'gray' : 'purple'} style={[styles.sheet, { maxHeight: sheetMax, paddingBottom: insets.bottom + spacing.md }]}>
+        <GlassView intensity={glass ? 40 : 60} blur={glass} variant={gray ? 'gray' : 'purple'} style={[styles.sheet, glass && styles.sheetGlass, { maxHeight: sheetMax, paddingBottom: insets.bottom + spacing.md }]}>
           <View style={styles.handle} />
           {title ? <Text style={styles.title}>{title}</Text> : null}
           {scroll ? (
@@ -53,6 +55,8 @@ export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', sc
 
 const styles = StyleSheet.create({
   flex: { flex: 1, justifyContent: 'flex-end' },
+  backdropGlass: { backgroundColor: 'rgba(0,0,0,0.18)' },
+  sheetGlass: { borderColor: 'rgba(255,255,255,0.28)' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay },
   sheet: {
     width: '100%',

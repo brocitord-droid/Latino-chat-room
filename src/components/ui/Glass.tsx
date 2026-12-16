@@ -14,10 +14,12 @@ interface GlassViewProps {
   padded?: boolean;
   /** Cristal más transparente (se ve el fondo detrás), también en Android. */
   translucent?: boolean;
+  /** Desenfoque real del fondo (iOS y web). En Android, cristal tintado casi opaco para que se lea bien. */
+  blur?: boolean;
 }
 
 /** Contenedor glassmorphism: desenfoque + tinte degradado + borde translúcido. */
-export const GlassView = ({ children, style, intensity = 30, variant = 'default', padded = false, translucent = false }: GlassViewProps) => {
+export const GlassView = ({ children, style, intensity = 30, variant = 'default', padded = false, translucent = false, blur = false }: GlassViewProps) => {
   const tint =
     variant === 'gold'
       ? (['rgba(245,197,66,0.16)', 'rgba(245,197,66,0.03)'] as const)
@@ -36,10 +38,10 @@ export const GlassView = ({ children, style, intensity = 30, variant = 'default'
         style,
       ]}
     >
-      {Platform.OS === 'ios' ? (
+      {Platform.OS === 'ios' || (blur && Platform.OS === 'web') ? (
         <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
       ) : (
-        <View style={[StyleSheet.absoluteFill, variant === 'gray' ? styles.androidGray : translucent ? styles.androidSoft : styles.androidFallback]} />
+        <View style={[StyleSheet.absoluteFill, variant === 'gray' ? styles.androidGray : blur ? styles.androidBlur : translucent ? styles.androidSoft : styles.androidFallback]} />
       )}
       <LinearGradient colors={tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {/* Textura: grano fino + brillo superior + filo de luz, como cristal real. */}
@@ -64,6 +66,7 @@ const styles = StyleSheet.create({
   sheen: { position: 'absolute', left: 0, right: 0, top: 0, height: '45%' },
   edge: { position: 'absolute', left: 12, right: 12, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.22)' },
   androidGray: { backgroundColor: 'rgba(44,44,52,0.95)' },
+  androidBlur: { backgroundColor: 'rgba(36,20,66,0.84)' },
   androidSoft: { backgroundColor: 'rgba(30,18,56,0.42)' },
   androidFallback: {
     backgroundColor: 'rgba(26,16,48,0.93)',

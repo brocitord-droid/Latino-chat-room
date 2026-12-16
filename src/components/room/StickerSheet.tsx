@@ -56,7 +56,7 @@ export const StickerSheet = ({ visible, userId, onClose, onSend }: { visible: bo
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={`Mis stickers ${items.length}/${MAX_STICKERS}`}>
+    <Sheet glass visible={visible} onClose={onClose} title={`Mis stickers ${items.length}/${MAX_STICKERS}`}>
       <Text style={styles.hint}>Toca para enviar · mantén presionado para borrar</Text>
       {loading ? (
         <ActivityIndicator color={colors.gold} style={{ marginVertical: 24 }} />
@@ -93,7 +93,7 @@ export const StickerSheet = ({ visible, userId, onClose, onSend }: { visible: bo
 const styles = StyleSheet.create({
   hint: { color: colors.textMuted, fontSize: 12, marginBottom: 10, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-start', paddingBottom: 12 },
-  cell: { width: '22%', aspectRatio: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
+  cell: { width: '22%', aspectRatio: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
   add: { borderStyle: 'dashed', borderColor: colors.gold, gap: 2 },
   addText: { color: colors.gold, fontSize: 11, fontWeight: '800' },
   img: { width: '86%', height: '86%' },
