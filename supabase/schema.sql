@@ -3174,3 +3174,18 @@ begin
 end $$;
 revoke all on function public.send_global_message(text) from public, anon;
 grant execute on function public.send_global_message(text) to authenticated;
+
+-- 25. Informes de cierres inesperados de la app (solo se pueden enviar; los lee el equipo).
+create table if not exists public.app_crash_reports (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid default auth.uid() references public.profiles (id) on delete set null,
+  platform   text,
+  report     text not null check (char_length(report) between 1 and 8000),
+  created_at timestamptz not null default now()
+);
+alter table public.app_crash_reports enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename = 'app_crash_reports' and policyname = 'app_crash_reports_insert') then
+    create policy "app_crash_reports_insert" on public.app_crash_reports for insert to authenticated with check (user_id = auth.uid());
+  end if;
+end $$;

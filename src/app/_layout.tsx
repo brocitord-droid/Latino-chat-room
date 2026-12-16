@@ -8,6 +8,9 @@ import { AuthScreen } from '@/components/auth/AuthScreen';
 import { SuperChatBanner } from '@/components/SuperChatBanner';
 import { MiniRoomBubble } from '@/components/MiniRoomBubble';
 import { loadRemoteCatalog } from '@/services/remoteCatalog';
+import { installJsCrashHandler, reportPendingCrash } from '@/services/crashReporter';
+
+installJsCrashHandler();
 import { Button, ToastHost } from '@/components/ui';
 import * as Linking from 'expo-linking';
 
@@ -58,6 +61,8 @@ export default function RootLayout() {
   // Catálogo agregado desde el panel web (regalos, marcos, asientos…).
   useEffect(() => {
     if (ready && user) void loadRemoteCatalog().catch(() => undefined);
+    // Si la app se cerró por un error la vez pasada, se envía el informe para poder arreglarlo.
+    if (ready && user) void reportPendingCrash();
   }, [ready, user?.id]);
 
   // Vuelta del inicio con Google (Android a veces abre la app con el enlace en vez de devolverlo al navegador).

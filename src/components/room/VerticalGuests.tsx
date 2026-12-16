@@ -58,7 +58,7 @@ export const VerticalGuests = ({
             accessibilityRole="button"
             accessibilityLabel={`Invitado ${user.displayName}`}
           >
-            <RtcVideoView roomId={roomId} user={user} isLocal={isMe} cameraOn={seat.cameraOn} style={StyleSheet.absoluteFill} />
+            <RtcVideoView roomId={roomId} user={user} isLocal={isMe} cameraOn={seat.cameraOn} overlay style={StyleSheet.absoluteFill} />
             <GiftCountPill userId={user.id} style={styles.gift} />
             <View style={styles.label}>
               <Ionicons name={seat.isMuted || !seat.micOn ? 'mic-off' : 'mic'} size={11} color={seat.isMuted || !seat.micOn ? colors.danger : '#fff'} />

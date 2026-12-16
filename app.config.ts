@@ -93,6 +93,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Compras dentro de la app (Google Play Billing / StoreKit).
     ['expo-iap', { android: { store: 'play' } }],
     './plugins/withPip.js',
+    // Registro de cierres inesperados (para poder arreglarlos).
+    './plugins/withCrashLog.js',
     // Firma con la clave de subida de Google Play (si está configurada).
     './plugins/withReleaseSigning.js',
   ],

@@ -17,6 +17,8 @@ interface RtcVideoViewProps {
   cameraOn: boolean;
   style?: StyleProp<ViewStyle>;
   facing?: 'front' | 'back';
+  /** Recuadro pequeño encima de otro vídeo (invitados del live vertical). */
+  overlay?: boolean;
 }
 
 /**
@@ -25,10 +27,10 @@ interface RtcVideoViewProps {
  * - ZEGOCLOUD: ZegoTextureView + startPreview/startPlayingStream.
  * - Mock: cámara local real con expo-camera y "vídeo" animado para remotos.
  */
-export const RtcVideoView = ({ user, roomId, isLocal, cameraOn, style, facing = 'front' }: RtcVideoViewProps) => {
+export const RtcVideoView = ({ user, roomId, isLocal, cameraOn, style, facing = 'front', overlay = false }: RtcVideoViewProps) => {
   if (!cameraOn) return <AvatarTile user={user} style={style} />;
 
-  if (rtcService.provider === 'agora') return <AgoraVideo user={user} isLocal={isLocal} style={style} />;
+  if (rtcService.provider === 'agora') return <AgoraVideo user={user} isLocal={isLocal} style={style} overlay={overlay} />;
   if (rtcService.provider === 'zego') return <ZegoVideo user={user} roomId={roomId} isLocal={isLocal} style={style} />;
 
   if (isLocal && !env.webPreview) {
@@ -41,13 +43,11 @@ export const RtcVideoView = ({ user, roomId, isLocal, cameraOn, style, facing = 
   return <MockRemoteVideo user={user} style={style} />;
 };
 
-const AgoraVideo = ({ user, isLocal, style }: { user: PublicUser; isLocal: boolean; style?: StyleProp<ViewStyle> }) => {
+const AgoraVideo = ({ user, isLocal, style, overlay }: { user: PublicUser; isLocal: boolean; style?: StyleProp<ViewStyle>; overlay?: boolean }) => {
   let RtcSurfaceView: any = null;
   try {
-    // Android: TextureView (se dibuja dentro de la app, así los dados y la ruleta quedan por encima).
-      // iOS no tiene TextureView: usa SurfaceView.
-      const agora = require('react-native-agora');
-      RtcSurfaceView = Platform.OS === 'android' && agora.RtcTextureView ? agora.RtcTextureView : agora.RtcSurfaceView;
+    // SurfaceView en Android e iOS (el TextureView cerraba la app en algunos teléfonos al encender la cámara).
+    RtcSurfaceView = require('react-native-agora').RtcSurfaceView;
   } catch {
     RtcSurfaceView = null;
   }
@@ -56,7 +56,7 @@ const AgoraVideo = ({ user, isLocal, style }: { user: PublicUser; isLocal: boole
     <RtcSurfaceView
       style={[styles.fill, style]}
       canvas={{ uid: isLocal ? 0 : rtcService.numericUidFor(user.id), renderMode: 1 }}
-      zOrderMediaOverlay={Platform.OS !== 'android' && !isLocal}
+      zOrderMediaOverlay={overlay || (Platform.OS !== 'android' && !isLocal)}
     />
   );
 };
