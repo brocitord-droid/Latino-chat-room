@@ -1,9 +1,10 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Button, Chip, Sheet } from '@/components/ui';
-import { ENTRY_OPTIONS, GAMES, PLAYER_OPTIONS, gameInfo, potPrize } from '@/constants/games';
+import { ENTRY_OPTIONS, GAMES, GAME_LOGOS, PLAYER_OPTIONS, gameInfo, potPrize } from '@/constants/games';
 import { colors, radius, typography } from '@/theme';
 import type { GameId, PublicUser, RoomGameState } from '@/types';
 
@@ -150,7 +151,7 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
               accessibilityRole="radio"
               accessibilityState={{ selected: selected === g.id }}
             >
-              <Text style={styles.gameEmoji}>{g.emoji}</Text>
+              <Image source={GAME_LOGOS[g.id]} style={styles.gameLogo} contentFit="contain" accessibilityIgnoresInvertColors />
               <Text style={styles.gameName}>{g.name}</Text>
               <Text style={styles.gamePlayers}>{g.players}</Text>
             </Pressable>
@@ -208,8 +209,8 @@ const styles = StyleSheet.create({
   games: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   gameCard: { width: '48.5%', padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', gap: 2 },
   gameCardOn: { borderColor: colors.gold, backgroundColor: 'rgba(245,197,66,0.14)' },
-  gameEmoji: { fontSize: 26 },
-  gameName: { color: colors.text, fontWeight: '800' },
+  gameLogo: { width: '100%', aspectRatio: 1, maxHeight: 150 },
+  gameName: { color: colors.goldLight, fontWeight: '900', fontSize: 16 },
   gamePlayers: { color: colors.textMuted, fontSize: 11 },
   note: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
 });

@@ -59,3 +59,11 @@ export const HOUSE_FEE = 0.1;
 export const potPrize = (entry: number, players: number): number => Math.floor(entry * players * (1 - HOUSE_FEE));
 /** Si un jugador no juega en este tiempo, el juego mueve por él. */
 export const TURN_SECONDS = 30;
+
+/** Logos de cada juego (fondo transparente) para el panel de abrir mesa. */
+export const GAME_LOGOS: Record<GameId, number> = {
+  parchis: require('../../assets/games/parchis-logo.webp'),
+  domino: require('../../assets/games/domino-logo.webp'),
+  uno: require('../../assets/games/uno-logo.webp'),
+  ajedrez: require('../../assets/games/ajedrez-logo.webp'),
+};
