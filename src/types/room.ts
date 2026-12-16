@@ -79,7 +79,7 @@ export interface RoomMember {
   seatIndex: number | null;
 }
 
-export type ChatMessageKind = 'text' | 'gift' | 'system' | 'join' | 'pk' | 'moderation' | 'image' | 'fun';
+export type ChatMessageKind = 'text' | 'gift' | 'system' | 'join' | 'pk' | 'moderation' | 'image' | 'fun' | 'sticker';
 
 export interface ChatMessage {
   id: string;

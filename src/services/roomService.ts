@@ -366,11 +366,12 @@ export const persistSeat = async (roomId: string, seat: Seat): Promise<void> => 
 };
 
 export const persistChatMessage = async (message: ChatMessage): Promise<void> => {
-  if (!supabase || (message.kind !== 'text' && message.kind !== 'image') || !message.user) return;
+  if (!supabase || (message.kind !== 'text' && message.kind !== 'image' && message.kind !== 'sticker') || !message.user) return;
   const { error } = await supabase.from('chat_messages').insert({
     room_id: message.roomId,
     user_id: message.user.id,
-    kind: message.kind,
+    kind: message.kind === 'sticker' ? 'image' : message.kind,
+    is_sticker: message.kind === 'sticker',
     text: message.text,
     language: message.language,
     image_url: message.imageUrl ?? null,
@@ -385,19 +386,19 @@ export const fetchRecentChat = async (roomId: string): Promise<ChatMessage[]> =>
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('chat_messages')
-    .select('id, room_id, kind, text, language, created_at, image_url, reply_to_id, reply_user_name, reply_text, user:profiles(id, display_name, avatar_url, level, vip_tier, frame_id, country)')
+    .select('id, room_id, kind, text, language, created_at, image_url, is_sticker, reply_to_id, reply_user_name, reply_text, user:profiles(id, display_name, avatar_url, level, vip_tier, frame_id, country)')
     .eq('room_id', roomId)
     .order('created_at', { ascending: false })
     .limit(30);
   if (error) return [];
-  type Row = { id: string; room_id: string; kind: ChatMessage['kind']; text: string; language: string; created_at: string; image_url: string | null; reply_to_id: string | null; reply_user_name: string | null; reply_text: string | null; user: NonNullable<RoomRow['host']> | NonNullable<RoomRow['host']>[] | null };
+  type Row = { id: string; room_id: string; kind: ChatMessage['kind']; text: string; language: string; created_at: string; image_url: string | null; is_sticker?: boolean | null; reply_to_id: string | null; reply_user_name: string | null; reply_text: string | null; user: NonNullable<RoomRow['host']> | NonNullable<RoomRow['host']>[] | null };
   return (data as unknown as Row[])
     .map((row) => {
       const u = Array.isArray(row.user) ? row.user[0] : row.user;
       return {
         id: row.id,
         roomId: row.room_id,
-        kind: row.kind,
+        kind: row.is_sticker ? 'sticker' : row.kind,
         text: row.text,
         language: row.language,
         createdAt: new Date(row.created_at).getTime(),

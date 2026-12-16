@@ -18,6 +18,7 @@ import { GiftAnimationLayer } from '@/components/room/GiftAnimationLayer';
 import { GiftSheet } from '@/components/room/GiftSheet';
 import { pickImage } from '@/services/deviceService';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
+import { StickerSheet } from '@/components/room/StickerSheet';
 import { GiftCounterContext } from '@/components/room/GiftCounter';
 import { HelpReportSheet } from '@/components/room/HelpReportSheet';
 import { MessageActionSheet } from '@/components/room/MessageActionSheet';
@@ -159,6 +160,7 @@ function RoomScreen() {
   const [reportTarget, setReportTarget] = useState<{ user: PublicUser; messageId?: string } | null>(null);
   // Partida multijugador abierta en pantalla (jugadores y espectadores).
   const [viewSession, setViewSession] = useState<string | null>(null);
+  const [stickersOpen, setStickersOpen] = useState(false);
   const [gameMinimized, setGameMinimized] = useState(false);
   const roomTable = state.room?.game.table ?? null;
   const tableKey = roomTable ? `${roomTable.sessionId}-${roomTable.status}` : null;
@@ -542,6 +544,7 @@ function RoomScreen() {
                     })
                 : undefined
             }
+            onSticker={() => setStickersOpen(true)}
             onLeaveSeat={() => void actions.leaveSeat()}
             unreadBadge={isHost && state.screenShare.status === 'requested' ? 1 : undefined}
           />
@@ -891,6 +894,12 @@ function RoomScreen() {
           setSheet(null);
           setReportTarget(null);
         }}
+      />
+      <StickerSheet
+        visible={stickersOpen}
+        userId={me.id}
+        onClose={() => setStickersOpen(false)}
+        onSend={(url) => void actions.sendChatSticker(url).then((r) => !r.ok && showToast(r.error ?? 'No se pudo enviar', 'error'))}
       />
     </View>
     </GiftCounterContext.Provider>

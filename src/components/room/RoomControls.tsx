@@ -25,6 +25,8 @@ interface RoomControlsProps {
   videoOn?: boolean;
   /** Botón de foto (solo si el anfitrión permite fotos). */
   onPhoto?: () => void;
+  /** Mis stickers (hasta 15). */
+  onSticker?: () => void;
   /** Ya no hay botón: para bajarte toca tu propio asiento. */
   onLeaveSeat?: () => void;
   /** Girar cámara en la barra (solo live vertical; en multi-cámara está en tu recuadro). */
@@ -52,6 +54,7 @@ export const RoomControls = ({
   onVideo,
   videoOn,
   onPhoto,
+  onSticker,
   flipInBar,
   unreadBadge,
   replyTo,
@@ -105,6 +108,11 @@ export const RoomControls = ({
           onSubmitEditing={submit}
           maxLength={300}
         />
+        {onSticker && !text ? (
+          <Pressable onPress={onSticker} hitSlop={8} accessibilityLabel="Mis stickers" style={styles.inPhoto}>
+            <Ionicons name="happy-outline" size={19} color={colors.textSecondary} />
+          </Pressable>
+        ) : null}
         {onPhoto && !text ? (
           <Pressable onPress={onPhoto} hitSlop={8} accessibilityLabel="Enviar foto" style={styles.inPhoto}>
             <Ionicons name="image" size={18} color={colors.textSecondary} />

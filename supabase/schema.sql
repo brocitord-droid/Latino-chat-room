@@ -3069,3 +3069,44 @@ revoke all on function public.set_room_gift_counter(uuid, boolean) from public, 
 revoke all on function public.room_gift_totals(uuid) from public, anon;
 grant execute on function public.set_room_gift_counter(uuid, boolean) to authenticated;
 grant execute on function public.room_gift_totals(uuid) to authenticated;
+
+-- 23. Stickers propios (hasta 15 por usuario) para enviar en el chat de las salas.
+create table if not exists public.user_stickers (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  url        text not null check (char_length(url) between 10 and 600),
+  created_at timestamptz not null default now()
+);
+create index if not exists user_stickers_user_idx on public.user_stickers (user_id, created_at);
+alter table public.user_stickers enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename = 'user_stickers' and policyname = 'user_stickers_select_own') then
+    create policy "user_stickers_select_own" on public.user_stickers for select to authenticated using (user_id = auth.uid());
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename = 'user_stickers' and policyname = 'user_stickers_insert_own') then
+    create policy "user_stickers_insert_own" on public.user_stickers for insert to authenticated
+  with check (user_id = auth.uid() and url like '%/storage/v1/object/public/chat/' || auth.uid()::text || '/%');
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename = 'user_stickers' and policyname = 'user_stickers_delete_own') then
+    create policy "user_stickers_delete_own" on public.user_stickers for delete to authenticated using (user_id = auth.uid());
+  end if;
+end $$;
+
+create or replace function public.user_stickers_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('stickers:' || new.user_id::text));
+  if (select count(*) from public.user_stickers where user_id = new.user_id) >= 15 then
+    raise exception 'sticker_limit';
+  end if;
+  return new;
+end $$;
+create or replace trigger user_stickers_limit_trg before insert on public.user_stickers
+  for each row execute function public.user_stickers_limit();
+
+-- Los stickers del chat se guardan como imagen marcada.
+alter table public.chat_messages add column if not exists is_sticker boolean not null default false;

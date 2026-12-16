@@ -406,6 +406,24 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         return { ok: true, error: null };
       },
 
+      /** Sticker propio en el chat (cualquier usuario; cada uno tiene hasta 15). */
+      sendChatSticker: async (url: string): Promise<{ ok: boolean; error: string | null }> => {
+        const { room, me } = ctx();
+        const message: ChatMessage = {
+          id: uid('msg'),
+          roomId: room.id,
+          kind: 'sticker',
+          user: me,
+          text: '🏷️ Sticker',
+          imageUrl: url,
+          language: 'es',
+          createdAt: Date.now(),
+        };
+        await broadcast({ type: 'chat', message });
+        void persistChatMessage(message);
+        return { ok: true, error: null };
+      },
+
       /** Fondo de la sala (anfitrión; en salas de la casa, dueño/administración). null = quitar. */
       setBackground: async (localUri: string | null): Promise<{ ok: boolean; error: string | null }> => {
         if (!canConfigure) return { ok: false, error: 'Solo el anfitrión puede cambiar el fondo.' };

@@ -150,7 +150,9 @@ const ChatRow = ({
           </>
         ) : null}
       </View>
-      {message.kind === 'image' && message.imageUrl ? (
+      {message.kind === 'sticker' && message.imageUrl ? (
+        <Image source={{ uri: message.imageUrl }} style={styles.sticker} contentFit="contain" transition={150} cachePolicy="memory-disk" accessibilityLabel="Sticker" />
+      ) : message.kind === 'image' && message.imageUrl ? (
         <Pressable onPress={() => onImagePress?.(message.imageUrl!)} accessibilityLabel="Ver foto">
           <Image source={{ uri: message.imageUrl }} style={styles.photo} contentFit="cover" transition={200} cachePolicy="memory-disk" />
         </Pressable>
@@ -171,6 +173,7 @@ const styles = StyleSheet.create({
   fun: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(20,8,40,0.82)', borderWidth: 1.5, borderColor: '#F5C542', shadowColor: '#F5C542', shadowOpacity: 0.5, shadowRadius: 8, elevation: 3 },
   funLogo: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: '#F5C542' },
   funText: { flexShrink: 1, color: '#FFE08A', fontWeight: '900', fontSize: 14 },
+  sticker: { width: 110, height: 110, marginTop: 2 },
   photo: { width: 170, height: 170, borderRadius: 12, marginTop: 2, backgroundColor: 'rgba(255,255,255,0.08)' },
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
   viewerImg: { width: '100%', height: '80%' },
