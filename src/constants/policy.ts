@@ -89,6 +89,7 @@ export const POLICY_SECTIONS: { title: string; body: string[] }[] = [
     title: '11. Contacto',
     body: [
       `Escríbenos en la sala oficial "Reportes y ayuda" (ID ${REPORTS_ROOM_ID.slice(-6).toUpperCase()}). Ahí el equipo atiende reportes, pagos y dudas.`,
+      'Correo de soporte: latinolivechatvoz@gmail.com (también para pedir que se borre tu cuenta sin la app).',
     ],
   },
 ];
