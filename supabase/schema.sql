@@ -3110,3 +3110,67 @@ create or replace trigger user_stickers_limit_trg before insert on public.user_s
 
 -- Los stickers del chat se guardan como imagen marcada.
 alter table public.chat_messages add column if not exists is_sticker boolean not null default false;
+
+-- 24. Chat global (todas las salas). Cada mensaje cuesta monedas y tiene máximo 116 caracteres.
+create table if not exists public.global_chat_settings (
+  id    boolean primary key default true check (id),
+  price int not null default 10 check (price between 0 and 100000)
+);
+insert into public.global_chat_settings (id, price) values (true, 10) on conflict (id) do nothing;
+alter table public.global_chat_settings enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename = 'global_chat_settings' and policyname = 'global_chat_settings_select') then
+    create policy "global_chat_settings_select" on public.global_chat_settings for select to authenticated using (true);
+  end if;
+end $$;
+revoke insert, update, delete on public.global_chat_settings from anon, authenticated;
+
+create table if not exists public.global_messages (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  text       text not null check (char_length(text) between 1 and 116),
+  price      int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists global_messages_created_idx on public.global_messages (created_at desc);
+alter table public.global_messages enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename = 'global_messages' and policyname = 'global_messages_select') then
+    create policy "global_messages_select" on public.global_messages for select to authenticated using (created_at > now() - interval '3 days');
+  end if;
+end $$;
+revoke insert, update, delete on public.global_messages from anon, authenticated;
+do $$ begin alter publication supabase_realtime add table public.global_messages; exception when duplicate_object then null; when undefined_object then null; end $$;
+
+-- Envía un mensaje global: cobra el precio y lo publica (máximo 1 cada 3 segundos por usuario).
+create or replace function public.send_global_message(p_text text) returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid := auth.uid();
+  v_text text := btrim(coalesce(p_text, ''));
+  v_price int;
+  v_balance bigint;
+  v_id uuid;
+begin
+  if v_user is null then raise exception 'not_authenticated'; end if;
+  if char_length(v_text) < 1 then raise exception 'empty'; end if;
+  if char_length(v_text) > 116 then raise exception 'too_long'; end if;
+  perform pg_advisory_xact_lock(hashtext('global:' || v_user::text));
+  if exists (select 1 from public.global_messages where user_id = v_user and created_at > now() - interval '3 seconds') then
+    raise exception 'too_fast';
+  end if;
+  select price into v_price from public.global_chat_settings where id;
+  v_price := coalesce(v_price, 10);
+  if v_price > 0 then
+    update public.wallets set coins = coins - v_price, updated_at = now()
+     where user_id = v_user and coins >= v_price
+     returning coins into v_balance;
+    if not found then raise exception 'insufficient_coins'; end if;
+  else
+    select coins into v_balance from public.wallets where user_id = v_user;
+  end if;
+  insert into public.global_messages (user_id, text, price) values (v_user, v_text, v_price) returning id into v_id;
+  return json_build_object('id', v_id, 'balance', v_balance, 'price', v_price);
+end $$;
+revoke all on function public.send_global_message(text) from public, anon;
+grant execute on function public.send_global_message(text) to authenticated;

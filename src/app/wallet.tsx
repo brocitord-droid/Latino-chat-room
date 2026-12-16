@@ -21,6 +21,7 @@ const TX_LABEL: Record<TransactionType, string> = {
   mission: 'Recompensa',
   exchange: 'Cambio',
   store: 'Tienda',
+  global_chat: 'Mensaje global',
 };
 
 export default function WalletScreen() {

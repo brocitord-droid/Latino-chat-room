@@ -34,7 +34,7 @@ export interface Wallet {
   totalRecharged: number;
 }
 
-export type TransactionType = 'recharge' | 'gift_sent' | 'gift_received' | 'vip' | 'mission' | 'exchange' | 'store';
+export type TransactionType = 'recharge' | 'gift_sent' | 'gift_received' | 'vip' | 'mission' | 'exchange' | 'store' | 'global_chat';
 
 export interface Transaction {
   id: string;

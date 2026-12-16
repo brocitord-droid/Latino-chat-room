@@ -127,7 +127,7 @@ const ChatRow = ({
       onLongPress={onLongPress}
       delayLongPress={300}
       accessibilityHint="Mantén pulsado para responder, traducir o reportar"
-      style={[styles.bubble, message.kind === 'gift' && styles.gift, compact && styles.compact, light && styles.light, message.bubbleColor ? { backgroundColor: `${message.bubbleColor}CC`, borderWidth: 1, borderColor: message.bubbleColor } : null, toMe && styles.toMe]}
+      style={[styles.bubble, message.kind === 'gift' && styles.gift, compact && styles.compact, light && styles.light, message.bubbleColor ? { backgroundColor: `${message.bubbleColor}CC`, borderWidth: 1, borderColor: message.bubbleColor } : null, toMe && styles.toMe, message.roomId === 'global' && styles.globalMsg]}
     >
       {message.replyTo ? (
         <Pressable onPress={onQuotePress} style={styles.quote} accessibilityLabel={`Respuesta a ${message.replyTo.userName}: ${message.replyTo.text}`}>
@@ -170,6 +170,7 @@ const ChatRow = ({
 };
 
 const styles = StyleSheet.create({
+  globalMsg: { borderWidth: 1, borderColor: 'rgba(96,165,250,0.7)', backgroundColor: 'rgba(30,58,138,0.45)' },
   fun: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(20,8,40,0.82)', borderWidth: 1.5, borderColor: '#F5C542', shadowColor: '#F5C542', shadowOpacity: 0.5, shadowRadius: 8, elevation: 3 },
   funLogo: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: '#F5C542' },
   funText: { flexShrink: 1, color: '#FFE08A', fontWeight: '900', fontSize: 14 },

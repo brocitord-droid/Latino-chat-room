@@ -27,6 +27,9 @@ interface RoomControlsProps {
   onPhoto?: () => void;
   /** Mis stickers (hasta 15). */
   onSticker?: () => void;
+  /** Modo chat global: cobra por mensaje y limita los caracteres. */
+  globalPrice?: number | null;
+  maxChars?: number;
   /** Ya no hay botón: para bajarte toca tu propio asiento. */
   onLeaveSeat?: () => void;
   /** Girar cámara en la barra (solo live vertical; en multi-cámara está en tu recuadro). */
@@ -55,6 +58,8 @@ export const RoomControls = ({
   videoOn,
   onPhoto,
   onSticker,
+  globalPrice,
+  maxChars = 300,
   flipInBar,
   unreadBadge,
   replyTo,
@@ -101,19 +106,20 @@ export const RoomControls = ({
           ref={inputRef}
           value={text}
           onChangeText={setText}
-          placeholder={replyTo ? `Responder a ${replyTo.user?.displayName ?? ''}…` : 'Di algo…'}
+          placeholder={globalPrice != null ? `Mensaje global · ${globalPrice} 🪙` : replyTo ? `Responder a ${replyTo.user?.displayName ?? ''}…` : 'Di algo…'}
           placeholderTextColor={colors.textMuted}
           style={styles.input}
           returnKeyType="send"
           onSubmitEditing={submit}
-          maxLength={300}
+          maxLength={maxChars}
         />
-        {onSticker && !text ? (
+        {globalPrice != null && text.length > 0 ? <Text style={[styles.counter, text.length >= maxChars && { color: colors.danger }]}>{text.length}/{maxChars}</Text> : null}
+        {onSticker && !text && globalPrice == null ? (
           <Pressable onPress={onSticker} hitSlop={8} accessibilityLabel="Mis stickers" style={styles.inPhoto}>
             <Ionicons name="happy-outline" size={19} color={colors.textSecondary} />
           </Pressable>
         ) : null}
-        {onPhoto && !text ? (
+        {onPhoto && !text && globalPrice == null ? (
           <Pressable onPress={onPhoto} hitSlop={8} accessibilityLabel="Enviar foto" style={styles.inPhoto}>
             <Ionicons name="image" size={18} color={colors.textSecondary} />
           </Pressable>
@@ -153,6 +159,7 @@ export const RoomControls = ({
 };
 
 const styles = StyleSheet.create({
+  counter: { color: colors.textMuted, fontSize: 10, fontWeight: '700', marginRight: 6 },
   replyBar: {
     flexDirection: 'row',
     alignItems: 'center',

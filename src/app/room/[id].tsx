@@ -19,6 +19,8 @@ import { GiftSheet } from '@/components/room/GiftSheet';
 import { pickImage } from '@/services/deviceService';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
 import { StickerSheet } from '@/components/room/StickerSheet';
+import { useGlobalChat } from '@/hooks/useGlobalChat';
+import { GLOBAL_MAX_CHARS, sendGlobalMessage } from '@/services/globalChatService';
 import { GiftCounterContext } from '@/components/room/GiftCounter';
 import { HelpReportSheet } from '@/components/room/HelpReportSheet';
 import { MessageActionSheet } from '@/components/room/MessageActionSheet';
@@ -161,6 +163,8 @@ function RoomScreen() {
   // Partida multijugador abierta en pantalla (jugadores y espectadores).
   const [viewSession, setViewSession] = useState<string | null>(null);
   const [stickersOpen, setStickersOpen] = useState(false);
+  const [chatTab, setChatTab] = useState<'room' | 'global'>('room');
+  const globalChat = useGlobalChat(chatTab === 'global');
   const [gameMinimized, setGameMinimized] = useState(false);
   const roomTable = state.room?.game.table ?? null;
   const tableKey = roomTable ? `${roomTable.sessionId}-${roomTable.status}` : null;
@@ -467,7 +471,15 @@ function RoomScreen() {
 
           {pip ? null : (
           <View style={[styles.chat, isVertical && styles.chatVertical, gameOpen && styles.chatWithGame]}>
-            <ChatPanel messages={state.messages} onUserPress={openUser} onMessageLongPress={onMessageLongPress} compact={isVertical} light={isReports} meId={me.id} />
+            <View style={styles.chatTabs}>
+              {(['room', 'global'] as const).map((t) => (
+                <Pressable key={t} onPress={() => setChatTab(t)} style={[styles.chatTab, chatTab === t && styles.chatTabOn]} accessibilityRole="tab" accessibilityState={{ selected: chatTab === t }}>
+                  <Text style={[styles.chatTabText, chatTab === t && styles.chatTabTextOn]}>{t === 'room' ? 'Sala' : '🌐 Global'}</Text>
+                  {t === 'global' && globalChat.unread > 0 && chatTab !== 'global' ? <View style={styles.chatDot} /> : null}
+                </Pressable>
+              ))}
+            </View>
+            <ChatPanel messages={chatTab === 'global' ? globalChat.messages : state.messages} onUserPress={openUser} onMessageLongPress={onMessageLongPress} compact={isVertical} light={isReports} meId={me.id} />
           </View>
           )}
           {isReports && !pip ? (
@@ -514,7 +526,15 @@ function RoomScreen() {
             isMuted={!!mySeat?.isMuted}
             showCamera={room.mode !== 'multi_audio'}
             flipInBar={isVertical}
+            globalPrice={chatTab === 'global' ? globalChat.price : null}
+            maxChars={chatTab === 'global' ? GLOBAL_MAX_CHARS : 300}
             onSend={(t) => {
+              if (chatTab === 'global') {
+                void sendGlobalMessage(t, globalChat.price).then((r) => {
+                  if (!r.ok && r.error) showToast(r.error, 'error');
+                });
+                return;
+              }
               void actions.sendChat(t, replyTo ?? undefined);
               setReplyTo(null);
             }}
@@ -910,6 +930,12 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
+  chatTabs: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingBottom: 4 },
+  chatTab: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+  chatTabOn: { backgroundColor: 'rgba(245,197,66,0.2)', borderColor: colors.gold },
+  chatTabText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
+  chatTabTextOn: { color: colors.goldLight },
+  chatDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.danger, marginLeft: 5 },
   chat: { flex: 1, minHeight: 140, justifyContent: 'flex-end', overflow: 'hidden' },
   diceBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 10, marginBottom: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(20,8,40,0.55)', borderWidth: 1, borderColor: 'rgba(245,197,66,0.6)' },
   diceBarText: { flex: 1, color: '#fff', fontWeight: '700', fontSize: 12 },
