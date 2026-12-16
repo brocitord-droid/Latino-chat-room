@@ -43,6 +43,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
+    // La app no usa publicidad: se bloquea el ID de publicidad aunque alguna librería lo pida (así coincide con la declaración de Google Play).
+    blockedPermissions: ['com.google.android.gms.permission.AD_ID'],
     permissions: [
       'android.permission.INTERNET',
       'com.android.vending.BILLING',
