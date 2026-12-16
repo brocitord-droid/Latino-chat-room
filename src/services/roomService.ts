@@ -203,8 +203,6 @@ export const createRoom = async (params: {
       isPkActive: false,
       createdAt: new Date().toISOString(),
       announcement: params.announcement,
-      ...(params.mode === 'multi_audio' ? { seat_layout: params.seatLayout ?? 'grid', seat_shape: params.seatShape ?? 'circle' } : {}),
-      ...(params.mode === 'multi_camera' ? { camera_layout: params.cameraLayout ?? 'grid' } : {}),
       seatCount: params.seatCount,
       moderatorIds: [],
       bannedUserIds: [],
@@ -230,6 +228,8 @@ export const createRoom = async (params: {
       tags: params.tags,
       announcement: params.announcement,
       seat_count: params.seatCount,
+      ...(params.mode === 'multi_audio' ? { seat_layout: params.seatLayout ?? 'grid', seat_shape: params.seatShape ?? 'circle' } : {}),
+      ...(params.mode === 'multi_camera' ? { camera_layout: params.cameraLayout ?? 'grid' } : {}),
     })
     .select(ROOM_SELECT)
     .single<RoomRow>();
