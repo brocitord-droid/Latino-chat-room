@@ -34,6 +34,7 @@ interface RoomRow {
   background_url?: string | null;
   allow_photos?: boolean | null;
   fun_mode?: string | null;
+  gift_counter?: boolean | null;
   seat_layout?: string | null;
   seat_shape?: string | null;
   camera_layout?: string | null;
@@ -97,6 +98,7 @@ const roomFromRow = (row: RoomRow, moderatorIds: string[] = [], bannedUserIds: s
     : DEFAULT_SEAT_THEME,
   backgroundUrl: row.background_url ?? null,
   allowPhotos: !!row.allow_photos,
+  giftCounter: row.gift_counter !== false,
   funMode: row.fun_mode === 'dice' || row.fun_mode === 'roulette' ? row.fun_mode : 'none',
   seatLayout: (['grid', 'circle', 'pyramid', 'stage', 'arc'] as const).find((l) => l === row.seat_layout) ?? 'grid',
   seatShape: row.seat_shape === 'heart' ? 'heart' : 'circle',
@@ -419,6 +421,16 @@ export const banFromRoom = async (roomId: string, userId: string, bannedBy: stri
   if (!supabase) return;
   const { error } = await supabase.from('room_bans').upsert({ room_id: roomId, user_id: userId, banned_by: bannedBy }, { onConflict: 'room_id,user_id' });
   if (error) throw error;
+};
+
+/** Total de regalos (en monedas) recibido por cada usuario en la sala desde que se encendió el contador. */
+export const fetchGiftTotals = async (roomId: string): Promise<Record<string, number>> => {
+  if (!supabase) return {};
+  const { data, error } = await supabase.rpc('room_gift_totals', { p_room: roomId });
+  if (error || !data) return {};
+  const out: Record<string, number> = {};
+  for (const r of data as { user_id: string; total: number }[]) out[r.user_id] = Number(r.total) || 0;
+  return out;
 };
 
 export const fetchTopDonors = async (roomId: string): Promise<TopDonor[]> => {

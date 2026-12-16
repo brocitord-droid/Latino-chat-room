@@ -7,6 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDime
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraGrid } from '@/components/room/CameraGrid';
+import { GiftCounterContext } from '@/components/room/GiftCounter';
 import { SeatGrid } from '@/components/room/SeatGrid';
 import { showToast } from '@/components/ui';
 import { CAMERA_DESIGNS, cameraRects, seatCountLabel, type CameraDesign } from '@/constants/cameraLayouts';
@@ -25,6 +26,7 @@ import type { RoomMode, Seat } from '@/types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const noop = () => undefined;
+const EMPTY_TOTALS: Record<string, number> = {};
 const TITLE_MAX = 30;
 
 const MODES: { id: RoomMode; title: string; icon: IconName; counts: number[] }[] = [
@@ -272,6 +274,7 @@ export default function GoLiveScreen() {
 
         {/* Vista previa real: los mismos asientos/cámaras que verás en la sala. */}
         <View pointerEvents="none" style={[styles.stage, { minHeight: Math.min(seatsMaxH, 260) }]}>
+          <GiftCounterContext.Provider value={EMPTY_TOTALS}>
           {mode === 'multi_audio' ? (
             <SeatGrid seats={seats} volumes={{}} hostId={host?.id ?? ''} moderatorIds={[]} interactions={[]} onSeatPress={noop} layout={effLayout} shape={shape} maxHeight={seatsMaxH} />
           ) : mode === 'multi_camera' ? (
@@ -283,6 +286,7 @@ export default function GoLiveScreen() {
               <Text style={styles.verticalText}>Tu cámara a pantalla completa</Text>
             </View>
           )}
+          </GiftCounterContext.Provider>
         </View>
 
         {/* El chat aparece aquí, debajo de los asientos: nunca queda tapado. */}

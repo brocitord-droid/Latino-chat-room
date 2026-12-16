@@ -37,6 +37,7 @@ export type RoomEvent =
   /** Solo local (no viaja por el canal): aviso del sistema en el chat. */
   | { type: 'local_note'; text: string; fun?: boolean }
   | { type: 'fun_mode'; mode: FunMode; by: PublicUser }
+  | { type: 'gift_counter'; on: boolean; by: PublicUser }
   | { type: 'roulette'; id: string; seatIndex: number; userName: string; number: string }
   | { type: 'room_style'; backgroundUrl?: string | null; allowPhotos?: boolean; by: PublicUser };
 

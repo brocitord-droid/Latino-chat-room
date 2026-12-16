@@ -18,6 +18,7 @@ import { GiftAnimationLayer } from '@/components/room/GiftAnimationLayer';
 import { GiftSheet } from '@/components/room/GiftSheet';
 import { pickImage } from '@/services/deviceService';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
+import { GiftCounterContext } from '@/components/room/GiftCounter';
 import { HelpReportSheet } from '@/components/room/HelpReportSheet';
 import { MessageActionSheet } from '@/components/room/MessageActionSheet';
 import { PkBar, PkControlSheet } from '@/components/room/PkBar';
@@ -331,6 +332,7 @@ function RoomScreen() {
   const hostSeat = seats[0];
 
   return (
+    <GiftCounterContext.Provider value={room.giftCounter !== false ? state.giftTotals : null}>
     <View style={styles.root}>
       <StatusBar style="light" />
       {/* Fondo */}
@@ -682,6 +684,22 @@ function RoomScreen() {
               void actions.setFunMode(funMode === m ? 'none' : m).then(toast);
             },
           })),
+          {
+            icon: 'heart-circle' as const,
+            title: 'Contador de regalos',
+            tone: 'pink' as const,
+            section: 'fun' as const,
+            badge: room.giftCounter !== false ? 'ON' : 'OFF',
+            badgeOn: room.giftCounter !== false,
+            subtitle: canModerate ? 'Muestra los regalos de cada asiento (al encenderlo empieza de cero)' : 'Solo el anfitrión o un administrador puede cambiarlo',
+            onPress: () => {
+              if (!canModerate) {
+                showToast('Solo el anfitrión o un administrador puede cambiarlo', 'info');
+                return;
+              }
+              void actions.setGiftCounter(room.giftCounter === false).then(toast);
+            },
+          },
           { icon: 'logo-youtube', title: 'Video', tone: 'red', section: 'fun', badge: roomVideo ? 'ON' : undefined, badgeOn: true, subtitle: 'Pon un video de YouTube para todos', hidden: !(room.mode === 'multi_audio' && canModerate), onPress: () => setTimeout(() => setSheet('video'), 250) },
           {
             icon: 'sparkles',
@@ -875,6 +893,7 @@ function RoomScreen() {
         }}
       />
     </View>
+    </GiftCounterContext.Provider>
   );
 }
 

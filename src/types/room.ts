@@ -47,6 +47,8 @@ export interface Room extends RoomSummary {
   allowPhotos?: boolean;
   /** Juego rápido activo en la sala (lo activa el anfitrión; solo uno a la vez). */
   funMode?: FunMode;
+  /** Contador de regalos en los asientos (lo enciende o apaga el anfitrión o un administrador). */
+  giftCounter?: boolean;
   /** Diseño de asientos (multi-audio). */
   seatLayout?: import('@/constants/seatLayouts').SeatLayout;
   seatShape?: import('@/constants/seatLayouts').SeatShape;

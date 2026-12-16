@@ -47,6 +47,8 @@ export interface RoomViewState {
   messages: ChatMessage[];
   giftQueue: GiftEvent[];
   donors: Record<string, TopDonor>;
+  /** Monedas recibidas en regalos por cada usuario (contador de los asientos). */
+  giftTotals: Record<string, number>;
   pk: PkState;
   dj: DjState;
   screenShare: ScreenShareState;
@@ -91,6 +93,7 @@ export const initialRoomState: RoomViewState = {
   messages: [],
   giftQueue: [],
   donors: {},
+  giftTotals: {},
   pk: initialPk,
   dj: initialDj,
   screenShare: { status: 'idle', userId: null, userName: null },
@@ -105,6 +108,7 @@ export type RoomAction =
   | { type: 'presence'; members: PresenceMember[] }
   | { type: 'event'; event: RoomEvent; meId: string }
   | { type: 'gift_done'; id: string }
+  | { type: 'gift_totals'; totals: Record<string, number> }
   | { type: 'dismiss_invite'; id: string }
   | { type: 'dismiss_entrance' }
   | { type: 'translated'; messageId: string; text: string }
@@ -161,6 +165,7 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
         pk,
         giftQueue: [...state.giftQueue, g].slice(-12),
         donors: { ...state.donors, [g.sender.id]: { user: g.sender, totalCoins: (prev?.totalCoins ?? 0) + total } },
+        giftTotals: g.roomId === roomId ? { ...state.giftTotals, [g.receiverId]: (state.giftTotals[g.receiverId] ?? 0) + total } : state.giftTotals,
         messages: pushMessage(state, {
           id: uid('gmsg'),
           roomId,
@@ -409,6 +414,17 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
     case 'roulette':
       return { ...state, lastRoulette: { id: event.id, seatIndex: event.seatIndex, userName: event.userName, number: event.number } };
 
+    case 'gift_counter': {
+      if (!state.room) return state;
+      return {
+        ...state,
+        room: { ...state.room, giftCounter: event.on },
+        // Al encenderlo empieza de cero.
+        giftTotals: event.on ? {} : state.giftTotals,
+        messages: pushMessage(state, system(roomId, `${event.by.displayName} ${event.on ? '🎁 encendió el contador de regalos' : 'apagó el contador de regalos'}`)),
+      };
+    }
+
     case 'fun_mode': {
       if (!state.room) return state;
       const label = event.mode === 'dice' ? '🎲 activó los dados' : event.mode === 'roulette' ? '🎰 activó la ruleta 000–999' : 'apagó los dados y la ruleta';
@@ -429,6 +445,9 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
 
 export const roomReducer = (state: RoomViewState, action: RoomAction): RoomViewState => {
   switch (action.type) {
+    case 'gift_totals':
+      return { ...state, giftTotals: action.totals };
+
     case 'loaded':
       return {
         ...state,

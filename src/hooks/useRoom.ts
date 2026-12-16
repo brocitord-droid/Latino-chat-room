@@ -18,6 +18,7 @@ import {
   closeRoom as closeRoomRemote,
   fetchRecentChat,
   fetchSeats,
+  fetchGiftTotals,
   fetchTopDonors,
   findPkOpponent,
   getRoom,
@@ -127,6 +128,9 @@ export const useRoom = (roomId: string): UseRoomResult => {
         const [seats, messages, donors] = await Promise.all([fetchSeats(room), fetchRecentChat(room.id), fetchTopDonors(room.id)]);
         if (cancelled) return;
         dispatch({ type: 'loaded', room, seats, messages, donors });
+        void fetchGiftTotals(room.id).then((totals) => {
+          if (!cancelled) dispatch({ type: 'gift_totals', totals });
+        });
         void loadBannedWords();
         trackMission('m-join');
 
@@ -505,6 +509,18 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
           return { ok: false, error: 'Pegatina exclusiva VIP.' };
         }
         await broadcast({ type: 'seat_sticker', seatIndex: seat.index, stickerId });
+        return { ok: true, error: null };
+      },
+
+      /** El anfitrión o un administrador enciende/apaga el contador de regalos de todos los asientos. */
+      setGiftCounter: async (on: boolean): Promise<{ ok: boolean; error: string | null }> => {
+        const { room, me } = ctx();
+        if (!canModerate) return { ok: false, error: 'Solo el anfitrión o un administrador puede cambiar el contador.' };
+        if (supabase && !isMockBackend) {
+          const { error } = await supabase.rpc('set_room_gift_counter', { p_room: room.id, p_on: on });
+          if (error) return { ok: false, error: 'No se pudo cambiar. Inténtalo otra vez.' };
+        }
+        await broadcast({ type: 'gift_counter', on, by: me });
         return { ok: true, error: null };
       },
 

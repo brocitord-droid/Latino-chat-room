@@ -3036,3 +3036,36 @@ grant execute on function public.admin_review_withdrawal(uuid, boolean, text) to
 alter table public.rooms add column if not exists seat_layout text not null default 'grid' check (seat_layout in ('grid', 'circle', 'pyramid', 'stage', 'arc'));
 alter table public.rooms add column if not exists seat_shape text not null default 'circle' check (seat_shape in ('circle', 'heart'));
 alter table public.rooms add column if not exists camera_layout text not null default 'grid' check (camera_layout in ('grid', 'spotlight', 'mosaic'));
+
+-- 22. Contador de regalos en los asientos (el anfitrión o un administrador lo enciende o apaga).
+alter table public.rooms add column if not exists gift_counter boolean not null default true;
+alter table public.rooms add column if not exists gift_counter_since timestamptz;
+
+create or replace function public.set_room_gift_counter(p_room uuid, p_on boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if not public.is_room_staff(p_room) then raise exception 'only_host'; end if;
+  -- Al encenderlo, el contador empieza de cero.
+  update public.rooms
+     set gift_counter = p_on,
+         gift_counter_since = case when p_on then now() else gift_counter_since end
+   where id = p_room;
+  if not found then raise exception 'room_not_found'; end if;
+  return p_on;
+end $$;
+
+create or replace function public.room_gift_totals(p_room uuid)
+returns table (user_id uuid, total bigint)
+language sql stable security definer set search_path = public as $$
+  select g.receiver_id, sum(g.total_coins)::bigint
+    from public.gift_transactions g
+   where g.room_id = p_room
+     and g.created_at >= coalesce((select r.gift_counter_since from public.rooms r where r.id = p_room), '-infinity'::timestamptz)
+   group by g.receiver_id;
+$$;
+
+revoke all on function public.set_room_gift_counter(uuid, boolean) from public, anon;
+revoke all on function public.room_gift_totals(uuid) from public, anon;
+grant execute on function public.set_room_gift_counter(uuid, boolean) to authenticated;
+grant execute on function public.room_gift_totals(uuid) to authenticated;

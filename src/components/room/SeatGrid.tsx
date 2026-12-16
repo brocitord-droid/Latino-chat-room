@@ -10,6 +10,7 @@ import { activeSeatTheme, type SeatTheme } from '@/constants/seatImages';
 import { computeLayout, fitLayout, layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
 import type { SeatInteraction } from '@/hooks/roomReducer';
 import { useApp } from '@/store/appStore';
+import { GiftCountPill } from '@/components/room/GiftCounter';
 import { colors } from '@/theme';
 import { HIDDEN_AVATAR } from '@/utils';
 import type { Seat, SeatThemeState } from '@/types';
@@ -202,6 +203,11 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, shape = 'cir
             <Ionicons name="mic-off" size={10} color="#fff" />
           </View>
         ) : null}
+        {user ? (
+          <View pointerEvents="none" style={styles.giftPill}>
+            <GiftCountPill userId={user.id} />
+          </View>
+        ) : null}
         {sticker ? <AnimatedSticker sticker={sticker} size={size} key={`${seat.stickerExpiresAt}`} /> : null}
         {seat.reaction ? <ReactionFloat emoji={seat.reaction} key={`${seat.reactionExpiresAt}`} /> : null}
       </View>
@@ -302,6 +308,7 @@ const styles = StyleSheet.create({
   hostGlow: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(245,197,66,0.18)', borderWidth: 1.5, borderColor: 'rgba(245,197,66,0.65)', shadowColor: '#F5C542', shadowOpacity: 0.8, shadowRadius: 12, elevation: 0 },
   heartNum: { color: '#fff', fontWeight: '900', textAlign: 'center', lineHeight: undefined, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
   more: { color: colors.textMuted, fontSize: 10, textAlign: 'center', marginTop: 2 },
+  giftPill: { position: 'absolute', left: -14, right: -14, bottom: -7, alignItems: 'center', zIndex: 5 },
   name: { color: colors.textSecondary, fontSize: 11, fontWeight: '600', marginTop: 2, maxWidth: 70 },
   sticker: { position: 'absolute', alignSelf: 'center', top: '20%', fontSize: 30 },
   reaction: { position: 'absolute', top: -6, right: -4, fontSize: 20 },
