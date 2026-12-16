@@ -865,7 +865,7 @@ function RoomScreen() {
         onClose={() => setSheet(null)}
         game={activeGame}
         canManage={canModerate}
-        onOpenTable={(g, n, entry) => void actions.openGameTable(g, n, entry).then(toast)}
+        onOpenTable={(g, n, entry, showHands) => void actions.openGameTable(g, n, entry, showHands).then(toast)}
         onCloseTable={() => void actions.closeGameTable()}
       />
       <MessageActionSheet

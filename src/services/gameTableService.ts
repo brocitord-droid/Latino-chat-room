@@ -57,6 +57,14 @@ export const leaveTable = async (sessionId: string, entry: number, gameName: str
   return { ok: true };
 };
 
+/** Orden oficial de los jugadores (el del servidor): todos los teléfonos usan el mismo. */
+export const fetchTablePlayerOrder = async (sessionId: string): Promise<string[] | null> => {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from('game_sessions').select('players').eq('id', sessionId).maybeSingle();
+  if (error || !data) return null;
+  return (data.players as string[] | null) ?? null;
+};
+
 export const startTable = async (sessionId: string): Promise<TableResult> => {
   if (!supabase) return { ok: true, seed: (Math.random() * 2147483647) | 0 };
   const { data, error } = await supabase.rpc('game_session_start', { p_session_id: sessionId });

@@ -51,7 +51,8 @@ import type {
 import { canConfigureHouse, isTeam } from '@/constants/reports';
 import { pick, uid } from '@/utils';
 import { TypedEmitter } from '@/utils/emitter';
-import { cancelTable, joinTable, leaveTable, openTable, reportTableResult, startTable } from '@/services/gameTableService';
+import { cancelTable, fetchTablePlayerOrder, joinTable, leaveTable, openTable, reportTableResult, startTable } from '@/services/gameTableService';
+import { fetchPublicUser } from '@/services/socialService';
 import { gameInfo as gameInfoOf, PLAYER_OPTIONS } from '@/constants/games';
 
 /** Jugadas de las mesas multijugador (no pasan por el estado de la sala, van directo al juego). */
@@ -897,7 +898,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
       },
 
       // ----- Mesas multijugador -----
-      openGameTable: async (gameId: GameId, maxPlayers: number, entry: number) => {
+      openGameTable: async (gameId: GameId, maxPlayers: number, entry: number, showHands = false) => {
         if (!canModerate) return { ok: false, error: 'Solo el anfitrión o un administrador puede abrir una mesa.' };
         const { room, me } = ctx();
         const allowed = PLAYER_OPTIONS[gameId];
@@ -915,7 +916,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
           entries: [entry],
           openedBy: me,
           openedAt: Date.now(),
-          table: { sessionId: r.sessionId!, maxPlayers: n, entry, players: [], status: 'lobby', seed: 0, startedAt: null },
+          table: { sessionId: r.sessionId!, maxPlayers: n, entry, players: [], status: 'lobby', seed: 0, startedAt: null, showHands: showHands && (gameId === 'uno' || gameId === 'domino') },
         };
         await broadcast({ type: 'game', state: game, by: me });
         void updateRoomConfig(room.id, { game });
@@ -952,7 +953,15 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         if (t.players.length < 2) return { ok: false, error: 'Hacen falta al menos 2 jugadores.' };
         const r = await startTable(t.sessionId);
         if (!r.ok) return { ok: false, error: r.error };
-        const game: RoomGameState = { ...room.game, table: { ...t, status: 'playing', seed: r.seed ?? 1, startedAt: Date.now() } };
+        // Los asientos del juego siguen el orden oficial del servidor (así nadie queda con otro orden).
+        let players = t.players;
+        const order = await fetchTablePlayerOrder(t.sessionId);
+        if (order && order.length >= 2) {
+          const known = new Map(t.players.map((p) => [p.id, p]));
+          const resolved = await Promise.all(order.map(async (id) => known.get(id) ?? (await fetchPublicUser(id))));
+          if (resolved.every((p): p is PublicUser => !!p)) players = resolved;
+        }
+        const game: RoomGameState = { ...room.game, table: { ...t, players, status: 'playing', seed: r.seed ?? 1, startedAt: Date.now() } };
         await broadcast({ type: 'game', state: game, by: me });
         void updateRoomConfig(room.id, { game });
         return { ok: true, error: null };

@@ -114,7 +114,7 @@ interface GamePickerSheetProps {
   onClose: () => void;
   game: RoomGameState;
   canManage: boolean;
-  onOpenTable: (gameId: GameId, maxPlayers: number, entry: number) => void;
+  onOpenTable: (gameId: GameId, maxPlayers: number, entry: number, showHands: boolean) => void;
   onCloseTable: () => void;
 }
 
@@ -122,6 +122,8 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
   const [selected, setSelected] = useState<GameId>(game.gameId ?? 'parchis');
   const [players, setPlayers] = useState<number>(game.table?.maxPlayers ?? 4);
   const [entry, setEntry] = useState<number>(game.table?.entry ?? 0);
+  const [showHands, setShowHands] = useState<boolean>(game.table?.showHands ?? false);
+  const hasHands = selected === 'uno' || selected === 'domino';
   const options = PLAYER_OPTIONS[selected];
   const count = options.includes(players) ? players : options[options.length - 1];
 
@@ -168,13 +170,20 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
             <Chip key={v} label={v ? `${v.toLocaleString()} 🪙` : 'Gratis'} active={entry === v} onPress={() => setEntry(v)} />
           ))}
         </ScrollView>
+        {hasHands ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+            <Text style={styles.label}>👀 Espectadores ven {selected === 'uno' ? 'las cartas' : 'las fichas'}</Text>
+            <Chip label="No" active={!showHands} onPress={() => setShowHands(false)} />
+            <Chip label="Sí" active={showHands} onPress={() => setShowHands(true)} />
+          </ScrollView>
+        ) : null}
         <Text style={styles.note} numberOfLines={2}>
           {entry ? `Premio: ${potPrize(entry, count).toLocaleString()} 🪙 · ` : ''}Se unen los que están sentados; tú decides cuándo empieza.
         </Text>
         <Button
           title={game.table && game.table.status !== 'cancelled' ? 'Abrir mesa nueva' : 'Abrir mesa'}
           onPress={() => {
-            onOpenTable(selected, count, entry);
+            onOpenTable(selected, count, entry, hasHands && showHands);
             onClose();
           }}
         />

@@ -185,6 +185,8 @@ export interface GameTable {
   seed: number;
   startedAt: number | null;
   winnerId?: string | null;
+  /** Los espectadores ven las cartas/fichas de todos (UNO y dominó). Lo decide quien abre la mesa. */
+  showHands?: boolean;
 }
 
 export interface GameResult {

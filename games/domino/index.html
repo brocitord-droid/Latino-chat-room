@@ -19,6 +19,7 @@ main{max-width:560px;margin:0 auto;padding:8px 10px 10px;height:100dvh;min-heigh
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .wal{flex:none;display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim);min-height:18px;line-height:18px}.wal b{color:var(--gold)}.wal em{font-style:normal;background:#ff3b4a;color:#fff;border-radius:99px;padding:0 6px;font-size:10px;font-weight:800;text-shadow:none}
 #entry .ents{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 6px}#entry .ents button{min-height:58px;border-radius:12px;background:#0b1320;border:2px solid var(--gold);color:#fff;font:800 18px Rubik;cursor:pointer}#entry small{display:block;font:600 12px Rubik;color:var(--dim)}#entmsg{min-height:20px;font-size:14px;color:#ffb3b3;margin:0}.prize{font:800 20px Rubik;color:var(--gold);margin:0 0 10px}
+#hand .spec{display:flex;align-items:center;gap:3px;flex-wrap:wrap;width:100%;margin:2px 0}#hand .spec b{color:#fff!important;font:700 11px system-ui!important;min-width:54px;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hand .spec.on b{color:#ffd54f!important}#hand .spec .t{position:relative!important;flex:none}#hand:has(.spec){flex-direction:column;align-items:flex-start;overflow-y:auto}
 </style></head><body><main>
 <div class="wal" id="wal"></div>
 <style>
@@ -151,6 +152,7 @@ return h}
 function ui(){
 const m=$('mesa');[...m.children].forEach(c=>{if(c.id!=='chain'&&!c.classList.contains('logo'))c.remove()});m.insertAdjacentHTML('beforeend',seatsHTML());
 const sc=document.querySelector('.score');if(sc)sc.innerHTML='<span>Una mano: gana quien se quede sin fichas o, si se tranca, quien sume menos puntos</span>';
+if(ME<0&&MP.showHands){$('hand').innerHTML=hands.map((h,p)=>`<div class="spec${p===cur?' on':''}"><b>${SEATS[p].n}</b>${h.map(t=>tile(t[0],t[1],false,16,28,'')).join('')}</div>`).join('');$('bar').innerHTML='';drawChain();return}
 const mine=ME>=0?hands[ME]:[];const my=ME>=0&&cur===ME&&phase==='play';
 const n=mine.length,hw=$('hand').clientWidth||340,tw=Math.min(44,(hw-5*(n-1))/Math.max(n,1));
 $('hand').innerHTML=mine.map((t,i)=>{const ok=my&&fits(t).length;return tile(t[0],t[1],false,tw,tw*1.78,(ok?'ok':my?'no':'')+(sel===i?' sel':''),`data-i="${i}" role="button" tabindex="0" aria-label="Ficha ${t[0]} ${t[1]}"`)}).join('');

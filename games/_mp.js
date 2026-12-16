@@ -40,6 +40,8 @@
     over: false,
   };
   M.spectator = on && M.me < 0;
+  /** El anfitrión permitió que los espectadores vean las cartas/fichas de todos. */
+  M.showHands = on && !!cfg.showHands;
 
   // Generador aleatorio con semilla (mulberry32): mismo resultado en todos los teléfonos.
   M.rand = function () {

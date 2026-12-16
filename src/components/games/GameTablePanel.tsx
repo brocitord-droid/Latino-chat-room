@@ -22,7 +22,7 @@ interface Props {
   onMinimize: () => void;
   onExit: () => void;
   onResult: (winnerId: string | null) => void;
-  sendMp: (evt: { sessionId: string; kind: 'commit' | 'intent'; seq?: number; action: unknown }) => void;
+  sendMp: (evt: { sessionId: string; kind: 'commit' | 'intent' | 'sync' | 'log'; seq?: number; action: unknown }) => void;
 }
 
 /**
@@ -39,11 +39,29 @@ export const GameTablePanel = ({ gameId, table, me, presentIds, minimized, onMin
   const myIndex = table.players.findIndex((p) => p.id === me.id);
 
   // El "conductor" es el primer jugador conectado: numera las jugadas y juega por quien se desconecta.
+  // Para que todos elijan al mismo conductor, alguien solo cuenta como "ido" tras 15 s seguidos sin conexión.
+  const lastSeen = useRef<Record<string, number>>({});
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const now = Date.now();
+    table.players.forEach((p) => {
+      if (lastSeen.current[p.id] === undefined || presentIds.includes(p.id)) lastSeen.current[p.id] = now;
+    });
+  }, [presentIds, table.players]);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 5000);
+    return () => clearInterval(id);
+  }, []);
   const driverId = useMemo(() => {
     if (isMockBackend) return me.id;
-    return table.players.find((p) => presentIds.includes(p.id))?.id ?? table.players[0]?.id;
-  }, [table.players, presentIds, me.id]);
+    const now = Date.now();
+    const alive = (id: string) => presentIds.includes(id) || now - (lastSeen.current[id] ?? now) < 15000;
+    return table.players.find((p) => alive(p.id))?.id ?? table.players[0]?.id;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.players, presentIds, me.id, tick]);
   const isDriver = driverId === me.id;
+  const isDriverRef = useRef(isDriver);
+  isDriverRef.current = isDriver;
 
   const query = useMemo(() => {
     const cfg = {
@@ -56,6 +74,7 @@ export const GameTablePanel = ({ gameId, table, me, presentIds, minimized, onMin
       driver: isDriver,
       seed: table.seed,
       me: myIndex,
+      showHands: !!table.showHands,
     };
     return `wallet=app&entradas=0&mp=${encodeURIComponent(JSON.stringify(cfg))}`;
     // La configuración se fija al abrir la partida.
@@ -77,6 +96,18 @@ export const GameTablePanel = ({ gameId, table, me, presentIds, minimized, onMin
         if (e.sessionId !== table.sessionId) return;
         if (e.kind === 'commit') viewRef.current?.mp({ kind: 'commit', seq: e.seq, action: e.action });
         else if (e.kind === 'intent' && e.from !== me.id) viewRef.current?.mp({ kind: 'intent', action: e.action, from: e.from });
+        else if (e.kind === 'log' && e.from !== me.id && Array.isArray(e.action)) {
+          // Jugadas anteriores que manda el conductor a quien llegó tarde o se reconectó.
+          (e.action as { seq: number; action: unknown }[]).forEach((m) => {
+            const log = gameMpLog.get(table.sessionId) ?? [];
+            if (!log.some((x) => x.seq === m.seq)) log.push(m);
+            gameMpLog.set(table.sessionId, log);
+            viewRef.current?.mp({ kind: 'commit', seq: m.seq, action: m.action });
+          });
+        } else if (e.kind === 'sync' && e.from !== me.id && isDriverRef.current) {
+          const log = (gameMpLog.get(table.sessionId) ?? []).slice().sort((a, b) => a.seq - b.seq);
+          if (log.length) sendMp({ sessionId: table.sessionId, kind: 'log', action: log });
+        }
       }),
     [table.sessionId, me.id],
   );
@@ -86,6 +117,8 @@ export const GameTablePanel = ({ gameId, table, me, presentIds, minimized, onMin
       setReady(true);
       // Ponerse al día con las jugadas que ya ocurrieron (si abriste la partida a mitad).
       (gameMpLog.get(table.sessionId) ?? []).forEach((m) => viewRef.current?.mp({ kind: 'commit', seq: m.seq, action: m.action }));
+      // Pedir al conductor las jugadas que este teléfono no recibió (llegó tarde o se reconectó).
+      if (!isDriver) sendMp({ sessionId: table.sessionId, kind: 'sync', action: null });
     }
     if (msg.type === 'mp:commit') sendMp({ sessionId: table.sessionId, kind: 'commit', seq: msg.seq, action: msg.action });
     else if (msg.type === 'mp:intent') sendMp({ sessionId: table.sessionId, kind: 'intent', action: msg.action });
