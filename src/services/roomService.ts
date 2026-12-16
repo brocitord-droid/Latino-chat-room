@@ -34,6 +34,8 @@ interface RoomRow {
   background_url?: string | null;
   allow_photos?: boolean | null;
   fun_mode?: string | null;
+  seat_layout?: string | null;
+  seat_shape?: string | null;
   created_at: string;
   host?: {
     id: string;
@@ -95,6 +97,8 @@ const roomFromRow = (row: RoomRow, moderatorIds: string[] = [], bannedUserIds: s
   backgroundUrl: row.background_url ?? null,
   allowPhotos: !!row.allow_photos,
   funMode: row.fun_mode === 'dice' || row.fun_mode === 'roulette' ? row.fun_mode : 'none',
+  seatLayout: (['grid', 'circle', 'pyramid', 'stage', 'arc'] as const).find((l) => l === row.seat_layout) ?? 'grid',
+  seatShape: row.seat_shape === 'heart' ? 'heart' : 'circle',
 });
 
 // Salas creadas localmente en modo mock.
@@ -177,6 +181,8 @@ export const createRoom = async (params: {
   tags: string[];
   host: PublicUser;
   announcement: string;
+  seatLayout?: Room['seatLayout'];
+  seatShape?: Room['seatShape'];
 }): Promise<Room> => {
   if (!supabase) {
     const room: Room = {
@@ -192,6 +198,7 @@ export const createRoom = async (params: {
       isPkActive: false,
       createdAt: new Date().toISOString(),
       announcement: params.announcement,
+      ...(params.mode === 'multi_audio' ? { seat_layout: params.seatLayout ?? 'grid', seat_shape: params.seatShape ?? 'circle' } : {}),
       seatCount: params.seatCount,
       moderatorIds: [],
       bannedUserIds: [],
@@ -199,6 +206,8 @@ export const createRoom = async (params: {
       allowScreenShare: true,
       game: NO_GAME,
       seatTheme: DEFAULT_SEAT_THEME,
+      seatLayout: params.seatLayout ?? 'grid',
+      seatShape: params.seatShape ?? 'circle',
     };
     localRooms.unshift(room);
     return room;

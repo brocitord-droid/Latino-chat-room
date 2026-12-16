@@ -7,6 +7,7 @@ import { SEAT_STICKERS } from '@/constants/catalog';
 import { AnimatedSticker } from './AnimatedSticker';
 import { SeatAnchor } from './dice/SeatAnchor';
 import { activeSeatTheme, type SeatTheme } from '@/constants/seatImages';
+import { computeLayout, layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
 import type { SeatInteraction } from '@/hooks/roomReducer';
 import { useApp } from '@/store/appStore';
 import { colors } from '@/theme';
@@ -28,12 +29,16 @@ interface SeatGridProps {
   dense?: boolean;
   /** Tema de asientos de la sala (comprado por el anfitrión). */
   seatTheme?: SeatThemeState;
+  /** Diseño de asientos (solo multi-audio). */
+  layout?: SeatLayout;
+  /** Forma de los asientos vacíos. */
+  shape?: SeatShape;
 }
 
 type Point = { x: number; y: number };
 
 /** Cuadrícula multi-audio (5/10/15/20 asientos) con anillos de voz, pegatinas, reacciones e interacciones. */
-export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, interactions, onSeatPress, onSeatLongPress, compact, dense, seatTheme }: SeatGridProps) => {
+export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, interactions, onSeatPress, onSeatLongPress, compact, dense, seatTheme, layout = 'grid', shape = 'circle' }: SeatGridProps) => {
   const theme = activeSeatTheme(seatTheme);
   // En modo compacto (juego abierto) se muestra una sola fila de 5 asientos, anfitrión incluido.
   const seats = compact ? allSeats.slice(0, 5) : allSeats;
@@ -54,8 +59,55 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
     force((n) => n + 1);
   };
 
+  const [boxW, setBoxW] = useState(width - 24);
+  const useLayout = layout !== 'grid' && !compact && !dense && layoutFits(layout, allSeats.length);
+  const lay = useLayout ? computeLayout(layout, allSeats.length, boxW) : null;
+
+  const item = (seat: Seat, sz: number) => (
+    <SeatItem
+      seat={seat}
+      volume={seat.user ? volumes[seat.user.id] ?? 0 : 0}
+      size={sz}
+      isHost={seat.user?.id === hostId}
+      isModerator={!!seat.user && moderatorIds.includes(seat.user.id)}
+      theme={theme}
+      shape={shape}
+      onPress={() => onSeatPress(seat)}
+      onLongPress={onSeatLongPress ? () => onSeatLongPress(seat) : undefined}
+    />
+  );
+
   return (
     <View style={styles.container}>
+      {lay ? (
+        // Diseños especiales: cada asiento se coloca en su punto (círculo, pirámide, escenario o arco).
+        <View
+          style={{ height: lay.height }}
+          onLayout={(e) => {
+            gridY.current = e.nativeEvent.layout.y;
+            const w = Math.round(e.nativeEvent.layout.width);
+            if (w > 0 && Math.abs(w - boxW) > 2) setBoxW(w);
+          }}
+        >
+          {seats.map((seat, i) => {
+            const p = lay.points[i];
+            if (!p) return null;
+            const sz = i === 0 ? lay.hostSize : lay.size;
+            const boxWidth = sz + 30;
+            return (
+              <SeatAnchor
+                key={seat.index}
+                index={seat.index}
+                style={{ position: 'absolute', left: p.x - boxWidth / 2, top: p.y - sz / 2 - 7, width: boxWidth, alignItems: 'center', zIndex: seat.stickerId ? 20 : i === 0 ? 2 : 1, elevation: seat.stickerId ? 20 : 0 }}
+                onLayout={register(seat.index)}
+              >
+                {i === 0 ? <View pointerEvents="none" style={[styles.hostGlow, { width: sz + 26, height: sz + 26, borderRadius: (sz + 26) / 2, top: -6 }]} /> : null}
+                {item(seat, sz)}
+              </SeatAnchor>
+            );
+          })}
+        </View>
+      ) : (
       <View
         style={styles.grid}
         onLayout={(e) => {
@@ -65,19 +117,11 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
       >
         {seats.map((seat) => (
           <SeatAnchor key={seat.index} index={seat.index} style={{ width: seatWidth, alignItems: 'center', zIndex: seat.stickerId ? 20 : 0, elevation: seat.stickerId ? 20 : 0 }} onLayout={register(seat.index)}>
-            <SeatItem
-              seat={seat}
-              volume={seat.user ? volumes[seat.user.id] ?? 0 : 0}
-              size={avatarSize}
-              isHost={seat.user?.id === hostId}
-              isModerator={!!seat.user && moderatorIds.includes(seat.user.id)}
-              theme={theme}
-              onPress={() => onSeatPress(seat)}
-              onLongPress={onSeatLongPress ? () => onSeatLongPress(seat) : undefined}
-            />
+            {item(seat, avatarSize)}
           </SeatAnchor>
         ))}
       </View>
+      )}
       {compact && allSeats.length > 5 ? (
         <Text style={styles.more}>
           +{allSeats.slice(5).filter((s) => s.user).length} en otros asientos · cierra el juego para verlos
@@ -107,11 +151,12 @@ interface SeatItemProps {
   isHost: boolean;
   isModerator: boolean;
   theme: SeatTheme;
+  shape?: SeatShape;
   onPress: () => void;
   onLongPress?: () => void;
 }
 
-const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress, onLongPress }: SeatItemProps) => {
+const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, shape = 'circle', onPress, onLongPress }: SeatItemProps) => {
   const hiddenIds = useApp((s) => s.hiddenIds);
   const blockedIds = useApp((s) => s.blockedIds);
   const user = seat.user;
@@ -141,6 +186,8 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress, onL
             showCrown={false}
             dimmed={hidden}
           />
+        ) : shape === 'heart' ? (
+          <HeartSeat size={size} locked={seat.isLocked} index={seat.index} />
         ) : (
           <Image
             source={seat.isLocked ? theme.locked : theme.open}
@@ -156,10 +203,28 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, onPress, onL
         {sticker ? <AnimatedSticker sticker={sticker} size={size} key={`${seat.stickerExpiresAt}`} /> : null}
         {seat.reaction ? <ReactionFloat emoji={seat.reaction} key={`${seat.reactionExpiresAt}`} /> : null}
       </View>
-      <Text style={[styles.name, isHost && { color: colors.gold }]} numberOfLines={1}>
-        {user ? (hidden ? 'Usuario oculto' : `${isModerator ? '🛡️' : ''}${user.displayName}`) : `${seat.index + 1}`}
-      </Text>
+      {!user && shape === 'heart' ? null : (
+        <Text style={[styles.name, isHost && { color: colors.gold }]} numberOfLines={1}>
+          {user ? (hidden ? 'Usuario oculto' : `${isModerator ? '🛡️' : ''}${user.displayName}`) : `${seat.index + 1}`}
+        </Text>
+      )}
     </PressableScale>
+  );
+};
+
+/** Asiento vacío en forma de corazón de cristal, con el número y un "+". */
+const HeartSeat = ({ size, locked, index }: { size: number; locked: boolean; index: number }) => {
+  const s = size + 14;
+  return (
+    <View style={{ width: s, height: s, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name="heart" size={s} color={locked ? 'rgba(120,110,140,0.45)' : 'rgba(236,72,153,0.30)'} style={StyleSheet.absoluteFill} />
+      <Ionicons name="heart-outline" size={s} color={locked ? 'rgba(200,190,220,0.7)' : '#F9A8D4'} style={StyleSheet.absoluteFill} />
+      {locked ? (
+        <Ionicons name="lock-closed" size={size * 0.34} color="#fff" style={{ marginTop: -s * 0.06 }} />
+      ) : (
+        <Text style={[styles.heartNum, { fontSize: size * 0.3, marginTop: -s * 0.08 }]}>{index + 1}{'\n'}<Text style={{ fontSize: size * 0.26 }}>+</Text></Text>
+      )}
+    </View>
   );
 };
 
@@ -232,6 +297,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  hostGlow: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(245,197,66,0.18)', borderWidth: 1.5, borderColor: 'rgba(245,197,66,0.65)', shadowColor: '#F5C542', shadowOpacity: 0.8, shadowRadius: 12, elevation: 0 },
+  heartNum: { color: '#fff', fontWeight: '900', textAlign: 'center', lineHeight: undefined, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
   more: { color: colors.textMuted, fontSize: 10, textAlign: 'center', marginTop: 2 },
   name: { color: colors.textSecondary, fontSize: 11, fontWeight: '600', marginTop: 2, maxWidth: 70 },
   sticker: { position: 'absolute', alignSelf: 'center', top: '20%', fontSize: 30 },

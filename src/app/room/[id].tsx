@@ -434,7 +434,7 @@ function RoomScreen() {
               onStop={() => void actions.stopScreenShare()}
             />
           ) : room.mode === 'multi_audio' && !(pip && roomVideo) ? (
-            <SeatGrid compact={gameOpen} dense={!!roomVideo} seatTheme={room.seatTheme} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} onSeatLongPress={onSeatLongPress} />
+            <SeatGrid compact={gameOpen} dense={!!roomVideo} seatTheme={room.seatTheme} layout={room.mode === 'multi_audio' ? room.seatLayout : 'grid'} shape={room.mode === 'multi_audio' ? room.seatShape : 'circle'} seats={seats} volumes={volumes} hostId={room.host.id} moderatorIds={room.moderatorIds} interactions={state.interactions} onSeatPress={onSeatPress} onSeatLongPress={onSeatLongPress} />
           ) : room.mode === 'multi_camera' ? (
             <CameraGrid compact={gameOpen} seatTheme={room.seatTheme} roomId={room.id} seats={seats} meId={me.id} volumes={volumes} hostId={room.host.id} onSeatPress={onSeatPress} onSeatLongPress={onSeatLongPress} onFlipCamera={() => void actions.switchCamera()} />
           ) : (
