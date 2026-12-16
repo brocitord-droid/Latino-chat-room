@@ -21,7 +21,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // iPhone y iPad (la interfaz se centra con un ancho máximo en pantallas grandes).
     supportsTablet: true,
     requireFullScreen: true,
-    bundleIdentifier: process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.latinolivechat.app',
+    bundleIdentifier: process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.latinolivechatroom.app',
     buildNumber: String(process.env.APP_BUILD_NUMBER ?? '1'),
     infoPlist: {
       NSMicrophoneUsageDescription: MIC_TEXT,
@@ -34,7 +34,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    package: process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.latinolivechat.app',
+    package: process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.latinolivechatroom.app',
     // Google Play exige que cada versión subida tenga un número mayor: usamos el número de compilación de GitHub.
     versionCode: Number(process.env.APP_BUILD_NUMBER ?? 1),
     adaptiveIcon: {

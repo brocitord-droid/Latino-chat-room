@@ -1,7 +1,7 @@
 // Supabase Edge Function (Deno): verifica una compra de monedas con Google Play y la acredita UNA sola vez.
 // Secretos necesarios (Supabase → Edge Functions → Secrets):
 //   GOOGLE_SERVICE_ACCOUNT_JSON  → JSON completo de una cuenta de servicio con acceso a la API de Google Play Developer
-//   ANDROID_PACKAGE_NAME         → opcional, por defecto com.latinolivechat.app
+//   ANDROID_PACKAGE_NAME         → opcional, por defecto com.latinolivechatroom.app
 // La app envía: { platform: 'android', productId, purchaseToken }
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
 
     const saRaw = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_JSON');
     if (!saRaw) return json({ error: 'not_configured' }, 503);
-    const pkg = Deno.env.get('ANDROID_PACKAGE_NAME') || 'com.latinolivechat.app';
+    const pkg = Deno.env.get('ANDROID_PACKAGE_NAME') || 'com.latinolivechatroom.app';
 
     const access = await googleAccessToken(JSON.parse(saRaw));
     const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(pkg)}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(token)}`;
