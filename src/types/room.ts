@@ -195,7 +195,7 @@ export interface GameResult {
   prize: number;
 }
 
-export type SeatThemeId = 'normal' | 'royal' | 'corazon-real' | 'dragon-rojo' | 'dragon-imperial';
+export type SeatThemeId = 'normal' | 'royal' | 'corazon-real' | 'dragon-rojo' | 'dragon-imperial' | 'corazon-glass' | 'estrella-glass' | 'diablito-glass';
 
 /** Tema de asientos aplicado a la sala por el anfitrión (caduca a los 15 días de la compra). */
 export interface SeatThemeState {

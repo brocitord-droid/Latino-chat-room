@@ -58,7 +58,10 @@ insert into public.store_items (id, name, kind, ref_id, price_coins, duration_da
   ('s-seat-royal',        'Asientos Real Rojo',    'seat_theme', 'royal',        5000,  15, '❤️'),
   ('s-seat-corazon-real', 'Asientos Corazón Real', 'seat_theme', 'corazon-real', 8000,  15, '💜'),
   ('s-seat-dragon-rojo',  'Asientos Dragón Rojo',  'seat_theme', 'dragon-rojo',  12000, 15, '🐉'),
-  ('s-seat-dragon-imperial', 'Asientos Dragón Imperial', 'seat_theme', 'dragon-imperial', 20000, 15, '👑')
+  ('s-seat-dragon-imperial', 'Asientos Dragón Imperial', 'seat_theme', 'dragon-imperial', 20000, 15, '👑'),
+  ('s-seat-corazon-glass', 'Asientos Corazón Cristal', 'seat_theme', 'corazon-glass', 6000, 15, '💜'),
+  ('s-seat-estrella-glass', 'Asientos Estrella Cristal', 'seat_theme', 'estrella-glass', 7000, 15, '⭐'),
+  ('s-seat-diablito-glass', 'Asientos Diablito Cristal', 'seat_theme', 'diablito-glass', 9000, 15, '😈')
 on conflict (id) do update set name = excluded.name, price_coins = excluded.price_coins, duration_days = excluded.duration_days;
 
 insert into public.agencies (name, logo, country, host_count, commission_rate, description) values
