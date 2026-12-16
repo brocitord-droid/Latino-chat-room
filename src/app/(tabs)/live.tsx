@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, marginTop: 10 },
   cover: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
-  coverClip: { ...StyleSheet.absoluteFillObject, borderRadius: 42, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  coverClip: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 42, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   camBadge: { position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15, backgroundColor: '#1F1235', borderWidth: 2, borderColor: '#4C1D95', alignItems: 'center', justifyContent: 'center' },
   headLabel: { color: '#fff', fontWeight: '900', fontSize: 18 },
   titleLine: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.3)', marginTop: 4 },
