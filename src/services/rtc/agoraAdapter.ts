@@ -149,7 +149,25 @@ export class AgoraRtcAdapter implements RtcAdapter {
   }
 
   async setRole(role: RtcRole): Promise<void> {
-    this.engine?.setClientRole(role === 'broadcaster' ? CLIENT_ROLE_BROADCASTER : CLIENT_ROLE_AUDIENCE);
+    if (!this.engine) return;
+    // Al subir a un asiento se pide un token de emisor: así la cámara y el micrófono de los invitados
+    // también se publican cuando el proyecto de Agora exige permisos de emisión.
+    if (role === 'broadcaster' && this.options && !this.options.token && this.options.role !== 'broadcaster') {
+      try {
+        const token = await fetchRtcToken(
+          env.agoraTokenUrl,
+          { channel: this.options.channelId, uid: this.options.numericUid, role: 'publisher' },
+          this.getAccessToken(),
+        );
+        if (token) {
+          this.engine.renewToken(token);
+          this.options = { ...this.options, role: 'broadcaster' };
+        }
+      } catch {
+        // Si falla, se intenta igual con el token actual.
+      }
+    }
+    this.engine.setClientRole(role === 'broadcaster' ? CLIENT_ROLE_BROADCASTER : CLIENT_ROLE_AUDIENCE);
   }
 
   async enableMic(enabled: boolean): Promise<void> {
@@ -167,7 +185,7 @@ export class AgoraRtcAdapter implements RtcAdapter {
       this.engine.stopPreview();
     }
     this.engine.enableLocalVideo(enabled);
-    this.engine.updateChannelMediaOptions({ publishCameraTrack: enabled });
+    this.engine.updateChannelMediaOptions({ publishCameraTrack: enabled, autoSubscribeVideo: true });
   }
 
   async switchCamera(): Promise<void> {

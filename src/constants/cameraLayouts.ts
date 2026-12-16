@@ -17,6 +17,9 @@ export const seatCountLabel = (mode: string, count: number): string =>
   mode === 'multi_camera' ? cameraLayout(count).label : String(count);
 
 /** Diseños multi-cámara además de la cuadrícula: protagonista (anfitrión grande arriba) y mosaico (anfitrión 2×2). */
+/** Live vertical: anfitrión + 2 invitados. */
+export const VERTICAL_SEATS = 3;
+
 export type CameraDesign = 'grid' | 'spotlight' | 'mosaic';
 
 export const CAMERA_DESIGNS: { id: CameraDesign; label: string }[] = [

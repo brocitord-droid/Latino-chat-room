@@ -19,6 +19,7 @@ import { GiftSheet } from '@/components/room/GiftSheet';
 import { pickImage } from '@/services/deviceService';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
 import { StickerSheet } from '@/components/room/StickerSheet';
+import { VerticalGuests } from '@/components/room/VerticalGuests';
 import { useGlobalChat } from '@/hooks/useGlobalChat';
 import { GLOBAL_MAX_CHARS, sendGlobalMessage } from '@/services/globalChatService';
 import { GiftCounterContext } from '@/components/room/GiftCounter';
@@ -469,6 +470,9 @@ function RoomScreen() {
             />
           ) : null}
 
+          {isVertical && !pip ? (
+            <VerticalGuests roomId={room.id} seats={seats} meId={me.id} canInvite={canModerate} onSeatPress={onSeatPress} onSeatLongPress={onSeatLongPress} />
+          ) : null}
           {pip ? null : (
           <View style={[styles.chat, isVertical && styles.chatVertical, gameOpen && styles.chatWithGame]}>
             <View style={styles.chatTabs}>
@@ -943,7 +947,7 @@ const styles = StyleSheet.create({
   diceBtn: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, backgroundColor: '#F5C542' },
   diceBtnText: { color: '#2A1A00', fontWeight: '900' },
   chatWithGame: { minHeight: 72 },
-  chatVertical: { flex: 0, height: 260, width: '80%' },
+  chatVertical: { flex: 0, height: 260, width: '68%' },
   mockNote: { color: colors.warning, fontSize: 10, textAlign: 'center', marginHorizontal: 10 },
   djPill: {
     flexDirection: 'row',

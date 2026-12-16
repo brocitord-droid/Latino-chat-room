@@ -1,4 +1,4 @@
-import { seatCountLabel } from '@/constants/cameraLayouts';
+import { VERTICAL_SEATS, seatCountLabel } from '@/constants/cameraLayouts';
 import { REPORTS_WELCOME } from '@/constants/reports';
 import { ENTRANCES } from '@/constants/catalog';
 import { gameInfo } from '@/constants/games';
@@ -249,7 +249,7 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       return {
         ...state,
         room: { ...state.room, seatCount: event.seatCount, mode: event.mode },
-        seats: resizeSeats(state.seats, event.mode === 'vertical_live' ? 1 : event.seatCount),
+        seats: resizeSeats(state.seats, event.mode === 'vertical_live' ? VERTICAL_SEATS : event.seatCount),
         messages: pushMessage(state, system(roomId, `La sala cambió a ${event.mode === 'multi_audio' ? 'Multi-audio' : event.mode === 'multi_camera' ? 'Multi-cámara' : 'Live vertical'} con ${event.mode === 'multi_camera' ? `cámaras ${seatCountLabel(event.mode, event.seatCount)}` : `${event.seatCount} asientos`}`)),
       };
     }

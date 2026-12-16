@@ -1,3 +1,4 @@
+import { VERTICAL_SEATS } from '@/constants/cameraLayouts';
 import { NO_GAME } from '@/constants/games';
 import { HOUSE_HOST, resolveCover } from '@/constants/reports';
 import { DEFAULT_SEAT_THEME } from '@/constants/seatImages';
@@ -285,7 +286,7 @@ export const closeRoom = async (roomId: string): Promise<void> => {
 
 /** Carga los asientos actuales. En mock, rellena algunos con usuarios simulados. */
 export const fetchSeats = async (room: Room): Promise<Seat[]> => {
-  const count = room.mode === 'vertical_live' ? 1 : room.seatCount;
+  const count = room.mode === 'vertical_live' ? VERTICAL_SEATS : room.seatCount;
   const seats = Array.from({ length: count }, (_, i) => emptySeat(i));
 
   if (!supabase && room.isHouse) {
