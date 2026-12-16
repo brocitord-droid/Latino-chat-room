@@ -9,9 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraGrid } from '@/components/room/CameraGrid';
 import { SeatGrid } from '@/components/room/SeatGrid';
 import { showToast } from '@/components/ui';
-import { GlassView } from '@/components/ui/Glass';
-import { CAMERA_DESIGNS, seatCountLabel, type CameraDesign } from '@/constants/cameraLayouts';
-import { layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
+import { CAMERA_DESIGNS, cameraRects, seatCountLabel, type CameraDesign } from '@/constants/cameraLayouts';
+import { computeLayout, layoutFits, type SeatLayout, type SeatShape } from '@/constants/seatLayouts';
 import { toPublicUser } from '@/services/authService';
 import { ensurePermission, pickImage } from '@/services/deviceService';
 import { setRoomPassword } from '@/services/roomAccessService';
@@ -51,16 +50,65 @@ const CAMERA_CARDS: Record<CameraDesign, { icon: IconName; colors: [string, stri
   mosaic: { icon: 'albums', colors: ['#EC4899', '#7E22CE'] },
 };
 
-const DesignTile = ({ card, active, disabled, onPress }: { card: DesignCard; active: boolean; disabled?: boolean; onPress: () => void }) => (
-  <Pressable onPress={onPress} disabled={disabled} style={[styles.tileWrap, disabled && { opacity: 0.35 }]} accessibilityRole="button" accessibilityState={{ selected: active, disabled }} accessibilityLabel={card.label}>
-    <LinearGradient colors={card.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.tile, active && styles.tileOn]}>
-      <Ionicons name={card.icon} size={30} color="rgba(255,255,255,0.95)" />
-      <Text style={styles.tileText} numberOfLines={1}>
-        {card.label}
-      </Text>
-      {disabled ? <Ionicons name="lock-closed" size={12} color="#fff" style={styles.tileLock} /> : null}
-    </LinearGradient>
-    <View style={[styles.tileBar, active && { backgroundColor: '#fff' }]} />
+/** Dibujo en miniatura del diseño (los puntos se colocan igual que en la sala). */
+const MiniSeats = ({ layout, shape, count, accent }: { layout: SeatLayout; shape: SeatShape; count: number; accent: string }) => {
+  const W = 300;
+  const MW = 66;
+  const MH = 40;
+  let pts: { x: number; y: number; host?: boolean }[] = [];
+  let r = 5;
+  if (layout === 'grid') {
+    const cols = 5;
+    const rows = Math.ceil(count / cols);
+    const step = Math.min(MW / cols, MH / rows);
+    r = Math.max(2.5, step * 0.34);
+    pts = Array.from({ length: count }, (_, i) => ({ x: (MW - step * cols) / 2 + step * ((i % cols) + 0.5), y: (MH - step * rows) / 2 + step * (Math.floor(i / cols) + 0.5), host: i === 0 }));
+  } else {
+    const lay = computeLayout(layout, count, W);
+    const k = Math.min(MW / W, MH / Math.max(lay.height, 1));
+    r = Math.max(2.5, (lay.size / 2) * k);
+    const offY = (MH - lay.height * k) / 2;
+    const offX = (MW - W * k) / 2;
+    pts = lay.points.map((p, i) => ({ x: offX + p.x * k, y: offY + p.y * k, host: i === 0 }));
+  }
+  return (
+    <View style={{ width: MW, height: MH }}>
+      {pts.map((p, i) => {
+        const rr = p.host ? r * 1.35 : r;
+        return shape === 'heart' && !p.host ? (
+          <Ionicons key={i} name="heart" size={rr * 2.3} color={accent} style={{ position: 'absolute', left: p.x - rr * 1.15, top: p.y - rr * 1.15 }} />
+        ) : (
+          <View key={i} style={{ position: 'absolute', left: p.x - rr, top: p.y - rr, width: rr * 2, height: rr * 2, borderRadius: rr, backgroundColor: p.host ? colors.gold : 'rgba(255,255,255,0.15)', borderWidth: 1, borderColor: p.host ? '#FFF3C4' : accent }} />
+        );
+      })}
+    </View>
+  );
+};
+
+const MiniCams = ({ design, count, accent }: { design: CameraDesign; count: number; accent: string }) => {
+  const { rects, height } = cameraRects(design, count, 300, 400);
+  const k = Math.min(66 / 300, 40 / Math.max(height, 1));
+  const offX = (66 - 300 * k) / 2;
+  const offY = (40 - height * k) / 2;
+  return (
+    <View style={{ width: 66, height: 40 }}>
+      {rects.map((r, i) => (
+        <View key={i} style={{ position: 'absolute', left: offX + r.x * k, top: offY + r.y * k, width: Math.max(2, r.w * k - 1.5), height: Math.max(2, r.h * k - 1.5), borderRadius: 2, backgroundColor: i === 0 ? 'rgba(245,197,66,0.55)' : 'rgba(255,255,255,0.14)', borderWidth: 0.8, borderColor: i === 0 ? colors.gold : accent }} />
+      ))}
+    </View>
+  );
+};
+
+/** Tarjeta de cristal (glass) con el dibujo del diseño. */
+const DesignTile = ({ label, accent, active, disabled, onPress, children }: { label: string; accent: string; active: boolean; disabled?: boolean; onPress: () => void; children: React.ReactNode }) => (
+  <Pressable onPress={onPress} disabled={disabled} style={[styles.tile, active && styles.tileOn, disabled && { opacity: 0.35 }]} accessibilityRole="button" accessibilityState={{ selected: active, disabled }} accessibilityLabel={label}>
+    <LinearGradient colors={['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.02)']} style={styles.tileSheen} pointerEvents="none" />
+    <LinearGradient colors={[accent + '55', 'transparent']} start={{ x: 0.5, y: 1 }} end={{ x: 0.5, y: 0 }} style={styles.tileGlow} pointerEvents="none" />
+    {children}
+    <Text style={[styles.tileText, active && { color: colors.goldLight }]} numberOfLines={1}>
+      {label}
+    </Text>
+    {disabled ? <Ionicons name="lock-closed" size={11} color="#fff" style={styles.tileLock} /> : null}
   </Pressable>
 );
 
@@ -247,8 +295,6 @@ export default function GoLiveScreen() {
           </View>
         </View>
 
-        {/* Panel de creación de sala: cristal con desenfoque. */}
-        <GlassView translucent intensity={45} variant="purple" style={styles.panel}>
         {/* Número de asientos / cámaras */}
         {current.counts.length > 1 ? (
           <View style={styles.counts}>
@@ -267,10 +313,14 @@ export default function GoLiveScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
               {mode === 'multi_audio'
                 ? AUDIO_CARDS.map((c) => (
-                    <DesignTile key={c.key} card={c} active={cardKey === c.key} disabled={!layoutFits(c.layout, count)} onPress={() => setCardKey(c.key)} />
+                    <DesignTile key={c.key} label={c.label} accent={c.colors[0]} active={cardKey === c.key} disabled={!layoutFits(c.layout, count)} onPress={() => setCardKey(c.key)}>
+                      <MiniSeats layout={layoutFits(c.layout, count) ? c.layout : 'grid'} shape={c.shape} count={count} accent={c.colors[0]} />
+                    </DesignTile>
                   ))
                 : CAMERA_DESIGNS.map((d) => (
-                    <DesignTile key={d.id} card={{ key: d.id, label: d.label, ...CAMERA_CARDS[d.id] }} active={camDesign === d.id} onPress={() => setCamDesign(d.id)} />
+                    <DesignTile key={d.id} label={d.label} accent={CAMERA_CARDS[d.id].colors[0]} active={camDesign === d.id} onPress={() => setCamDesign(d.id)}>
+                      <MiniCams design={d.id} count={count} accent={CAMERA_CARDS[d.id].colors[0]} />
+                    </DesignTile>
                   ))}
             </ScrollView>
           </View>
@@ -299,7 +349,6 @@ export default function GoLiveScreen() {
             );
           })}
         </View>
-        </GlassView>
       </ScrollView>
     </View>
   );
@@ -331,26 +380,25 @@ const styles = StyleSheet.create({
   stage: { marginTop: 6, justifyContent: 'center' },
   vertical: { marginHorizontal: 16, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   verticalText: { color: 'rgba(255,255,255,0.85)', fontWeight: '800' },
-  counts: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  counts: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 14 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipText: { color: '#fff', fontWeight: '800', fontSize: 12 },
-  carouselBand: { marginTop: 10, marginHorizontal: -12 },
-  panel: { marginTop: 14, marginHorizontal: 8, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 26 },
+  carouselBand: { marginTop: 12 },
   carousel: { gap: 10, paddingHorizontal: 14 },
-  tileWrap: { alignItems: 'center' },
-  tile: { width: 92, height: 76, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 2, borderColor: 'transparent' },
-  tileOn: { borderColor: '#fff' },
-  tileText: { color: '#fff', fontWeight: '900', fontSize: 13, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 },
+  tile: { width: 92, height: 80, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  tileSheen: { position: 'absolute', left: 0, right: 0, top: 0, height: '50%' },
+  tileGlow: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%' },
+  tileOn: { borderColor: colors.gold, borderWidth: 1.5, backgroundColor: 'rgba(245,197,66,0.12)' },
+  tileText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   tileLock: { position: 'absolute', top: 6, right: 6 },
-  tileBar: { marginTop: 6, width: 40, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
-  startWrap: { marginTop: 12, marginHorizontal: 28 },
+  startWrap: { marginTop: 16, marginHorizontal: 36 },
   start: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   startText: { color: '#fff', fontSize: 19, fontWeight: '800' },
   rules: { color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center', marginTop: 10 },
   modes: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 14, paddingHorizontal: 10 },
   mode: { alignItems: 'center', gap: 6, flex: 1 },
-  modeIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)' },
-  modeIconOn: { backgroundColor: '#7C3AED' },
+  modeIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  modeIconOn: { backgroundColor: 'rgba(139,92,246,0.55)', borderColor: '#C4B5FD' },
   modeText: { color: 'rgba(255,255,255,0.55)', fontWeight: '700', fontSize: 13 },
 });
