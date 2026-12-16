@@ -93,7 +93,7 @@ export const SeatGrid = ({ seats: allSeats, volumes, hostId, moderatorIds, inter
             const p = lay.points[i];
             if (!p) return null;
             const sz = i === 0 ? lay.hostSize : lay.size;
-            const boxWidth = sz + 30;
+            const boxWidth = i === 0 ? sz + 30 : Math.min(sz + 30, lay.slot ?? sz + 30);
             return (
               <SeatAnchor
                 key={seat.index}

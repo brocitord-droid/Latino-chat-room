@@ -7,7 +7,7 @@ export const SEAT_LAYOUTS: { id: SeatLayout; label: string; icon: string; counts
   { id: 'circle', label: 'Círculo', icon: 'ellipse-outline', counts: [5, 10, 15] },
   { id: 'pyramid', label: 'Pirámide', icon: 'triangle-outline', counts: [10, 15, 20] },
   { id: 'stage', label: 'Escenario', icon: 'easel-outline', counts: [10, 15, 20] },
-  { id: 'arc', label: 'Arco', icon: 'radio-outline', counts: [5, 10] },
+  { id: 'arc', label: 'Arco', icon: 'radio-outline', counts: [5, 10, 15, 20] },
 ];
 
 export const SEAT_SHAPES: { id: SeatShape; label: string; icon: string }[] = [
@@ -24,6 +24,8 @@ export interface LayoutResult {
   size: number;
   hostSize: number;
   height: number;
+  /** Ancho máximo de cada asiento (para que los nombres no se encimen). */
+  slot?: number;
 }
 
 /**
@@ -83,6 +85,30 @@ export const computeLayout = (layout: SeatLayout, count: number, width: number, 
     }
     const end = rows(plan, top);
     return { points: pts, size, hostSize, height: end + 4 };
+  }
+
+  if (layout === 'arc' && others > 9) {
+    // 15 o 20 asientos: 2 o 3 filas curvas (más altas en el centro) sobre el anfitrión.
+    const sz = Math.max(30, Math.min(46, Math.floor(width / 8.2)));
+    const hs = Math.round(sz * 1.35);
+    const plan = others <= 14 ? [7, others - 7] : [7, 6, others - 13];
+    const rowH = sz + label + 28;
+    const sag = sz * 0.55;
+    let minGap = width;
+    plan.forEach((n, r) => {
+      const span = width * (0.94 - r * 0.12) - sz;
+      const gap = n > 1 ? span / (n - 1) : 0;
+      if (n > 1) minGap = Math.min(minGap, gap);
+      const rowY = sag + sz / 2 + 4 + r * rowH;
+      for (let k = 0; k < n; k += 1) {
+        const u = n > 1 ? (2 * k) / (n - 1) - 1 : 0;
+        pts.push({ x: cx - span / 2 + k * gap, y: rowY - sag * (1 - u * u) + sag });
+      }
+    });
+    const lastRowY = sag + sz / 2 + 4 + (plan.length - 1) * rowH + sag;
+    const hostY = lastRowY + rowH * 0.55 + hs / 2;
+    pts.unshift({ x: cx, y: hostY });
+    return { points: pts, size: sz, hostSize: hs, height: hostY + hs / 2 + label + 8, slot: minGap };
   }
 
   if (layout === 'arc') {
