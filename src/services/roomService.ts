@@ -34,6 +34,7 @@ interface RoomRow {
   seat_theme_expires_at: string | null;
   background_url?: string | null;
   allow_photos?: boolean | null;
+  pk_punishments?: string[] | null;
   fun_mode?: string | null;
   gift_counter?: boolean | null;
   seat_layout?: string | null;
@@ -99,6 +100,7 @@ const roomFromRow = (row: RoomRow, moderatorIds: string[] = [], bannedUserIds: s
     : DEFAULT_SEAT_THEME,
   backgroundUrl: row.background_url ?? null,
   allowPhotos: !!row.allow_photos,
+  pkPunishments: Array.isArray(row.pk_punishments) ? row.pk_punishments.filter((x) => typeof x === 'string') : null,
   giftCounter: row.gift_counter !== false,
   funMode: row.fun_mode === 'dice' || row.fun_mode === 'roulette' ? row.fun_mode : 'none',
   seatLayout: (['grid', 'circle', 'pyramid', 'stage', 'arc'] as const).find((l) => l === row.seat_layout) ?? 'grid',
@@ -249,6 +251,7 @@ export const updateRoomConfig = async (
     seatTheme?: SeatThemeState;
     backgroundUrl?: string | null;
     allowPhotos?: boolean;
+    pkPunishments?: string[] | null;
   },
 ): Promise<void> => {
   if (!supabase) {
@@ -265,6 +268,7 @@ export const updateRoomConfig = async (
       ...(patch.isPkActive !== undefined ? { is_pk_active: patch.isPkActive } : {}),
       ...(patch.backgroundUrl !== undefined ? { background_url: patch.backgroundUrl } : {}),
       ...(patch.allowPhotos !== undefined ? { allow_photos: patch.allowPhotos } : {}),
+      ...(patch.pkPunishments !== undefined ? { pk_punishments: patch.pkPunishments } : {}),
       ...(patch.seatTheme
         ? { seat_theme: patch.seatTheme.id, seat_theme_expires_at: patch.seatTheme.expiresAt ? new Date(patch.seatTheme.expiresAt).toISOString() : null }
         : {}),

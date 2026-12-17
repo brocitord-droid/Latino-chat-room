@@ -19,6 +19,7 @@ import { GiftSheet } from '@/components/room/GiftSheet';
 import { pickImage } from '@/services/deviceService';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
 import { StickerSheet } from '@/components/room/StickerSheet';
+import { PunishmentEditorSheet } from '@/components/room/PunishmentEditorSheet';
 import { VerticalGuests } from '@/components/room/VerticalGuests';
 import { useGlobalChat } from '@/hooks/useGlobalChat';
 import { GLOBAL_MAX_CHARS, sendGlobalMessage } from '@/services/globalChatService';
@@ -182,6 +183,7 @@ function RoomScreen() {
   // Partida multijugador abierta en pantalla (jugadores y espectadores).
   const [viewSession, setViewSession] = useState<string | null>(null);
   const [stickersOpen, setStickersOpen] = useState(false);
+  const [punishEdit, setPunishEdit] = useState(false);
   const [chatTab, setChatTab] = useState<'room' | 'global'>('room');
   const globalChat = useGlobalChat(chatTab === 'global');
   const [gameMinimized, setGameMinimized] = useState(false);
@@ -734,7 +736,7 @@ function RoomScreen() {
           })),
           {
             icon: 'heart-circle' as const,
-            title: 'Contador de regalos',
+            title: 'Contador',
             tone: 'pink' as const,
             section: 'fun' as const,
             badge: room.giftCounter !== false ? 'ON' : 'OFF',
@@ -858,7 +860,7 @@ function RoomScreen() {
         onVolume={(v) => void actions.setDjVolume(v)}
       />
       {realPk && isHost && pk.phase === 'idle' ? (
-        <PkInviteSheet visible={sheet === 'pk'} onClose={() => setSheet(null)} roomId={room.id} onSent={() => void pkReal.refresh()} />
+        <PkInviteSheet visible={sheet === 'pk'} onClose={() => setSheet(null)} roomId={room.id} onSent={() => void pkReal.refresh()} onCustomize={() => setPunishEdit(true)} />
       ) : (
         <PkControlSheet
           visible={sheet === 'pk'}
@@ -867,6 +869,8 @@ function RoomScreen() {
           isHost={isHost}
           onStart={(d) => void actions.startPk(d).then(toast)}
           onSpin={actions.spinPunishment}
+          punishments={room.pkPunishments}
+          onCustomize={isHost ? () => setPunishEdit(true) : undefined}
           onEnd={() => {
             if (realPk && pkMatch) void stopPkMatch(pkMatch.id).then(() => pkReal.refresh());
             else void actions.endPk();
@@ -941,6 +945,7 @@ function RoomScreen() {
           setReportTarget(null);
         }}
       />
+      <PunishmentEditorSheet visible={punishEdit} onClose={() => setPunishEdit(false)} current={room.pkPunishments} onSave={actions.savePkPunishments} />
       <StickerSheet
         visible={stickersOpen}
         userId={me.id}

@@ -1,8 +1,7 @@
-import { VERTICAL_SEATS, seatCountLabel } from '@/constants/cameraLayouts';
+import { VERTICAL_SEATS } from '@/constants/cameraLayouts';
 import { REPORTS_WELCOME } from '@/constants/reports';
 import { ENTRANCES } from '@/constants/catalog';
 import { gameInfo } from '@/constants/games';
-import { seatThemeInfo } from '@/constants/seatImages';
 import { emptySeat } from '@/services/roomService';
 import type {
   ChatMessage,
@@ -250,7 +249,7 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
         ...state,
         room: { ...state.room, seatCount: event.seatCount, mode: event.mode },
         seats: resizeSeats(state.seats, event.mode === 'vertical_live' ? VERTICAL_SEATS : event.seatCount),
-        messages: pushMessage(state, system(roomId, `La sala cambió a ${event.mode === 'multi_audio' ? 'Multi-audio' : event.mode === 'multi_camera' ? 'Multi-cámara' : 'Live vertical'} con ${event.mode === 'multi_camera' ? `cámaras ${seatCountLabel(event.mode, event.seatCount)}` : `${event.seatCount} asientos`}`)),
+        messages: state.messages,
       };
     }
 
@@ -367,11 +366,10 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
 
     case 'seat_theme': {
       if (!state.room) return state;
-      const theme = seatThemeInfo(event.theme.id);
       return {
         ...state,
         room: { ...state.room, seatTheme: event.theme },
-        messages: pushMessage(state, system(roomId, `🎨 ${event.by.displayName} puso el tema de asientos "${theme.name}"`)),
+        messages: state.messages,
       };
     }
 
@@ -394,15 +392,7 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
         ...(event.backgroundUrl !== undefined ? { backgroundUrl: event.backgroundUrl } : {}),
         ...(event.allowPhotos !== undefined ? { allowPhotos: event.allowPhotos } : {}),
       };
-      const note =
-        event.allowPhotos !== undefined
-          ? event.allowPhotos
-            ? `📷 ${event.by.displayName} activó las fotos en el chat`
-            : `🚫 ${event.by.displayName} desactivó las fotos en el chat`
-          : event.backgroundUrl
-            ? `🖼️ ${event.by.displayName} cambió el fondo de la sala`
-            : `🖼️ ${event.by.displayName} quitó el fondo de la sala`;
-      return { ...state, room, messages: pushMessage(state, system(roomId, note)) };
+      return { ...state, room, messages: state.messages };
     }
 
     case 'dice':
@@ -421,14 +411,16 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
         room: { ...state.room, giftCounter: event.on },
         // Al encenderlo empieza de cero.
         giftTotals: event.on ? {} : state.giftTotals,
-        messages: pushMessage(state, system(roomId, `${event.by.displayName} ${event.on ? '🎁 encendió el contador de regalos' : 'apagó el contador de regalos'}`)),
+        messages: state.messages,
       };
     }
 
+    case 'pk_punishments':
+      return state.room ? { ...state, room: { ...state.room, pkPunishments: event.list } } : state;
+
     case 'fun_mode': {
       if (!state.room) return state;
-      const label = event.mode === 'dice' ? '🎲 activó los dados' : event.mode === 'roulette' ? '🎰 activó la ruleta 000–999' : 'apagó los dados y la ruleta';
-      return { ...state, room: { ...state.room, funMode: event.mode }, messages: pushMessage(state, system(roomId, `${event.by.displayName} ${label}`)) };
+      return { ...state, room: { ...state.room, funMode: event.mode }, messages: state.messages };
     }
 
     case 'announcement':

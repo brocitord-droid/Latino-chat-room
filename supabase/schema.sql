@@ -3209,3 +3209,6 @@ begin
 end $$;
 create or replace trigger rooms_close_cancel_pk_trg after update of is_closed on public.rooms
   for each row execute function public.rooms_close_cancel_pk();
+
+-- 27. Ruleta de castigo del PK personalizada por cada sala (null = la lista normal).
+alter table public.rooms add column if not exists pk_punishments jsonb;

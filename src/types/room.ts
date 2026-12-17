@@ -45,6 +45,8 @@ export interface Room extends RoomSummary {
   backgroundUrl?: string | null;
   /** El anfitrión permite enviar fotos en el chat. */
   allowPhotos?: boolean;
+  /** Castigos propios de la ruleta del PK (null = lista normal). */
+  pkPunishments?: string[] | null;
   /** Juego rápido activo en la sala (lo activa el anfitrión; solo uno a la vez). */
   funMode?: FunMode;
   /** Contador de regalos en los asientos (lo enciende o apaga el anfitrión o un administrador). */

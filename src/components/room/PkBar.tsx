@@ -76,10 +76,12 @@ interface PkControlSheetProps {
   onStart: (durationSec: number) => void;
   onSpin: () => Promise<string | null>;
   onEnd: () => void;
+  punishments?: string[] | null;
+  onCustomize?: () => void;
 }
 
 /** Controles del PK para el anfitrión: duración, ruleta de castigo y fin. */
-export const PkControlSheet = ({ visible, onClose, pk, isHost, onStart, onSpin, onEnd }: PkControlSheetProps) => {
+export const PkControlSheet = ({ visible, onClose, pk, isHost, onStart, onSpin, onEnd, punishments, onCustomize }: PkControlSheetProps) => {
   const [duration, setDuration] = useState<number>(PK_DURATIONS[1]);
   return (
     <Sheet visible={visible} onClose={onClose} title="Modo PK">
@@ -94,10 +96,12 @@ export const PkControlSheet = ({ visible, onClose, pk, isHost, onStart, onSpin, 
             ))}
           </View>
           <Button title="Buscar rival e iniciar" icon="flash" onPress={() => { onStart(duration); onClose(); }} />
+          {onCustomize ? <Button title="Personalizar ruleta de castigo" icon="create-outline" variant="ghost" onPress={onCustomize} /> : null}
         </View>
       ) : pk.phase === 'punishment' ? (
         <View style={{ gap: 14, alignItems: 'center' }}>
-          <PunishmentWheel result={pk.punishment} onSpin={onSpin} />
+          <PunishmentWheel result={pk.punishment} onSpin={onSpin} items={punishments && punishments.length >= 2 ? punishments : PK_PUNISHMENTS} />
+          {onCustomize ? <Button title="Personalizar ruleta" icon="create-outline" variant="ghost" onPress={onCustomize} /> : null}
           <Button title="Terminar PK" variant="ghost" onPress={() => { onEnd(); onClose(); }} />
         </View>
       ) : (
@@ -110,17 +114,22 @@ export const PkControlSheet = ({ visible, onClose, pk, isHost, onStart, onSpin, 
   );
 };
 
-const SEGMENT = 360 / PK_PUNISHMENTS.length;
+/** Icono de cada castigo en la ruleta: el último emoji del texto, o su número. */
+const wheelIcon = (p: string, i: number) => {
+  const m = p.match(/(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu);
+  return m && m.length ? m[m.length - 1] : String(i + 1);
+};
 
 /** Ruleta de castigo animada. */
-export const PunishmentWheel = ({ result, onSpin }: { result: string | null; onSpin: () => Promise<string | null> }) => {
+export const PunishmentWheel = ({ result, onSpin, items = PK_PUNISHMENTS }: { result: string | null; onSpin: () => Promise<string | null>; items?: string[] }) => {
+  const SEGMENT = 360 / Math.max(items.length, 1);
   const rotation = useRef(new Animated.Value(0)).current;
   const [spinning, setSpinning] = useState(false);
 
   const spin = async () => {
     setSpinning(true);
     const chosen = await onSpin();
-    const index = Math.max(0, PK_PUNISHMENTS.indexOf(chosen ?? PK_PUNISHMENTS[0]));
+    const index = Math.max(0, items.indexOf(chosen ?? items[0]));
     const target = 360 * 5 + (360 - index * SEGMENT - SEGMENT / 2);
     rotation.setValue(0);
     Animated.timing(rotation, { toValue: target, duration: 3200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => setSpinning(false));
@@ -135,12 +144,12 @@ export const PunishmentWheel = ({ result, onSpin }: { result: string | null; onS
           { transform: [{ rotate: rotation.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '360deg'] }) }] },
         ]}
       >
-        {PK_PUNISHMENTS.map((p, i) => {
+        {items.map((p, i) => {
           const angle = (i * SEGMENT + SEGMENT / 2) * (Math.PI / 180);
           const r = 78;
           return (
             <Text
-              key={p}
+              key={`${i}-${p}`}
               style={[
                 styles.wheelLabel,
                 {
@@ -150,7 +159,7 @@ export const PunishmentWheel = ({ result, onSpin }: { result: string | null; onS
                 },
               ]}
             >
-              {p.split(' ').pop()}
+              {wheelIcon(p, i)}
             </Text>
           );
         })}

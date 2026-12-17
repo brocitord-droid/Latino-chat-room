@@ -788,9 +788,25 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         return { ok: true, error: null };
       },
 
+      /** El anfitrión guarda su propia ruleta de castigos (null = la normal). */
+      savePkPunishments: async (list: string[] | null): Promise<{ ok: boolean; error: string | null }> => {
+        const { room } = ctx();
+        if (myRole !== 'host') return { ok: false, error: 'Solo el anfitrión puede cambiar la ruleta.' };
+        const clean = list ? list.map((t) => censor(t.trim()).slice(0, 40)).filter(Boolean).slice(0, 10) : null;
+        if (clean && clean.length < 2) return { ok: false, error: 'Escribe al menos 2 castigos.' };
+        try {
+          await updateRoomConfig(room.id, { pkPunishments: clean });
+        } catch {
+          return { ok: false, error: 'No se pudo guardar la ruleta.' };
+        }
+        await broadcast({ type: 'pk_punishments', list: clean });
+        return { ok: true, error: null };
+      },
+
       spinPunishment: async () => {
         if (myRole !== 'host') return null;
-        const punishment = pick(PK_PUNISHMENTS);
+        const own = ctx().room.pkPunishments;
+        const punishment = pick(own && own.length >= 2 ? own : PK_PUNISHMENTS);
         await broadcast({ type: 'pk', state: { ...stateRef.current!.pk, punishment } });
         return punishment;
       },
