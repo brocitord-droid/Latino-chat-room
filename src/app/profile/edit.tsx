@@ -1,7 +1,8 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Avatar, Button, Chip, GlassView, Screen, SectionTitle, TextField, showToast } from '@/components/ui';
 import { MAX_COVERS } from '@/components/profile/ProfileCovers';
@@ -63,7 +64,7 @@ export default function EditProfileScreen() {
     if (!isValidDisplayId(idClean)) return showToast('El ID debe tener de 4 a 10 letras o números, sin espacios.', 'error');
     const msg = idPrice > 0 ? `Cambiar tu ID a ${idClean} cuesta ${formatNumber(idPrice)} monedas.` : `Cambiar tu ID a ${idClean} es gratis para el equipo.`;
     if (Platform.OS === 'web') return void buyId();
-    Alert.alert('Cambiar ID', msg, [
+    appAlert('Cambiar ID', msg, [
       { text: 'Cancelar', style: 'cancel' },
       { text: idPrice > 0 ? 'Pagar y cambiar' : 'Cambiar', onPress: () => void buyId() },
     ]);

@@ -1,9 +1,10 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLobby, GamePickerSheet } from '@/components/games/GameControls';
@@ -807,7 +808,7 @@ function RoomScreen() {
                     void actions.setBackground(uri).then(toast);
                   });
                 if (!room.backgroundUrl || Platform.OS === 'web') return choose();
-                Alert.alert('Fondo de la sala', '¿Qué quieres hacer?', [
+                appAlert('Fondo de la sala', '¿Qué quieres hacer?', [
                   { text: 'Cancelar', style: 'cancel' },
                   { text: 'Quitar fondo', style: 'destructive', onPress: () => void actions.setBackground(null).then(toast) },
                   { text: 'Elegir otra foto', onPress: choose },

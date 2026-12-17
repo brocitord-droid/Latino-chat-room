@@ -1,4 +1,5 @@
-import { Alert, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { appAlert } from '@/components/ui/AppAlert';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button, GlassView, Sheet, showToast } from '@/components/ui';
 import { SEAT_THEMES, type SeatTheme } from '@/constants/seatImages';
@@ -14,7 +15,7 @@ const confirm = (title: string, message: string, onOk: () => void) => {
     onOk();
     return;
   }
-  Alert.alert(title, message, [
+  appAlert(title, message, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Comprar', onPress: onOk },
   ]);

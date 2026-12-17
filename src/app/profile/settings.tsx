@@ -1,8 +1,9 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { enterRoom } from '@/services/roomNavigation';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, Chip, GlassView, ListRow, Screen, SectionTitle, ToggleRow, showToast } from '@/components/ui';
 import { LANGUAGES } from '@/constants/catalog';
@@ -134,7 +135,7 @@ export default function SettingsScreen() {
           danger
           title="Cerrar sesión y borrar datos locales"
           onPress={() =>
-            Alert.alert('Cerrar sesión', 'Se borrarán tus datos locales de este dispositivo.', [
+            appAlert('Cerrar sesión', 'Se borrarán tus datos locales de este dispositivo.', [
               { text: 'Cancelar', style: 'cancel' },
               {
                 text: 'Cerrar sesión',

@@ -11,7 +11,7 @@ import { loadRemoteCatalog } from '@/services/remoteCatalog';
 import { installJsCrashHandler, reportPendingCrash } from '@/services/crashReporter';
 
 installJsCrashHandler();
-import { Button, ToastHost } from '@/components/ui';
+import { AppAlertHost, Button, ToastHost } from '@/components/ui';
 import * as Linking from 'expo-linking';
 
 import { showToast } from '@/components/ui';
@@ -118,6 +118,7 @@ export default function RootLayout() {
         {ready && user ? <SuperChatBanner /> : null}
         {ready && user ? <MiniRoomBubble /> : null}
         <ToastHost />
+        <AppAlertHost />
       </ThemeProvider>
     </SafeAreaProvider>
   );

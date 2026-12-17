@@ -1,6 +1,7 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Chip, CoinAmount, GlassView, Screen, showToast } from '@/components/ui';
 import { SeatThemeList } from '@/components/room/SeatThemePicker';
@@ -28,7 +29,7 @@ export default function StoreScreen() {
         : (ownedEntrances as string[]).includes(item.refId);
 
   const buy = (item: StoreItem) =>
-    Alert.alert(item.name, `¿Comprar por ${item.priceCoins.toLocaleString()} monedas (${item.durationDays} días)?`, [
+    appAlert(item.name, `¿Comprar por ${item.priceCoins.toLocaleString()} monedas (${item.durationDays} días)?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Comprar',

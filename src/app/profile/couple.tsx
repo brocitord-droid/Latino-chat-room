@@ -1,6 +1,7 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Button, GlassView, Screen, showToast } from '@/components/ui';
 import { toPublicUser } from '@/services/authService';
@@ -27,7 +28,7 @@ export default function CoupleScreen() {
   };
 
   const breakUp = () =>
-    Alert.alert('Terminar CP', '¿Seguro? Se perderá la intimidad acumulada.', [
+    appAlert('Terminar CP', '¿Seguro? Se perderá la intimidad acumulada.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Terminar', style: 'destructive', onPress: () => appStore.setState({ couple: null }) },
     ]);

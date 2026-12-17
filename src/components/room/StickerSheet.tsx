@@ -1,7 +1,8 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Sheet, showToast } from '@/components/ui';
 import { pickImage } from '@/services/deviceService';
@@ -49,7 +50,7 @@ export const StickerSheet = ({ visible, userId, onClose, onSend }: { visible: bo
       else showToast('No se pudo borrar', 'error');
     };
     if (Platform.OS === 'web') return void go();
-    Alert.alert('¿Borrar este sticker?', undefined, [
+    appAlert('¿Borrar este sticker?', undefined, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Borrar', style: 'destructive', onPress: () => void go() },
     ]);

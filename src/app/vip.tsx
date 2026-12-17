@@ -1,6 +1,7 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Chip, CoinAmount, GlassView, Screen } from '@/components/ui';
 import { VIP_PLANS, vipRank } from '@/constants/catalog';
@@ -20,7 +21,7 @@ export default function VipScreen() {
   const isSvip = selected.startsWith('svip');
 
   const buy = () =>
-    Alert.alert('Confirmar compra', `${plan.name} por ${plan.priceCoins.toLocaleString()} monedas (${plan.durationDays} días)`, [
+    appAlert('Confirmar compra', `${plan.name} por ${plan.priceCoins.toLocaleString()} monedas (${plan.durationDays} días)`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Comprar',

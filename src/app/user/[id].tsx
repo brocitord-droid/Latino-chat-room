@@ -1,9 +1,10 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import { ProfileHero } from '@/components/profile/ProfileCovers';
 import { fetchProfileExtras } from '@/services/authService';
 import { shownId } from '@/constants/profileId';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { ReportModal } from '@/components/profile/ReportModal';
 import { Avatar, Button, CountryFlag, EmptyState, GlassView, LevelBadge, ListRow, Screen, VipBadge, showToast, IconButton } from '@/components/ui';
@@ -112,7 +113,7 @@ export default function UserProfileScreen() {
             onPress={() =>
               blocked
                 ? void unblock(u.id)
-                : Alert.alert('Bloquear', `¿Bloquear a ${u.displayName}?`, [
+                : appAlert('Bloquear', `¿Bloquear a ${u.displayName}?`, [
                     { text: 'Cancelar', style: 'cancel' },
                     { text: 'Bloquear', style: 'destructive', onPress: () => void block(u.id) },
                   ])

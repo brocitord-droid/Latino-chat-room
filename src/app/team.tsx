@@ -1,8 +1,9 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { enterRoom } from '@/services/roomNavigation';
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Button, EmptyState, FadeIn, PressableScale, Screen, SkeletonList, showToast } from '@/components/ui';
 import { REPORT_REASONS } from '@/constants/catalog';
@@ -55,7 +56,7 @@ export default function TeamPanelScreen() {
 
   const confirm = (title: string, body: string, onYes: () => void) => {
     if (Platform.OS === 'web') return onYes();
-    Alert.alert(title, body, [
+    appAlert(title, body, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Confirmar', style: 'destructive', onPress: onYes },
     ]);

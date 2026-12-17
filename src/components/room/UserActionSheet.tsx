@@ -1,10 +1,11 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Chip, GlassView, CountryFlag, LevelBadge, ListRow, RoleBadge, Sheet, VipBadge, showToast } from '@/components/ui';
 import { SEAT_INTERACTIONS } from '@/constants/catalog';
@@ -65,7 +66,7 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
   };
 
   const confirm = (title: string, message: string, fn: () => void) => () =>
-    Alert.alert(title, message, [
+    appAlert(title, message, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Confirmar', style: 'destructive', onPress: run(fn) },
     ]);

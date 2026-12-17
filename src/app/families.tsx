@@ -1,6 +1,7 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Alert, FlatList, Image, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import {
   Avatar,
@@ -32,7 +33,7 @@ const confirmAction = (title: string, message: string, confirmText: string, onOk
     onOk();
     return;
   }
-  Alert.alert(title, message, [
+  appAlert(title, message, [
     { text: 'Cancelar', style: 'cancel' },
     { text: confirmText, onPress: onOk },
   ]);

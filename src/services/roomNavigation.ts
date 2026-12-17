@@ -1,12 +1,11 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import { router } from 'expo-router';
-import { Alert, Platform } from 'react-native';
 
 import { getMiniRoom, requestCloseMiniRoom, requestLeaveMiniRoom, setMiniRoom } from '@/store/miniRoom';
 
 const confirmAsync = (title: string, message: string, ok: string): Promise<boolean> => {
-  if (Platform.OS === 'web') return Promise.resolve(typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`));
   return new Promise((resolve) =>
-    Alert.alert(title, message, [
+    appAlert(title, message, [
       { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
       { text: ok, style: 'destructive', onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) }),

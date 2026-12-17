@@ -1,6 +1,7 @@
+import { appAlert } from '@/components/ui/AppAlert';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { MomentCard } from '@/components/moments/MomentCard';
 import { ReportModal } from '@/components/profile/ReportModal';
@@ -42,7 +43,7 @@ export default function MomentsScreen() {
 
   const more = (m: Moment) => {
     if (m.author.id === profile?.id) return;
-    Alert.alert(m.author.displayName, undefined, [
+    appAlert(m.author.displayName, undefined, [
       { text: 'Ver perfil', onPress: () => router.push(`/user/${m.author.id}`) },
       { text: 'Reportar', style: 'destructive', onPress: () => setReportUser(m.author) },
       {
