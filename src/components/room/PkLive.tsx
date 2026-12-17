@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmDialog, showToast } from '@/components/ui';
@@ -13,35 +13,26 @@ import { colors } from '@/theme';
  * - Si mi anfitrión silenció al rival, en mi sala nadie lo escucha.
  */
 export const usePkAudio = (match: PkMatch | null, side: 'a' | 'b' | null, iAmHost: boolean, opponentHostId: string | null, sendVideo = false) => {
-  const relayOn = useRef(false);
   const voiceOn = !!match && match.status === 'active' && match.voice === 'on';
-  // Salas multi-cámara: la imagen del anfitrión se manda a la sala rival durante todo el PK (el audio solo con la voz aceptada).
-  const relayWanted = voiceOn || (sendVideo && !!match && match.status === 'active');
+  void iAmHost;
+  void opponentHostId;
+  void sendVideo;
   const opponentRoom = match && side ? (side === 'a' ? match.roomB : match.roomA) : null;
   const mutedHere = !!match && !!side && (side === 'a' ? match.muteA : match.muteB);
 
+  // Todos los de la sala se conectan también al canal rival (solo para ver y oír): así se ve su cámara
+  // y se escucha su voz sin depender del reenvío entre canales de Agora.
+  const active = !!match && match.status === 'active' && !!opponentRoom;
   useEffect(() => {
-    if (!iAmHost || !opponentRoom || !opponentHostId) return;
-    if (relayWanted && !relayOn.current) {
-      relayOn.current = true;
-      void rtcService.startPk(opponentRoom, opponentHostId).catch(() => undefined);
-    } else if (!relayWanted && relayOn.current) {
-      relayOn.current = false;
-      void rtcService.stopPk().catch(() => undefined);
-    }
-  }, [relayWanted, iAmHost, opponentRoom, opponentHostId]);
-
-  useEffect(
-    () => () => {
-      if (relayOn.current) void rtcService.stopPk().catch(() => undefined);
-    },
-    [],
-  );
+    if (!active || !opponentRoom) return undefined;
+    void rtcService.joinPkWatch(opponentRoom).catch(() => undefined);
+    return () => void rtcService.leavePkWatch().catch(() => undefined);
+  }, [active, opponentRoom]);
 
   useEffect(() => {
-    if (!opponentHostId) return;
-    void rtcService.muteRemote(opponentHostId, mutedHere || !voiceOn).catch(() => undefined);
-  }, [opponentHostId, mutedHere, voiceOn]);
+    if (!active) return;
+    void rtcService.setPkAudio(voiceOn && !mutedHere).catch(() => undefined);
+  }, [active, voiceOn, mutedHere]);
 };
 
 /** Botones del anfitrión durante el PK: pedir/cortar voz con el rival y silenciarlo en mi sala. */

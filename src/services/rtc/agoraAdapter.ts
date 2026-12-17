@@ -244,6 +244,44 @@ export class AgoraRtcAdapter implements RtcAdapter {
     });
   }
 
+  private pkConn: { channelId: string; localUid: number } | null = null;
+
+  getLocalNumericUid(): number {
+    return this.localUidNumeric;
+  }
+
+  async joinPkWatch(opponentChannelId: string): Promise<void> {
+    if (!this.engine || !this.options) return;
+    if (this.pkConn?.channelId === opponentChannelId) return;
+    if (this.pkConn) await this.leavePkWatch();
+    const conn = { channelId: opponentChannelId, localUid: this.localUidNumeric };
+    this.pkConn = conn;
+    const token = await fetchRtcToken(env.agoraTokenUrl, { channel: opponentChannelId, uid: this.localUidNumeric, role: 'subscriber' }, this.getAccessToken());
+    if (!this.engine || this.pkConn !== conn) return;
+    this.engine.enableVideo();
+    this.engine.joinChannelEx(token ?? '', conn, {
+      clientRoleType: CLIENT_ROLE_AUDIENCE,
+      channelProfile: CHANNEL_PROFILE_LIVE_BROADCASTING,
+      autoSubscribeAudio: true,
+      autoSubscribeVideo: true,
+      publishMicrophoneTrack: false,
+      publishCameraTrack: false,
+    });
+    // La voz del rival empieza apagada; se enciende cuando los dos anfitriones aceptan hablar.
+    this.engine.muteAllRemoteAudioStreamsEx(true, conn);
+  }
+
+  async setPkAudio(on: boolean): Promise<void> {
+    if (!this.engine || !this.pkConn) return;
+    this.engine.muteAllRemoteAudioStreamsEx(!on, this.pkConn);
+  }
+
+  async leavePkWatch(): Promise<void> {
+    const conn = this.pkConn;
+    this.pkConn = null;
+    if (this.engine && conn) this.engine.leaveChannelEx(conn);
+  }
+
   async setReceiveVideo(on: boolean): Promise<void> {
     if (!this.engine) return;
     if (on) this.engine.enableVideo();

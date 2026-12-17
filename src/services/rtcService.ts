@@ -193,6 +193,22 @@ class RtcService {
     await this.adapter.startPkRelay(opponentRoomId, opponentHostId);
   }
 
+  async joinPkWatch(opponentRoomId: string): Promise<void> {
+    await this.adapter.joinPkWatch?.(opponentRoomId);
+  }
+
+  async leavePkWatch(): Promise<void> {
+    await this.adapter.leavePkWatch?.();
+  }
+
+  async setPkAudio(on: boolean): Promise<void> {
+    await this.adapter.setPkAudio?.(on);
+  }
+
+  localNumericUid(): number {
+    return this.adapter.getLocalNumericUid?.() ?? 0;
+  }
+
   async setReceiveVideo(on: boolean): Promise<void> {
     await this.adapter.setReceiveVideo?.(on);
   }

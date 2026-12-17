@@ -3,7 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { AnimatedSticker } from '@/components/room/AnimatedSticker';
 import { RtcVideoView } from '@/components/room/RtcVideoView';
+import { SEAT_STICKERS } from '@/constants/catalog';
 import { Avatar } from '@/components/ui';
 import { fetchSeats, getRoom } from '@/services/roomService';
 import { colors } from '@/theme';
@@ -35,14 +37,15 @@ const useOpponentSeats = (roomId: string | null) => {
   return seats;
 };
 
-type Video = { roomId: string; meId: string } | null;
+type Video = { roomId: string; meId: string; exChannelId?: string | null } | null;
 
 const SeatTile = ({ seat, w, h, big, hostLabel, onPress, video }: { seat: Seat | undefined; w: number; h: number; big?: boolean; hostLabel?: boolean; onPress?: () => void; video?: Video }) => {
   const u: PublicUser | null = seat?.user ?? null;
   const showVideo = !!(video && u && seat?.cameraOn);
+  const sticker = seat?.stickerId ? SEAT_STICKERS.find((x) => x.id === seat.stickerId) : null;
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={[styles.tile, { width: w, height: h }, big && styles.bigTile]} accessibilityLabel={u ? u.displayName : 'Asiento libre'}>
-      {showVideo && u && video ? <RtcVideoView roomId={video.roomId} user={u} isLocal={u.id === video.meId} cameraOn style={StyleSheet.absoluteFill} /> : null}
+      {showVideo && u && video ? <RtcVideoView roomId={video.roomId} user={u} isLocal={!video.exChannelId && u.id === video.meId} cameraOn exChannelId={video.exChannelId} style={StyleSheet.absoluteFill} /> : null}
       {seat && !big ? <Text style={styles.num}>{seat.index}</Text> : null}
       {u ? (
         <>
@@ -58,6 +61,7 @@ const SeatTile = ({ seat, w, h, big, hostLabel, onPress, video }: { seat: Seat |
           <Ionicons name={seat?.isLocked ? 'lock-closed' : 'add'} size={16} color={colors.goldLight} />
         </View>
       )}
+      {sticker ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', zIndex: 30 }]}><AnimatedSticker sticker={sticker} size={Math.min(w, h) * 0.6} key={`${seat?.stickerExpiresAt}`} /></View> : null}
     </Pressable>
   );
 };
@@ -104,7 +108,7 @@ export const PkStage = ({ seats, roomId, meId, opponentRoomId, onSeatPress, cont
         <Half seats={seats} width={half} tint={['rgba(180,90,20,0.55)', 'rgba(120,40,10,0.45)']} onSeatPress={onSeatPress} video={{ roomId, meId }} />
         <View style={styles.divider} />
         {/* Del rival llega la imagen de su anfitrión (si su sala es multi-cámara y tiene la cámara encendida). */}
-        <Half seats={theirs} width={half} tint={['rgba(20,90,200,0.55)', 'rgba(10,40,120,0.45)']} video={{ roomId, meId }} hostOnlyVideo />
+        <Half seats={theirs} width={half} tint={['rgba(20,90,200,0.55)', 'rgba(10,40,120,0.45)']} video={{ roomId, meId, exChannelId: opponentRoomId }} />
       </View>
     </View>
   );

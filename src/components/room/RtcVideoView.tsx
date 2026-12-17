@@ -19,6 +19,8 @@ interface RtcVideoViewProps {
   facing?: 'front' | 'back';
   /** Recuadro pequeño encima de otro vídeo (invitados del live vertical). */
   overlay?: boolean;
+  /** Vídeo que llega por la conexión al canal de la sala rival (PK). */
+  exChannelId?: string | null;
 }
 
 /**
@@ -27,10 +29,10 @@ interface RtcVideoViewProps {
  * - ZEGOCLOUD: ZegoTextureView + startPreview/startPlayingStream.
  * - Mock: cámara local real con expo-camera y "vídeo" animado para remotos.
  */
-export const RtcVideoView = ({ user, roomId, isLocal, cameraOn, style, facing = 'front', overlay = false }: RtcVideoViewProps) => {
+export const RtcVideoView = ({ user, roomId, isLocal, cameraOn, style, facing = 'front', overlay = false, exChannelId = null }: RtcVideoViewProps) => {
   if (!cameraOn) return <AvatarTile user={user} style={style} />;
 
-  if (rtcService.provider === 'agora') return <AgoraVideo user={user} isLocal={isLocal} style={style} overlay={overlay} />;
+  if (rtcService.provider === 'agora') return <AgoraVideo user={user} isLocal={isLocal} style={style} overlay={overlay} exChannelId={exChannelId} />;
   if (rtcService.provider === 'zego') return <ZegoVideo user={user} roomId={roomId} isLocal={isLocal} style={style} />;
 
   if (isLocal && !env.webPreview) {
@@ -43,7 +45,7 @@ export const RtcVideoView = ({ user, roomId, isLocal, cameraOn, style, facing = 
   return <MockRemoteVideo user={user} style={style} />;
 };
 
-const AgoraVideo = ({ user, isLocal, style, overlay }: { user: PublicUser; isLocal: boolean; style?: StyleProp<ViewStyle>; overlay?: boolean }) => {
+const AgoraVideo = ({ user, isLocal, style, overlay, exChannelId }: { user: PublicUser; isLocal: boolean; style?: StyleProp<ViewStyle>; overlay?: boolean; exChannelId?: string | null }) => {
   let RtcSurfaceView: any = null;
   try {
     // SurfaceView en Android e iOS (el TextureView cerraba la app en algunos teléfonos al encender la cámara).
@@ -57,6 +59,7 @@ const AgoraVideo = ({ user, isLocal, style, overlay }: { user: PublicUser; isLoc
       style={[styles.fill, style]}
       canvas={{ uid: isLocal ? 0 : rtcService.numericUidFor(user.id), renderMode: 1 }}
       zOrderMediaOverlay={overlay || (Platform.OS !== 'android' && !isLocal)}
+      {...(exChannelId && !isLocal ? { connection: { channelId: exChannelId, localUid: rtcService.localNumericUid() } } : {})}
     />
   );
 };

@@ -24,6 +24,12 @@ export interface RtcAdapter {
   stopPkRelay(): Promise<void>;
   /** Recibir vídeo aunque la sala sea solo de voz (p. ej. la cámara del rival en un PK). */
   setReceiveVideo?(on: boolean): Promise<void>;
+  /** PK: conectarse también al canal de la sala rival para verla y oírla (sin reenvío entre canales). */
+  joinPkWatch?(opponentChannelId: string): Promise<void>;
+  leavePkWatch?(): Promise<void>;
+  setPkAudio?(on: boolean): Promise<void>;
+  /** uid numérico propio (para dibujar el vídeo de la sala rival). */
+  getLocalNumericUid?(): number;
   playMusic(url: string, durationSec: number): Promise<void>;
   pauseMusic(): Promise<void>;
   resumeMusic(): Promise<void>;
