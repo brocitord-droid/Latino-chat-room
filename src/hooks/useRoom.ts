@@ -474,7 +474,12 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
           await broadcast({ type: 'seat_take', seatIndex: index, user: me });
         }
         await rtcService.setBroadcaster(true);
-        void persistSeat(room.id, { ...seat, user: me });
+        const media = rtcService.getState();
+        void persistSeat(room.id, { ...seat, user: me, micOn: media.micOn, cameraOn: media.cameraOn });
+        // Al cambiar de asiento con la cámara o el micro encendidos, se repite su estado para que todos lo vean en el asiento nuevo.
+        if (current && (media.cameraOn || media.micOn)) {
+          void broadcast({ type: 'seat_state', seatIndex: index, micOn: media.micOn, cameraOn: media.cameraOn });
+        }
         trackMission('m-seat');
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         return true;
@@ -517,8 +522,14 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         if (!seat) return { ok: false, error: 'Súbete a un espacio para activar la cámara.' };
         if (!(await ensurePermission('camera'))) return { ok: false, error: 'Permiso de cámara denegado.' };
         const next = !rtcService.getState().cameraOn;
-        await rtcService.setCamera(next);
+        // Primero se avisa a la sala (el recuadro de vídeo aparece enseguida) y luego se enciende la cámara.
         await broadcast({ type: 'seat_state', seatIndex: seat.index, micOn: rtcService.getState().micOn, cameraOn: next });
+        try {
+          await rtcService.setCamera(next);
+        } catch {
+          await broadcast({ type: 'seat_state', seatIndex: seat.index, micOn: rtcService.getState().micOn, cameraOn: !next });
+          return { ok: false, error: 'No se pudo encender la cámara.' };
+        }
         void persistSeatMedia(ctx().room.id, seat.index, ctx().me.id, rtcService.getState().micOn, next).catch(() => undefined);
         return { ok: true, error: null };
       },

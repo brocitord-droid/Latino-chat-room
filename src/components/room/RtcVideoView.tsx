@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { CameraView } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, StyleSheet, Text, View, type StyleProp, type ViewStyle, Platform } from 'react-native';
 
 import { env } from '@/config/env';
@@ -53,9 +53,18 @@ const AgoraVideo = ({ user, isLocal, style, overlay, exChannelId }: { user: Publ
   } catch {
     RtcSurfaceView = null;
   }
+  // Se monta un instante después: al cambiar de asiento, el recuadro viejo termina de soltar el vídeo
+  // antes de que el nuevo lo tome (si no, el vídeo quedaba negro o atrasado).
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), 250);
+    return () => clearTimeout(t);
+  }, []);
   if (!RtcSurfaceView) return <AvatarTile user={user} style={style} />;
+  if (!ready) return <View style={[styles.fill, style, { backgroundColor: '#000' }]} />;
   return (
     <RtcSurfaceView
+      key={`${user.id}-${isLocal ? 'l' : 'r'}-${exChannelId ?? ''}`}
       style={[styles.fill, style]}
       canvas={{ uid: isLocal ? 0 : rtcService.numericUidFor(user.id), renderMode: 1 }}
       zOrderMediaOverlay={overlay || (Platform.OS !== 'android' && !isLocal)}

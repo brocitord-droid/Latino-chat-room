@@ -152,22 +152,17 @@ export class AgoraRtcAdapter implements RtcAdapter {
     if (!this.engine) return;
     // Al subir a un asiento se pide un token de emisor: así la cámara y el micrófono de los invitados
     // también se publican cuando el proyecto de Agora exige permisos de emisión.
-    if (role === 'broadcaster' && this.options && !this.options.token && this.options.role !== 'broadcaster') {
-      try {
-        const token = await fetchRtcToken(
-          env.agoraTokenUrl,
-          { channel: this.options.channelId, uid: this.options.numericUid, role: 'publisher' },
-          this.getAccessToken(),
-        );
-        if (token) {
-          this.engine.renewToken(token);
-          this.options = { ...this.options, role: 'broadcaster' };
-        }
-      } catch {
-        // Si falla, se intenta igual con el token actual.
-      }
-    }
+    // El cambio de rol es inmediato (antes se esperaba el token y la cámara tardaba en salir).
     this.engine.setClientRole(role === 'broadcaster' ? CLIENT_ROLE_BROADCASTER : CLIENT_ROLE_AUDIENCE);
+    if (role === 'broadcaster' && this.options && !this.options.token && this.options.role !== 'broadcaster') {
+      const opts = this.options;
+      this.options = { ...opts, role: 'broadcaster' };
+      void fetchRtcToken(env.agoraTokenUrl, { channel: opts.channelId, uid: opts.numericUid, role: 'publisher' }, this.getAccessToken())
+        .then((token) => {
+          if (token && this.engine) this.engine.renewToken(token);
+        })
+        .catch(() => undefined);
+    }
   }
 
   async enableMic(enabled: boolean): Promise<void> {
