@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, GlassView, Sheet, showToast } from '@/components/ui';
 import { canEnterRoom, enterRoomPassword, setRoomPassword } from '@/services/roomAccessService';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 
 /** Seis casillas para los dígitos (un solo campo invisible detrás). */
 const CodeBoxes = ({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) => {

@@ -11,7 +11,7 @@ import {
   type HelpCategory,
 } from '@/constants/reports';
 import { submitHelpReport } from '@/services/helpReportService';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 
 type Step = 1 | 2 | 3 | 'done';
 

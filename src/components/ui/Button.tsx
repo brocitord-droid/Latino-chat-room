@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentProps } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, gradients, radius } from '@/theme';
+import { colors, gradients, radius, usePalette } from '@/theme';
 
 import { PressableScale } from './Motion';
 
@@ -22,7 +22,8 @@ interface ButtonProps {
 
 export const Button = ({ title, onPress, variant = 'gold', icon, loading, disabled, small, style }: ButtonProps) => {
   const isDisabled = disabled || loading;
-  const textColor = variant === 'gold' ? '#2A1A00' : colors.text;
+  const pal = usePalette();
+  const textColor = variant === 'gold' ? '#2A1A00' : variant === 'ghost' ? pal.text : '#fff';
   const content = (
     <View style={[styles.inner, small && styles.innerSmall]}>
       {loading ? (
@@ -47,7 +48,7 @@ export const Button = ({ title, onPress, variant = 'gold', icon, loading, disabl
       style={[styles.base, style]}
     >
       {variant === 'ghost' ? (
-        <View style={styles.ghost}>{content}</View>
+        <View style={[styles.ghost, { borderColor: pal.glassBorder, backgroundColor: pal.glass }]}>{content}</View>
       ) : (
         <LinearGradient
           colors={variant === 'gold' ? gradients.gold : variant === 'purple' ? gradients.purple : (['#F87171', '#DC2626'] as const)}

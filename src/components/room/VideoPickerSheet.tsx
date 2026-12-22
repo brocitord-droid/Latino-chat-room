@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { Button, Chip, Sheet, showToast } from '@/components/ui';
 import { SUGGESTED_VIDEOS, clearRoomVideo, fetchSuggestedVideos, searchVideos, setRoomVideo, type VideoFilter } from '@/services/videoService';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import { VIDEO_SEAT_COUNTS, type RoomVideo, type VideoItem } from '@/types';
 
 const FILTERS: { id: VideoFilter; label: string }[] = [

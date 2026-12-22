@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, IconButton, Sheet } from '@/components/ui';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import type { DjState, PublicUser } from '@/types';
 import { formatDuration } from '@/utils';
 

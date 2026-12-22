@@ -6,7 +6,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, Text, View, useWindowDim
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { requestLeaveMiniRoom, setMiniRoom, useMiniRoom } from '@/store/miniRoom';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 
 /** Cuadrito flotante de la sala minimizada: se puede arrastrar, tocar para volver o cerrar para salir. */
 export const MiniRoomBubble = () => {

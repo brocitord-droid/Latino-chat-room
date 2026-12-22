@@ -5,7 +5,7 @@ import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'r
 import { activeSeatTheme } from '@/constants/seatImages';
 import { useApp } from '@/store/appStore';
 import { GiftCountPill } from '@/components/room/GiftCounter';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import { SEAT_STICKERS } from '@/constants/catalog';
 import { SeatAnchor } from './dice/SeatAnchor';
 import { AnimatedSticker } from './AnimatedSticker';

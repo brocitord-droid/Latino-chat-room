@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { enterRoom } from '@/services/roomNavigation';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { THEME_MODE, setThemeMode } from '@/theme';
 import { Button, Chip, GlassView, ListRow, Screen, SectionTitle, ToggleRow, showToast } from '@/components/ui';
 import { LANGUAGES } from '@/constants/catalog';
 import { REPORTS_ROOM_ID, REPORTS_ROOM_TITLE } from '@/constants/reports';
@@ -26,6 +27,25 @@ export default function SettingsScreen() {
 
   return (
     <Screen back title="Ajustes" scroll>
+      <SectionTitle title="Apariencia" />
+      <GlassView style={{ padding: 4 }}>
+        <View style={{ flexDirection: 'row', gap: 8, padding: 8 }}>
+          {(['dark', 'light'] as const).map((m) => (
+            <Chip
+              key={m}
+              label={m === 'dark' ? '🌙 Modo oscuro' : '☀️ Modo claro'}
+              active={THEME_MODE === m}
+              onPress={() => {
+                if (THEME_MODE === m) return;
+                appAlert('Cambiar apariencia', 'La app se reiniciará para aplicar el nuevo modo.', [
+                  { text: 'Cancelar', style: 'cancel' },
+                  { text: 'Cambiar', onPress: () => void setThemeMode(m) },
+                ]);
+              }}
+            />
+          ))}
+        </View>
+      </GlassView>
       <SectionTitle title="Chat y salas" />
       <GlassView padded>
         <ToggleRow icon="language" title="Traducción automática" subtitle="Traduce los mensajes del chat de la sala" value={settings.autoTranslate} onChange={(v) => updateSettings({ autoTranslate: v })} />

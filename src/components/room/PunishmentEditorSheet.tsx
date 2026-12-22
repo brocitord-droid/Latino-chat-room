@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Sheet, showToast } from '@/components/ui';
 import { PK_PUNISHMENTS } from '@/constants/catalog';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 
 export const MIN_PUNISHMENTS = 2;
 export const MAX_PUNISHMENTS = 10;

@@ -14,7 +14,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { block } from '@/services/moderationService';
 import { fetchProfileCard, followUser } from '@/services/socialService';
 import { toggleFollow, useApp } from '@/store/appStore';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme/dark';
 import { formatNumber } from '@/utils';
 import type { PublicUser, RoomRole, Seat } from '@/types';
 

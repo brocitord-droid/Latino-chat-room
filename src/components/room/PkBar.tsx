@@ -5,7 +5,7 @@ import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import { Button, Chip, Sheet } from '@/components/ui';
 import { PK_DURATIONS, PK_PUNISHMENTS } from '@/constants/catalog';
 import { useCountdown } from '@/hooks/useCountdown';
-import { colors, gradients } from '@/theme';
+import { colors, gradients } from '@/theme/dark';
 import type { PkState, PublicUser } from '@/types';
 import { formatDuration, formatNumber } from '@/utils';
 

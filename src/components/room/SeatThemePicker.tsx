@@ -5,7 +5,7 @@ import { Button, GlassView, Sheet, showToast } from '@/components/ui';
 import { SEAT_THEMES, type SeatTheme } from '@/constants/seatImages';
 import { purchaseSeatTheme, seatThemeExpiry } from '@/services/economyService';
 import { useApp } from '@/store/appStore';
-import { colors, radius, typography } from '@/theme';
+import { colors, radius, typography } from '@/theme/dark';
 import type { SeatThemeId } from '@/types';
 
 const formatDate = (ts: number) => new Date(ts).toLocaleDateString('es', { day: 'numeric', month: 'short' });

@@ -9,7 +9,7 @@ import { SeatGrid } from '@/components/room/SeatGrid';
 import type { CameraDesign } from '@/constants/cameraLayouts';
 import type { SeatLayout, SeatShape } from '@/constants/seatLayouts';
 import { emptySeat } from '@/services/roomService';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 import type { PublicUser, RoomMode, Seat } from '@/types';
 
 const noop = () => undefined;

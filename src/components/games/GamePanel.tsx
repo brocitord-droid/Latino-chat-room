@@ -7,7 +7,7 @@ import { GAME_COMPACT, gameInfo } from '@/constants/games';
 import { GAME_HTML } from '@/games/generated';
 import { buildGameQuery, GameWalletBridge, type GameMessage, type MatchFinished } from '@/services/gameService';
 import { appStore, useApp } from '@/store/appStore';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import type { GameId } from '@/types';
 
 import { GameWebView, type GameWebViewHandle } from './GameWebView';

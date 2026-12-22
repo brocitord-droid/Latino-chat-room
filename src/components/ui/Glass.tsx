@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Image, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { TEXTURES } from '@/constants/textures';
-import { colors, radius } from '@/theme';
+import { radius, usePalette, useIsDark } from '@/theme';
 
 interface GlassViewProps {
   children?: ReactNode;
@@ -20,7 +20,14 @@ interface GlassViewProps {
 
 /** Contenedor glassmorphism: desenfoque + tinte degradado + borde translúcido. */
 export const GlassView = ({ children, style, intensity = 30, variant = 'default', padded = false, translucent = false, blur = false }: GlassViewProps) => {
+  const colors = usePalette();
+  const dark = useIsDark();
   const tint =
+    !dark
+      ? variant === 'gold'
+        ? (['rgba(245,197,66,0.22)', 'rgba(255,255,255,0.4)'] as const)
+        : (['rgba(196,181,253,0.35)', 'rgba(255,255,255,0.45)'] as const)
+      :
     variant === 'gold'
       ? (['rgba(245,197,66,0.16)', 'rgba(245,197,66,0.03)'] as const)
       : variant === 'gray'
@@ -39,13 +46,13 @@ export const GlassView = ({ children, style, intensity = 30, variant = 'default'
       ]}
     >
       {Platform.OS === 'ios' || (blur && Platform.OS === 'web') ? (
-        <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
+        <BlurView intensity={intensity} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
       ) : (
-        <View style={[StyleSheet.absoluteFill, variant === 'gray' ? styles.androidGray : blur ? styles.androidBlur : translucent ? styles.androidSoft : styles.androidFallback]} />
+        <View style={[StyleSheet.absoluteFill, !dark ? (blur || !translucent ? styles.lightSolid : styles.lightSoft) : variant === 'gray' ? styles.androidGray : blur ? styles.androidBlur : translucent ? styles.androidSoft : styles.androidFallback]} />
       )}
       <LinearGradient colors={tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {/* Textura: grano fino + brillo superior + filo de luz, como cristal real. */}
-      <Image source={TEXTURES.grain} resizeMode="repeat" style={[StyleSheet.absoluteFill, styles.grain]} />
+      {dark ? <Image source={TEXTURES.grain} resizeMode="repeat" style={[StyleSheet.absoluteFill, styles.grain]} /> : null}
       <LinearGradient colors={['rgba(255,255,255,0.09)', 'rgba(255,255,255,0)']} style={styles.sheen} pointerEvents="none" />
       <View style={styles.edge} pointerEvents="none" />
       {children}
@@ -65,6 +72,8 @@ const styles = StyleSheet.create({
   grain: { opacity: 0.55, width: '100%', height: '100%' },
   sheen: { position: 'absolute', left: 0, right: 0, top: 0, height: '45%' },
   edge: { position: 'absolute', left: 12, right: 12, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.22)' },
+  lightSolid: { backgroundColor: 'rgba(250,247,255,0.9)' },
+  lightSoft: { backgroundColor: 'rgba(255,255,255,0.55)' },
   androidGray: { backgroundColor: 'rgba(44,44,52,0.95)' },
   androidBlur: { backgroundColor: 'rgba(36,20,66,0.84)' },
   androidSoft: { backgroundColor: 'rgba(30,18,56,0.42)' },

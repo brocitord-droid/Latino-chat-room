@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { Button, Chip, CoinAmount, Sheet, showToast } from '@/components/ui';
 import { GIFT_COUNTS, GIFTS, meetsVip } from '@/constants/catalog';
 import { useApp } from '@/store/appStore';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 
 import { GiftIcon } from './GiftIcon';
 import type { Gift, GiftCategory, PublicUser } from '@/types';

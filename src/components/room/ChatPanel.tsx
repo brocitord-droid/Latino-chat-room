@@ -5,7 +5,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 import { FadeIn, LevelBadge, VipBadge } from '@/components/ui';
 import { GIFTS } from '@/constants/catalog';
 import { useApp } from '@/store/appStore';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import type { ChatMessage, PublicUser } from '@/types';
 
 import { GiftIcon } from './GiftIcon';

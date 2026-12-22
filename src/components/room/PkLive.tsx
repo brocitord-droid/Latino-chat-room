@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ConfirmDialog, showToast } from '@/components/ui';
 import { pkMute, pkVoice, respondPk, type PkMatch } from '@/services/pkService';
 import { rtcService } from '@/services/rtcService';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 
 /**
  * Audio del PK:

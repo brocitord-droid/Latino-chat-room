@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GiftCountPill } from '@/components/room/GiftCounter';
 import { RtcVideoView } from '@/components/room/RtcVideoView';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 import type { Seat } from '@/types';
 
 /**

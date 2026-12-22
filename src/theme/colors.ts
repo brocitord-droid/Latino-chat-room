@@ -1,4 +1,7 @@
-export const colors = {
+import { THEME_MODE } from './mode';
+
+/** Paleta oscura (la de siempre; las salas en vivo la usan siempre). */
+export const darkColors = {
   background: '#0B0614',
   backgroundAlt: '#130A22',
   surface: '#1A1030',
@@ -28,9 +31,33 @@ export const colors = {
   speaking: '#F5C542',
   overlay: 'rgba(5,2,12,0.72)',
   transparent: 'transparent',
-} as const;
+};
 
-export const gradients = {
+export type Palette = typeof darkColors;
+
+/** Paleta clara (modo claro): fondos lila claro y textos morado oscuro. */
+export const lightColors: Palette = {
+  ...darkColors,
+  background: '#F3EDFC',
+  backgroundAlt: '#EBE2FA',
+  surface: '#FFFFFF',
+  surfaceRaised: '#F1EAFD',
+  glass: 'rgba(255,255,255,0.62)',
+  glassStrong: 'rgba(255,255,255,0.82)',
+  glassBorder: 'rgba(91,33,182,0.16)',
+  glassGoldBorder: 'rgba(184,134,11,0.45)',
+  gold: '#D9A21B',
+  goldLight: '#B8860B',
+  purpleLight: '#7C3AED',
+  text: '#1E1035',
+  textSecondary: 'rgba(30,16,53,0.72)',
+  textMuted: 'rgba(30,16,53,0.5)',
+  overlay: 'rgba(30,16,53,0.35)',
+};
+
+export const colors: Palette = THEME_MODE === 'light' ? lightColors : darkColors;
+
+export const darkGradients = {
   gold: ['#FFE08A', '#F5C542', '#B8860B'] as const,
   purple: ['#C084FC', '#8B5CF6', '#5B21B6'] as const,
   royal: ['#8B5CF6', '#D946EF', '#F5C542'] as const,
@@ -41,4 +68,8 @@ export const gradients = {
   live: ['#F43F5E', '#D946EF'] as const,
 };
 
-export type ColorName = keyof typeof colors;
+export const gradients = THEME_MODE === 'light'
+  ? { ...darkGradients, background: ['#F6F1FD', '#EEE6FB', '#E7DCF8'] as const, card: ['rgba(139,92,246,0.14)', 'rgba(255,255,255,0.6)'] as const }
+  : darkGradients;
+
+export type ColorName = keyof Palette;

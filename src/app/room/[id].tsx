@@ -56,7 +56,7 @@ import { Button, EmptyState, PressableScale, Screen, showToast } from '@/compone
 import { useRoom } from '@/hooks/useRoom';
 import { useRtcState } from '@/hooks/useRtcState';
 import { TEXTURES } from '@/constants/textures';
-import { colors, radius } from '@/theme';
+import { colors, radius, ForceDarkPalette } from '@/theme/dark';
 import type { ChatMessage, PkState, PublicUser, RoomRole, Seat } from '@/types';
 
 type SheetName =
@@ -361,6 +361,7 @@ function RoomScreen() {
   const hostSeat = seats[0];
 
   return (
+    <ForceDarkPalette>
     <GiftCounterContext.Provider value={room.giftCounter !== false ? state.giftTotals : null}>
     <View style={styles.root}>
       <StatusBar style="light" />
@@ -955,6 +956,7 @@ function RoomScreen() {
       />
     </View>
     </GiftCounterContext.Provider>
+    </ForceDarkPalette>
   );
 }
 

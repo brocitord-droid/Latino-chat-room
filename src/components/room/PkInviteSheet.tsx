@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Button, Chip, Sheet, showToast } from '@/components/ui';
 import { PK_DURATIONS } from '@/constants/catalog';
 import { invitePk, listPkRooms } from '@/services/pkService';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import type { RoomSummary } from '@/types';
 
 /** El anfitrión elige una sala abierta y le envía la invitación de PK (el otro anfitrión acepta o rechaza). */

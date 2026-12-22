@@ -7,7 +7,7 @@ import { Animated, Image, StyleSheet, Text, View, type StyleProp, type ViewStyle
 import { env } from '@/config/env';
 import { rtcService } from '@/services/rtcService';
 import { zegoStreamId } from '@/services/rtc/zegoAdapter';
-import { colors, gradients } from '@/theme';
+import { colors, gradients } from '@/theme/dark';
 import type { PublicUser } from '@/types';
 
 interface RtcVideoViewProps {

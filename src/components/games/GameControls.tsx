@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Button, Chip, Sheet } from '@/components/ui';
 import { ENTRY_OPTIONS, GAMES, GAME_LOGOS, PLAYER_OPTIONS, gameInfo, potPrize } from '@/constants/games';
-import { colors, radius, typography } from '@/theme';
+import { colors, radius, typography } from '@/theme/dark';
 import type { GameId, PublicUser, RoomGameState } from '@/types';
 
 // ======================== Mesa del juego (debajo de los asientos) ========================

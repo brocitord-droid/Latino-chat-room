@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius } from '@/theme';
+import { colors, radius, usePalette } from '@/theme';
 
 import { GlassView } from './Glass';
 
@@ -67,6 +67,7 @@ export const ConfirmDialog = ({
   /** Sin botón Cancelar (cuando las acciones ya incluyen uno rojo para no aceptar). */
   hideCancel?: boolean;
 }) => {
+  const pal = usePalette();
   const hasReject = actions.some((a) => a.tone === 'danger' || a.tone === 'reject');
   const all: DialogAction[] = hideCancel || hasReject ? actions : [{ label: cancelLabel, tone: 'reject', onPress: () => undefined }, ...actions];
   const sideBySide = all.length === 2;
@@ -81,8 +82,8 @@ export const ConfirmDialog = ({
                 <Ionicons name={icon} size={26} color={colors.goldLight} />
               </View>
             ) : null}
-            <Text style={styles.title}>{title}</Text>
-            {message ? <Text style={styles.message}>{message}</Text> : null}
+            <Text style={[styles.title, { color: pal.text }]}>{title}</Text>
+            {message ? <Text style={[styles.message, { color: pal.textSecondary }]}>{message}</Text> : null}
             <View style={[styles.actions, sideBySide && styles.row]}>
               {all.map((a) => (
                 <ActionButton key={a.label} a={a} onDone={onClose} compact={sideBySide} />

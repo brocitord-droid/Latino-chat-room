@@ -6,7 +6,7 @@ import { Avatar, Button, Chip, CoinAmount, EmptyState, GlassIcon, LevelBadge, Li
 import { REACTIONS, SEAT_STICKERS, meetsVip } from '@/constants/catalog';
 import { StickerThumb } from './AnimatedSticker';
 import { useApp } from '@/store/appStore';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import { CAMERA_COUNTS, seatCountLabel } from '@/constants/cameraLayouts';
 import type { AudioSeatCount, PresenceMember, PublicUser, Room, RoomMode, RoomRole, Seat, TopDonor } from '@/types';
 import { formatNumber } from '@/utils';

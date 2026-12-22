@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { IconButton, PressableScale, PulseRing } from '@/components/ui';
-import { colors, gradients, radius } from '@/theme';
+import { colors, gradients, radius } from '@/theme/dark';
 import type { ChatMessage } from '@/types';
 
 interface RoomControlsProps {

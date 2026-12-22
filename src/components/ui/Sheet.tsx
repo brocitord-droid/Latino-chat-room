@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, usePalette } from '@/theme';
 
 import { GlassView } from './Glass';
 
@@ -25,6 +25,7 @@ interface SheetProps {
 /** Hoja inferior modal con efecto glass (tienda de regalos, acciones de asiento, etc.). */
 export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', scroll, bare, gray, glass }: SheetProps) => {
   const insets = useSafeAreaInsets();
+  const pal = usePalette();
   // Ancho explícito: en web el Modal se ajusta al contenido y un texto largo lo ensanchaba.
   const { width, height } = useWindowDimensions();
   // Alto máximo en píxeles (los porcentajes no limitan bien dentro del Modal en web).
@@ -32,13 +33,13 @@ export const Sheet = ({ visible, onClose, title, children, maxHeight = '75%', sc
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.flex, { width, height }]}>
-        <Pressable style={[styles.backdrop, glass && styles.backdropGlass]} onPress={onClose} accessibilityLabel="Cerrar" />
+        <Pressable style={[styles.backdrop, { backgroundColor: pal.overlay }, glass && styles.backdropGlass]} onPress={onClose} accessibilityLabel="Cerrar" />
         {bare ? (
           <View style={{ width: '100%', maxHeight: sheetMax }}>{children}</View>
         ) : (
         <GlassView intensity={glass ? 40 : 60} blur={glass} variant={gray ? 'gray' : 'purple'} style={[styles.sheet, glass && styles.sheetGlass, { maxHeight: sheetMax, paddingBottom: insets.bottom + spacing.md }]}>
-          <View style={styles.handle} />
-          {title ? <Text style={styles.title}>{title}</Text> : null}
+          <View style={[styles.handle, { backgroundColor: pal.textMuted }]} />
+          {title ? <Text style={[styles.title, { color: pal.text }]}>{title}</Text> : null}
           {scroll ? (
             <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {children}

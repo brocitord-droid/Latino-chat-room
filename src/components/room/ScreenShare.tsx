@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, GlassView } from '@/components/ui';
 import { rtcService } from '@/services/rtcService';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import type { ScreenShareState } from '@/types';
 
 interface ScreenSharePanelProps {

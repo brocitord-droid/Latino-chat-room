@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useApp } from '@/store/appStore';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 import type { GiftAnimation, GiftEvent } from '@/types';
 
 import { GiftIcon } from './GiftIcon';

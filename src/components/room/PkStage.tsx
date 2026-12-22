@@ -8,7 +8,7 @@ import { RtcVideoView } from '@/components/room/RtcVideoView';
 import { SEAT_STICKERS } from '@/constants/catalog';
 import { Avatar } from '@/components/ui';
 import { fetchSeats, getRoom } from '@/services/roomService';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 import type { PublicUser, Seat } from '@/types';
 
 /** Asientos de la sala rival (se actualizan cada pocos segundos durante el PK). */

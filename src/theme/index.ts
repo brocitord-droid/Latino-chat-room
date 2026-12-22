@@ -73,3 +73,6 @@ export const glass = StyleSheet.create({
 
 export const theme = { colors, gradients, spacing, radius, typography, shadows, glass };
 export type Theme = typeof theme;
+
+export { THEME_MODE, setThemeMode, type ThemeMode } from './mode';
+export { ForceDarkPalette, useIsDark, usePalette } from './palette';

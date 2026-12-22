@@ -7,7 +7,7 @@ import { Avatar, Button, GlassView, IconButton } from '@/components/ui';
 import type { EntranceBanner as EntranceBannerData } from '@/hooks/roomReducer';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import type { ChannelStatus } from '@/services/realtimeService';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import type { ConnectionState, Room, SeatInvite, TopDonor } from '@/types';
 import { formatNumber } from '@/utils';
 

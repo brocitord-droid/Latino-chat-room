@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type RefreshControlProps
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { TEXTURES } from '@/constants/textures';
-import { colors, gradients, spacing, typography } from '@/theme';
+import { colors, gradients, spacing, typography, THEME_MODE } from '@/theme';
 
 interface ScreenProps {
   children: ReactNode;
@@ -28,7 +28,7 @@ export const MAX_CONTENT = 720;
 export const Screen = ({ children, title, back, right, left, scroll, edges = ['top'], contentStyle, refreshControl }: ScreenProps) => (
   <View style={styles.root}>
     <LinearGradient colors={gradients.background} style={StyleSheet.absoluteFill} />
-    <Image source={TEXTURES.appBackground} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory" />
+    <Image source={THEME_MODE === 'light' ? TEXTURES.appBackgroundLight : TEXTURES.appBackgroundDark} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory" />
     <View style={styles.orbPurple} />
     <View style={styles.orbGold} />
     <SafeAreaView edges={edges} style={styles.flex}>

@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, Pla
 import { Avatar } from '@/components/ui';
 import { rtcService } from '@/services/rtcService';
 import { useApp } from '@/store/appStore';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 import type { Seat, ScreenShareState } from '@/types';
 import { HIDDEN_AVATAR } from '@/utils';
 

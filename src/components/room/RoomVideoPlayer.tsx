@@ -9,7 +9,7 @@ import { showToast } from '@/components/ui';
 import { controlRoomVideo, expectedPosition, formatClock, setRoomVideoRgb } from '@/services/videoService';
 import { RgbGlow } from './RgbGlow';
 import { useApp } from '@/store/appStore';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 import type { RoomVideo } from '@/types';
 
 interface NativeWebViewHandle {

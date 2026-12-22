@@ -19,7 +19,7 @@ import { createRoom, emptySeat, updateRoomConfig } from '@/services/roomService'
 import { uploadImage } from '@/services/socialService';
 import { leaveMinimizedRoomFor } from '@/services/roomNavigation';
 import { trackMission, useApp } from '@/store/appStore';
-import { colors, radius } from '@/theme';
+import { colors, ForceDarkPalette, radius } from '@/theme/dark';
 import { coverFor } from '@/utils';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
 import { TEXTURES } from '@/constants/textures';
@@ -201,6 +201,7 @@ export default function GoLiveScreen() {
   };
 
   return (
+    <ForceDarkPalette>
     <View style={styles.root}>
       {/* Fondo: exactamente el mismo que tendrá la sala. */}
       {bgUri ? (
@@ -358,6 +359,7 @@ export default function GoLiveScreen() {
         </View>
       </ScrollView>
     </View>
+    </ForceDarkPalette>
   );
 }
 

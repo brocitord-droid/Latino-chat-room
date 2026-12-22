@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale, Sheet } from '@/components/ui';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import type { ChatMessage } from '@/types';
 
 type Action = { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; danger?: boolean; onPress: () => void };

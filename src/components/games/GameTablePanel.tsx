@@ -7,7 +7,7 @@ import { GAME_HTML } from '@/games/generated';
 import { gameMpBus, gameMpLog } from '@/hooks/useRoom';
 import type { GameMessage } from '@/services/gameService';
 import { isMockBackend } from '@/services/supabase';
-import { colors, radius } from '@/theme';
+import { colors, radius } from '@/theme/dark';
 import type { GameId, GameTable, PublicUser } from '@/types';
 
 import { GameWebView, type GameWebViewHandle } from './GameWebView';

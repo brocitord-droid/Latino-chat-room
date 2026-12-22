@@ -11,7 +11,7 @@ import { computeLayout, fitLayout, layoutFits, type SeatLayout, type SeatShape }
 import type { SeatInteraction } from '@/hooks/roomReducer';
 import { useApp } from '@/store/appStore';
 import { GiftCountPill } from '@/components/room/GiftCounter';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 import { HIDDEN_AVATAR } from '@/utils';
 import type { Seat, SeatThemeState } from '@/types';
 

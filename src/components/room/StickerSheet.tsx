@@ -7,7 +7,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { Sheet, showToast } from '@/components/ui';
 import { pickImage } from '@/services/deviceService';
 import { MAX_STICKERS, addSticker, listMyStickers, removeSticker, type UserSticker } from '@/services/stickerService';
-import { colors } from '@/theme';
+import { colors } from '@/theme/dark';
 
 /** Mis stickers: hasta 15 imágenes propias para mandar en el chat de la sala. */
 export const StickerSheet = ({ visible, userId, onClose, onSend }: { visible: boolean; userId: string; onClose: () => void; onSend: (url: string) => void }) => {
