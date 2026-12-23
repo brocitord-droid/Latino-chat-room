@@ -2,7 +2,12 @@
 // Secretos necesarios (Supabase → Edge Functions → Secrets):
 //   GOOGLE_SERVICE_ACCOUNT_JSON  → JSON completo de una cuenta de servicio con acceso a la API de Google Play Developer
 //   ANDROID_PACKAGE_NAME         → opcional, por defecto com.latinolivechatroom.app
-// La app envía: { platform: 'android', productId, purchaseToken }
+// App Store (iPhone), con una clave de compras dentro de la app (App Store Connect → Usuarios y acceso → Integraciones):
+//   APPLE_IAP_ISSUER_ID   → "Issuer ID"
+//   APPLE_IAP_KEY_ID      → "Key ID" de la clave
+//   APPLE_IAP_PRIVATE_KEY → contenido completo del archivo .p8
+//   IOS_BUNDLE_ID         → opcional, por defecto com.latinolivechatroom.app
+// La app envía: { platform: 'android' | 'ios', productId, purchaseToken } (en iPhone, purchaseToken es la transacción firmada JWS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const cors = {
@@ -39,6 +44,40 @@ const googleAccessToken = async (sa: { client_email: string; private_key: string
   return data.access_token as string;
 };
 
+const b64urlDecode = (s: string) => {
+  const pad = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4);
+  return new TextDecoder().decode(Uint8Array.from(atob(pad), (c) => c.charCodeAt(0)));
+};
+/** Lee el contenido de un JWS (la firma la garantiza que lo pedimos directo a los servidores de Apple). */
+const jwsPayload = <T,>(jws: string): T => JSON.parse(b64urlDecode(jws.split('.')[1] ?? '')) as T;
+
+/** Token para la API del App Store (JWT ES256 firmado con la clave .p8). */
+const appleApiToken = async (issuer: string, keyId: string, p8: string, bundleId: string): Promise<string> => {
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' }));
+  const claim = b64url(JSON.stringify({ iss: issuer, iat: now, exp: now + 1200, aud: 'appstoreconnect-v1', bid: bundleId }));
+  const pem = p8.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(`${header}.${claim}`));
+  return `${header}.${claim}.${b64url(sig)}`;
+};
+
+type AppleTx = { transactionId: string; originalTransactionId?: string; productId: string; bundleId: string; appAccountToken?: string; revocationDate?: number; type?: string };
+
+/** Pide la transacción a Apple (producción y, si no existe, al entorno de pruebas). */
+const fetchAppleTransaction = async (txId: string, token: string): Promise<AppleTx | null> => {
+  for (const host of ['https://api.storekit.itunes.apple.com', 'https://api.storekit-sandbox.itunes.apple.com']) {
+    const res = await fetch(`${host}/inApps/v1/transactions/${encodeURIComponent(txId)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.ok) {
+      const data = (await res.json()) as { signedTransactionInfo?: string };
+      if (data.signedTransactionInfo) return jwsPayload<AppleTx>(data.signedTransactionInfo);
+    }
+    if (res.status !== 404) return null;
+  }
+  return null;
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
@@ -53,7 +92,38 @@ Deno.serve(async (req: Request) => {
     const token = String(body.purchaseToken ?? '');
     if (!productId || !token) return json({ error: 'missing_fields' }, 400);
 
-    if (body.platform !== 'android') return json({ error: 'ios_not_configured' }, 400);
+    if (body.platform === 'ios') {
+      const issuer = Deno.env.get('APPLE_IAP_ISSUER_ID');
+      const keyId = Deno.env.get('APPLE_IAP_KEY_ID');
+      const p8 = Deno.env.get('APPLE_IAP_PRIVATE_KEY');
+      if (!issuer || !keyId || !p8) return json({ error: 'not_configured' }, 503);
+      const bundleId = Deno.env.get('IOS_BUNDLE_ID') || 'com.latinolivechatroom.app';
+      let claimed: AppleTx;
+      try {
+        claimed = jwsPayload<AppleTx>(token);
+      } catch {
+        return json({ error: 'invalid_purchase' }, 400);
+      }
+      if (!claimed.transactionId) return json({ error: 'invalid_purchase' }, 400);
+      const apiToken = await appleApiToken(issuer, keyId, p8, bundleId);
+      // La verdad es lo que responde Apple, no lo que manda el teléfono.
+      const tx = await fetchAppleTransaction(String(claimed.transactionId), apiToken);
+      if (!tx) return json({ error: 'invalid_purchase' }, 400);
+      if (tx.bundleId !== bundleId || tx.productId !== productId) return json({ error: 'invalid_purchase' }, 400);
+      if (tx.revocationDate) return json({ error: 'not_purchased' }, 400);
+      if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== auth.user.id.toLowerCase()) return json({ error: 'wrong_account' }, 403);
+      const adminIos = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const { data: credited, error: creditError } = await adminIos.rpc('iap_credit', {
+        p_user: auth.user.id,
+        p_platform: 'ios',
+        p_product: productId,
+        p_token: `ios:${tx.transactionId}`,
+        p_order: tx.originalTransactionId ?? tx.transactionId,
+      });
+      if (creditError) return json({ error: creditError.message.includes('unknown_product') ? 'unknown_product' : 'credit_failed' }, 400);
+      return json({ ok: true, ...(credited as object) });
+    }
+    if (body.platform !== 'android') return json({ error: 'unsupported_platform' }, 400);
 
     const saRaw = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_JSON');
     if (!saRaw) return json({ error: 'not_configured' }, 503);

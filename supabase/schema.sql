@@ -3249,3 +3249,220 @@ revoke all on function public.close_stale_rooms() from public, anon, authenticat
 create extension if not exists pg_cron;
 select cron.schedule('close-stale-rooms', '* * * * *', 'select public.close_stale_rooms()')
  where not exists (select 1 from cron.job where jobname = 'close-stale-rooms');
+
+-- 29. Economía: la PRIMERA recarga de cada usuario da el doble de monedas.
+create or replace function public.iap_credit(p_user uuid, p_platform text, p_product text, p_token text, p_order text) returns json
+language plpgsql security definer set search_path = public as $$
+declare pr public.iap_products; total int; extra int := 0; inserted uuid; bal bigint; first boolean;
+begin
+  select * into pr from public.iap_products where product_id = p_product and active;
+  if not found then raise exception 'unknown_product'; end if;
+  perform pg_advisory_xact_lock(hashtext('iap:' || p_user::text));
+  first := not exists (select 1 from public.iap_purchases where user_id = p_user);
+  if first then extra := pr.coins; end if;
+  total := pr.coins + pr.bonus + extra;
+  insert into public.iap_purchases (user_id, platform, product_id, purchase_token, order_id, coins)
+  values (p_user, p_platform, p_product, p_token, p_order, total)
+  on conflict (purchase_token) do nothing returning id into inserted;
+  if inserted is null then
+    select coins into bal from public.wallets where user_id = p_user;
+    return json_build_object('credited', false, 'already', true, 'coins', 0, 'balance', bal);
+  end if;
+  update public.wallets set coins = coins + total, total_recharged = total_recharged + total, updated_at = now()
+   where user_id = p_user returning coins into bal;
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (p_user, 'recharge', total, 'coins', 'Recarga ' || pr.coins
+          || case when pr.bonus > 0 then ' + ' || pr.bonus || ' bonus' else '' end
+          || case when extra > 0 then ' + ' || extra || ' primera recarga x2' else '' end);
+  return json_build_object('credited', true, 'already', false, 'coins', total, 'balance', bal, 'first_bonus', extra);
+end $$;
+revoke all on function public.iap_credit(uuid, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.iap_credit(uuid, text, text, text, text) to service_role;
+
+-- ¿Ya hizo su primera recarga? (para mostrar la promo "x2" en la billetera)
+create or replace function public.has_recharged() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.iap_purchases where user_id = auth.uid());
+$$;
+revoke all on function public.has_recharged() from public, anon;
+grant execute on function public.has_recharged() to authenticated;
+
+-- 30. Cambio de diamantes por monedas en el servidor (90%; antes solo cambiaba en el teléfono).
+create or replace function public.exchange_diamonds(p_amount int) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid(); v_coins int; w public.wallets;
+begin
+  if v_user is null then raise exception 'not_authenticated'; end if;
+  if p_amount is null or p_amount < 10 or p_amount > 10000000 then raise exception 'invalid_amount'; end if;
+  v_coins := floor(p_amount * 0.9);
+  update public.wallets set diamonds = diamonds - p_amount, coins = coins + v_coins, updated_at = now()
+   where user_id = v_user and diamonds >= p_amount
+   returning * into w;
+  if not found then raise exception 'insufficient_diamonds'; end if;
+  insert into public.transactions (user_id, type, amount, currency, description)
+  values (v_user, 'exchange', v_coins, 'coins', 'Cambio de ' || p_amount || ' diamantes');
+  return json_build_object('coins', w.coins, 'diamonds', w.diamonds, 'got', v_coins);
+end $$;
+revoke all on function public.exchange_diamonds(int) from public, anon;
+grant execute on function public.exchange_diamonds(int) to authenticated;
+
+-- 31. Videollamadas de pago en los chats privados. Quien llama paga por minuto; quien recibe gana diamantes.
+create table if not exists public.video_call_settings (
+  id            boolean primary key default true check (id),
+  price_per_min int not null default 60 check (price_per_min between 0 and 100000),
+  callee_share  numeric not null default 0.5 check (callee_share between 0 and 1)
+);
+insert into public.video_call_settings (id) values (true) on conflict (id) do nothing;
+alter table public.video_call_settings enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename = 'video_call_settings' and policyname = 'video_call_settings_select') then
+    create policy "video_call_settings_select" on public.video_call_settings for select to authenticated using (true);
+  end if;
+end $$;
+revoke insert, update, delete on public.video_call_settings from anon, authenticated;
+
+create table if not exists public.video_calls (
+  id             uuid primary key default gen_random_uuid(),
+  caller_id      uuid not null references public.profiles (id) on delete cascade,
+  callee_id      uuid not null references public.profiles (id) on delete cascade,
+  status         text not null default 'ringing' check (status in ('ringing', 'active', 'declined', 'cancelled', 'missed', 'ended')),
+  price_per_min  int not null,
+  callee_share   numeric not null,
+  minutes_billed int not null default 0,
+  created_at     timestamptz not null default now(),
+  started_at     timestamptz,
+  ended_at       timestamptz
+);
+create index if not exists video_calls_callee_idx on public.video_calls (callee_id, created_at desc);
+create index if not exists video_calls_caller_idx on public.video_calls (caller_id, created_at desc);
+alter table public.video_calls enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename = 'video_calls' and policyname = 'video_calls_select_own') then
+    create policy "video_calls_select_own" on public.video_calls for select to authenticated using (auth.uid() in (caller_id, callee_id));
+  end if;
+end $$;
+revoke insert, update, delete on public.video_calls from anon, authenticated;
+do $$ begin alter publication supabase_realtime add table public.video_calls; exception when duplicate_object then null; when undefined_object then null; end $$;
+
+-- Cobra un minuto a quien llama y paga su parte en diamantes a quien recibe. false = sin saldo.
+create or replace function public._call_charge_minute(c public.video_calls) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare v_dia int;
+begin
+  if c.price_per_min > 0 then
+    update public.wallets set coins = coins - c.price_per_min, updated_at = now()
+     where user_id = c.caller_id and coins >= c.price_per_min;
+    if not found then return false; end if;
+    v_dia := floor(c.price_per_min * c.callee_share);
+    if v_dia > 0 then
+      update public.wallets set diamonds = diamonds + v_dia, updated_at = now() where user_id = c.callee_id;
+    end if;
+  end if;
+  update public.video_calls set minutes_billed = minutes_billed + 1 where id = c.id;
+  return true;
+end $$;
+revoke all on function public._call_charge_minute(public.video_calls) from public, anon, authenticated;
+
+create or replace function public.call_start(p_callee uuid) returns public.video_calls
+language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid(); s public.video_call_settings; c public.video_calls; v_coins bigint;
+begin
+  if v_user is null then raise exception 'not_authenticated'; end if;
+  if p_callee is null or p_callee = v_user then raise exception 'invalid_callee'; end if;
+  if not exists (select 1 from public.profiles where id = p_callee) then raise exception 'invalid_callee'; end if;
+  select * into s from public.video_call_settings where id;
+  select coins into v_coins from public.wallets where user_id = v_user;
+  if coalesce(v_coins, 0) < s.price_per_min then raise exception 'insufficient_coins'; end if;
+  -- Cuelga llamadas viejas que hayan quedado sonando.
+  update public.video_calls set status = 'cancelled', ended_at = now()
+   where caller_id = v_user and status = 'ringing';
+  if exists (select 1 from public.video_calls where status = 'active' and (caller_id = p_callee or callee_id = p_callee)) then
+    raise exception 'busy';
+  end if;
+  insert into public.video_calls (caller_id, callee_id, price_per_min, callee_share)
+  values (v_user, p_callee, s.price_per_min, s.callee_share) returning * into c;
+  return c;
+end $$;
+
+create or replace function public.call_answer(p_call uuid, p_accept boolean) returns public.video_calls
+language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid(); c public.video_calls;
+begin
+  select * into c from public.video_calls where id = p_call for update;
+  if not found or c.callee_id <> v_user then raise exception 'not_found'; end if;
+  if c.status <> 'ringing' then return c; end if;
+  if c.created_at < now() - interval '60 seconds' then
+    update public.video_calls set status = 'missed', ended_at = now() where id = p_call returning * into c;
+    return c;
+  end if;
+  if not p_accept then
+    update public.video_calls set status = 'declined', ended_at = now() where id = p_call returning * into c;
+    return c;
+  end if;
+  -- El primer minuto se cobra al contestar.
+  if not public._call_charge_minute(c) then
+    update public.video_calls set status = 'cancelled', ended_at = now() where id = p_call returning * into c;
+    return c;
+  end if;
+  update public.video_calls set status = 'active', started_at = now() where id = p_call returning * into c;
+  return c;
+end $$;
+
+-- Cada participante lo llama cada ~20 s: cobra el minuto siguiente cuando toca; sin saldo, la llamada termina.
+create or replace function public.call_tick(p_call uuid) returns public.video_calls
+language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid(); c public.video_calls;
+begin
+  select * into c from public.video_calls where id = p_call for update;
+  if not found or v_user not in (c.caller_id, c.callee_id) then raise exception 'not_found'; end if;
+  if c.status = 'ringing' and c.created_at < now() - interval '60 seconds' then
+    update public.video_calls set status = 'missed', ended_at = now() where id = p_call returning * into c;
+    return c;
+  end if;
+  if c.status <> 'active' then return c; end if;
+  if now() >= c.started_at + make_interval(mins => c.minutes_billed) - interval '10 seconds' then
+    if not public._call_charge_minute(c) then
+      update public.video_calls set status = 'ended', ended_at = now() where id = p_call returning * into c;
+      return c;
+    end if;
+    select * into c from public.video_calls where id = p_call;
+  end if;
+  return c;
+end $$;
+
+create or replace function public.call_end(p_call uuid) returns public.video_calls
+language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid(); c public.video_calls;
+begin
+  select * into c from public.video_calls where id = p_call for update;
+  if not found or v_user not in (c.caller_id, c.callee_id) then raise exception 'not_found'; end if;
+  if c.status = 'ringing' then
+    update public.video_calls set status = case when v_user = c.caller_id then 'cancelled' else 'declined' end, ended_at = now()
+     where id = p_call returning * into c;
+  elsif c.status = 'active' then
+    update public.video_calls set status = 'ended', ended_at = now() where id = p_call returning * into c;
+  end if;
+  return c;
+end $$;
+
+-- Limpieza cada minuto: llamadas sin contestar → perdidas; llamadas sin pagar el minuto → terminadas.
+create or replace function public.close_stale_calls() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.video_calls set status = 'missed', ended_at = now()
+   where status = 'ringing' and created_at < now() - interval '60 seconds';
+  update public.video_calls set status = 'ended', ended_at = now()
+   where status = 'active' and started_at + make_interval(mins => minutes_billed) < now() - interval '40 seconds';
+end $$;
+revoke all on function public.close_stale_calls() from public, anon, authenticated;
+select cron.schedule('close-stale-calls', '* * * * *', 'select public.close_stale_calls()')
+ where not exists (select 1 from cron.job where jobname = 'close-stale-calls');
+
+revoke all on function public.call_start(uuid) from public, anon;
+revoke all on function public.call_answer(uuid, boolean) from public, anon;
+revoke all on function public.call_tick(uuid) from public, anon;
+revoke all on function public.call_end(uuid) from public, anon;
+grant execute on function public.call_start(uuid) to authenticated;
+grant execute on function public.call_answer(uuid, boolean) to authenticated;
+grant execute on function public.call_tick(uuid) to authenticated;
+grant execute on function public.call_end(uuid) to authenticated;

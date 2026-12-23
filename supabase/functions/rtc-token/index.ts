@@ -25,6 +25,14 @@ Deno.serve(async (req: Request) => {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return new Response(JSON.stringify({ error: 'no autenticado' }), { status: 401 });
 
+  // Videollamadas privadas: solo entran las dos personas de la llamada, mientras suena o está activa.
+  if (channel.startsWith('call-')) {
+    const { data: call } = await supabase.from('video_calls').select('status').eq('id', channel.slice(5)).maybeSingle();
+    if (!call || (call.status !== 'ringing' && call.status !== 'active')) {
+      return new Response(JSON.stringify({ error: 'llamada no disponible' }), { status: 403 });
+    }
+  }
+
   // Comprueba que el usuario no está vetado de la sala.
   const { data: banned } = await supabase.from('room_bans').select('user_id').eq('room_id', channel).eq('user_id', auth.user.id).maybeSingle();
   if (banned) return new Response(JSON.stringify({ error: 'vetado' }), { status: 403 });

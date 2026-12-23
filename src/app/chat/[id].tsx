@@ -1,9 +1,11 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { EmptyState, Screen, showToast } from '@/components/ui';
+import { appAlert, EmptyState, Screen, showToast } from '@/components/ui';
+import { fetchCallPrice, startCall } from '@/services/callService';
+import { leaveMinimizedRoomFor } from '@/services/roomNavigation';
 import { useAsync } from '@/hooks/useAsync';
 import {
   fetchMessages,
@@ -56,8 +58,52 @@ export default function ChatScreen() {
     }
   };
 
+  const [calling, setCalling] = useState(false);
+  const videoCall = async () => {
+    if (calling || isBlocked) return;
+    setCalling(true);
+    try {
+      const price = await fetchCallPrice();
+      const ok = await new Promise<boolean>((resolve) =>
+        appAlert(
+          'Videollamada',
+          `Cuesta ${price} monedas por minuto. El primer minuto se cobra cuando ${peer.data?.displayName ?? 'la otra persona'} conteste.`,
+          [
+            { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Llamar', onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) },
+        ),
+      );
+      if (!ok || !(await leaveMinimizedRoomFor(null))) return;
+      const c = await startCall(peerId);
+      router.push({ pathname: '/call/[id]', params: { id: c.id, peer: peerId } });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'No se pudo llamar';
+      if (msg.includes('monedas')) {
+        appAlert('Sin monedas', msg, [
+          { text: 'Cerrar', style: 'cancel' },
+          { text: 'Recargar', onPress: () => router.push('/wallet') },
+        ]);
+      } else showToast(msg, 'error');
+    } finally {
+      setCalling(false);
+    }
+  };
+
   return (
-    <Screen back title={peer.data?.displayName ?? 'Chat'} edges={['top', 'bottom']}>
+    <Screen
+      back
+      title={peer.data?.displayName ?? 'Chat'}
+      edges={['top', 'bottom']}
+      right={
+        isBlocked ? undefined : (
+          <Pressable onPress={() => void videoCall()} hitSlop={10} accessibilityLabel="Videollamada" style={styles.callBtn}>
+            <Ionicons name="videocam" size={20} color={colors.gold} />
+          </Pressable>
+        )
+      }
+    >
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {isBlocked ? (
           <EmptyState icon="hand-left" title="Usuario bloqueado u oculto" subtitle="No puedes enviar ni recibir mensajes de este usuario." />
@@ -99,6 +145,7 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  callBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,200,60,0.14)', borderWidth: 1, borderColor: 'rgba(255,200,60,0.45)' },
   list: { padding: 16, gap: 8 },
   bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.lg },
   mine: { alignSelf: 'flex-end', backgroundColor: colors.gold, borderBottomRightRadius: 4 },

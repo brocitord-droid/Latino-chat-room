@@ -11,6 +11,7 @@ import { loadRemoteCatalog } from '@/services/remoteCatalog';
 import { installJsCrashHandler, reportPendingCrash } from '@/services/crashReporter';
 
 installJsCrashHandler();
+import { IncomingCallHost } from '@/components/call/IncomingCallHost';
 import { AppAlertHost, Button, ToastHost } from '@/components/ui';
 import * as Linking from 'expo-linking';
 
@@ -100,6 +101,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="room/[id]" options={{ animation: 'fade_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="moments/create" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
           </Stack>
         ) : (
           <View style={styles.boot}>
@@ -117,6 +119,7 @@ export default function RootLayout() {
         )}
         {ready && user ? <SuperChatBanner /> : null}
         {ready && user ? <MiniRoomBubble /> : null}
+        {ready && user ? <IncomingCallHost /> : null}
         <ToastHost />
         <AppAlertHost />
       </ThemeProvider>

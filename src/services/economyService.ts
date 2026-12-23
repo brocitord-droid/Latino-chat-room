@@ -1,3 +1,4 @@
+import { exchangeDiamonds as exchangeDiamondsLocal } from '@/store/appStore';
 import { meetsVip, RECHARGE_PACKAGES, STORE_ITEMS, VIP_PLANS } from '@/constants/catalog';
 import { seatThemeInfo } from '@/constants/seatImages';
 import {
@@ -91,6 +92,29 @@ export const purchaseCoins = async (pkg: RechargePackage): Promise<EconomyResult
 };
 
 export const rechargePackages = (): RechargePackage[] => RECHARGE_PACKAGES;
+
+/** ¿El usuario ya hizo su primera recarga? (la primera da monedas x2). */
+export const hasRecharged = async (): Promise<boolean> => {
+  if (!supabase) return appStore.getState().wallet.totalRecharged > 0;
+  const { data, error } = await supabase.rpc('has_recharged');
+  return error ? true : !!data;
+};
+
+/** Cambia diamantes por monedas (90%) en el servidor. */
+export const exchangeDiamondsServer = async (amount: number): Promise<{ ok: true; got: number } | { ok: false; error: string }> => {
+  if (!supabase) {
+    const before = appStore.getState().wallet.coins;
+    if (!exchangeDiamondsLocal(amount)) return { ok: false, error: 'Cantidad inválida o diamantes insuficientes' };
+    return { ok: true, got: appStore.getState().wallet.coins - before };
+  }
+  const { data, error } = await supabase.rpc('exchange_diamonds', { p_amount: amount });
+  if (error) {
+    const m = error.message;
+    return { ok: false, error: m.includes('insufficient') ? 'No tienes suficientes diamantes' : m.includes('invalid_amount') ? 'Mínimo 10 diamantes' : 'No se pudo hacer el cambio' };
+  }
+  await syncWalletFromServer();
+  return { ok: true, got: Number((data as { got?: number } | null)?.got ?? 0) };
+};
 
 export const purchaseVip = async (tier: VipTier): Promise<EconomyResult> => {
   const plan = VIP_PLANS.find((p) => p.tier === tier);

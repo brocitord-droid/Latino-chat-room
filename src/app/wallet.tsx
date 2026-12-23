@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Chip, GlassView, Screen, SectionTitle, TextField, showToast } from '@/components/ui';
-import { purchaseCoins, rechargePackages, syncWalletFromServer } from '@/services/economyService';
+import { exchangeDiamondsServer, hasRecharged, purchaseCoins, rechargePackages, syncWalletFromServer } from '@/services/economyService';
 import { initStore, restorePending, storePrice } from '@/services/iapService';
 import { supabase } from '@/services/supabase';
 import { WITHDRAW_METHODS, WITHDRAW_MIN, myWithdrawals, requestWithdrawal, usdForDiamonds, type WithdrawMethod } from '@/services/withdrawalService';
 import { useAsync } from '@/hooks/useAsync';
-import { exchangeDiamonds, useApp } from '@/store/appStore';
+import { useApp } from '@/store/appStore';
 import { colors, gradients, radius, typography } from '@/theme';
 import type { RechargePackage, TransactionType } from '@/types';
 import { timeAgo } from '@/utils';
@@ -32,6 +32,11 @@ export default function WalletScreen() {
   const [tab, setTab] = useState<'recharge' | 'history'>('recharge');
 
   const [, setPricesReady] = useState(0);
+  // Primera recarga: monedas x2 (lo decide el servidor).
+  const [firstBonus, setFirstBonus] = useState(false);
+  useEffect(() => {
+    void hasRecharged().then((r) => setFirstBonus(!r));
+  }, []);
   const [wdAmount, setWdAmount] = useState('');
   const [wdMethod, setWdMethod] = useState<WithdrawMethod>('paypal');
   const [wdAccount, setWdAccount] = useState('');
@@ -55,7 +60,10 @@ export default function WalletScreen() {
     setBuying(pkg.id);
     const result = await purchaseCoins(pkg);
     setBuying(null);
-    if (result.ok) showToast(`+${pkg.coins + pkg.bonus} monedas 🪙`, 'success');
+    if (result.ok) {
+      showToast(`+${pkg.coins + pkg.bonus + (firstBonus ? pkg.coins : 0)} monedas 🪙`, 'success');
+      setFirstBonus(false);
+    }
     else showToast(result.error, 'error');
   };
 
@@ -74,12 +82,19 @@ export default function WalletScreen() {
 
       {tab === 'recharge' ? (
         <>
+          {firstBonus ? (
+            <LinearGradient colors={['#F43F5E', '#D946EF', '#8B5CF6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.promo}>
+              <Text style={styles.promoTitle}>🎁 ¡Primera recarga x2!</Text>
+              <Text style={styles.promoSub}>Tu primera compra te da el doble de monedas.</Text>
+            </LinearGradient>
+          ) : null}
           <View style={styles.grid}>
             {rechargePackages().map((pkg) => (
               <Pressable key={pkg.id} onPress={() => void buy(pkg)} disabled={buying !== null} style={styles.pkgWrap}>
                 <GlassView padded variant={pkg.popular ? 'gold' : 'default'} style={styles.pkg}>
                   {pkg.popular ? <Text style={styles.popular}>POPULAR</Text> : null}
-                  <Text style={styles.pkgCoins}>🪙 {pkg.coins.toLocaleString()}</Text>
+                  <Text style={styles.pkgCoins}>🪙 {(firstBonus ? pkg.coins * 2 : pkg.coins).toLocaleString()}</Text>
+                  {firstBonus ? <Text style={styles.x2}>x2 primera recarga</Text> : null}
                   {pkg.bonus ? <Text style={styles.bonus}>+{pkg.bonus} bonus</Text> : <Text style={styles.bonus}> </Text>}
                   <Text style={styles.price}>{buying === pkg.id ? 'Procesando…' : storePrice(pkg.productId) ?? `US$ ${pkg.priceUsd.toFixed(2)}`}</Text>
                 </GlassView>
@@ -97,10 +112,12 @@ export default function WalletScreen() {
               variant="purple"
               onPress={() => {
                 const amount = Number(exchange);
-                if (exchangeDiamonds(amount)) {
-                  showToast(`Cambiaste ${amount} 💎 por ${Math.floor(amount * 0.9)} 🪙`, 'success');
-                  setExchange('');
-                } else showToast('Cantidad inválida o diamantes insuficientes', 'error');
+                void exchangeDiamondsServer(amount).then((r) => {
+                  if (r.ok) {
+                    showToast(`Cambiaste ${amount} 💎 por ${r.got} 🪙`, 'success');
+                    setExchange('');
+                  } else showToast(r.error, 'error');
+                });
               }}
             />
           </GlassView>
@@ -180,6 +197,10 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
+  promo: { borderRadius: 18, padding: 14, gap: 2, marginBottom: 12 },
+  promoTitle: { color: '#fff', fontWeight: '900', fontSize: 17 },
+  promoSub: { color: 'rgba(255,255,255,0.9)', fontSize: 13 },
+  x2: { color: '#F43F5E', fontWeight: '900', fontSize: 11 },
   balance: { padding: 20, borderRadius: radius.xl, gap: 4 },
   balanceLabel: { color: '#4A3200', fontWeight: '700' },
   balanceValue: { color: '#2A1A00', fontWeight: '900', fontSize: 32 },
