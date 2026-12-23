@@ -3212,3 +3212,40 @@ create or replace trigger rooms_close_cancel_pk_trg after update of is_closed on
 
 -- 27. Ruleta de castigo del PK personalizada por cada sala (null = la lista normal).
 alter table public.rooms add column if not exists pk_punishments jsonb;
+
+-- 28. Latido del anfitrión: cuenta de personas en la sala y cierre automático si el anfitrión
+--     cierra la app y no vuelve en 2 minutos.
+alter table public.rooms add column if not exists host_last_seen timestamptz;
+
+create or replace function public.room_heartbeat(p_room uuid, p_viewers int) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return; end if;
+  -- Anfitrión: latido + número de personas. Sala oficial: cualquiera de los presentes actualiza el número.
+  update public.rooms
+     set host_last_seen = case when host_id = auth.uid() then now() else host_last_seen end,
+         viewer_count = greatest(0, least(coalesce(p_viewers, 0), 100000))
+   where id = p_room and not is_closed and (host_id = auth.uid() or coalesce(is_house, false));
+end $$;
+revoke all on function public.room_heartbeat(uuid, int) from public, anon;
+grant execute on function public.room_heartbeat(uuid, int) to authenticated;
+
+-- Cierra las salas cuyo anfitrión lleva más de 2 minutos sin dar señal (no toca la sala oficial).
+create or replace function public.close_stale_rooms() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update public.rooms
+     set is_closed = true, viewer_count = 0
+   where not is_closed and not coalesce(is_house, false)
+     and (host_last_seen < now() - interval '2 minutes'
+          -- Salas de versiones viejas de la app (sin latido): se cierran tras 12 horas.
+          or (host_last_seen is null and created_at < now() - interval '12 hours'));
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.close_stale_rooms() from public, anon, authenticated;
+
+create extension if not exists pg_cron;
+select cron.schedule('close-stale-rooms', '* * * * *', 'select public.close_stale_rooms()')
+ where not exists (select 1 from cron.job where jobname = 'close-stale-rooms');

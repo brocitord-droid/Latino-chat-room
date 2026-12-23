@@ -20,6 +20,7 @@ import { GiftSheet } from '@/components/room/GiftSheet';
 import { pickImage } from '@/services/deviceService';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
 import { StickerSheet } from '@/components/room/StickerSheet';
+import { sendRoomHeartbeat } from '@/services/roomService';
 import { PunishmentEditorSheet } from '@/components/room/PunishmentEditorSheet';
 import { VerticalGuests } from '@/components/room/VerticalGuests';
 import { useGlobalChat } from '@/hooks/useGlobalChat';
@@ -163,6 +164,26 @@ function RoomScreen() {
       }),
     [roomId, navigation],
   );
+  // Latido del anfitrión cada 30 s: actualiza cuántas personas hay (lo que se ve en la lista de salas)
+  // y avisa que sigue conectado. Si cierra la app y no vuelve en 2 minutos, el servidor cierra la sala.
+  // En la sala oficial (sin anfitrión) cualquiera de los presentes actualiza el número de personas.
+  const hbRoomId = state.room && !state.room.isClosed && (state.room.isHouse || state.room.host.id === me?.id) ? state.room.id : null;
+  const memberCountRef = useRef(0);
+  memberCountRef.current = state.members.length;
+  useEffect(() => {
+    if (!hbRoomId) return undefined;
+    const beat = () => void sendRoomHeartbeat(hbRoomId, Math.max(1, memberCountRef.current));
+    beat();
+    const t = setInterval(beat, 30000);
+    return () => clearInterval(t);
+  }, [hbRoomId]);
+  // Cuando entra o sale alguien, el número se actualiza a los pocos segundos.
+  useEffect(() => {
+    if (!hbRoomId) return undefined;
+    const t = setTimeout(() => void sendRoomHeartbeat(hbRoomId, Math.max(1, memberCountRef.current)), 3000);
+    return () => clearTimeout(t);
+  }, [hbRoomId, state.members.length]);
+
   // El anfitrión entra a otra sala: su sala minimizada se cierra para todos.
   const closeRoomRef = useRef<() => Promise<void>>(async () => undefined);
   useEffect(

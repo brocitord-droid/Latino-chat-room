@@ -127,6 +127,8 @@ export default function GoLiveScreen() {
   const [cardKey, setCardKey] = useState('grid');
   const [camDesign, setCamDesign] = useState<CameraDesign>('grid');
   const [bgUri, setBgUri] = useState<string | null>(null);
+  // Portada: la foto de la sala en la lista de salas.
+  const [coverUri, setCoverUri] = useState<string | null>(null);
   const [isPrivate, setIsPrivate] = useState(false);
   const [code, setCode] = useState('');
 
@@ -178,12 +180,15 @@ export default function GoLiveScreen() {
         const r = await setRoomPassword(room.id, code);
         if (!r.ok) showToast(r.error ?? 'No se pudo poner la contraseña', 'error');
       }
-      if (bgUri) {
+      if (bgUri || coverUri) {
         try {
-          const url = await uploadImage('rooms', bgUri, profile.id);
-          await updateRoomConfig(room.id, { backgroundUrl: url });
+          const [bgUrl, coverUrl] = await Promise.all([
+            bgUri ? uploadImage('rooms', bgUri, profile.id) : Promise.resolve(null),
+            coverUri ? uploadImage('rooms', coverUri, profile.id) : Promise.resolve(null),
+          ]);
+          await updateRoomConfig(room.id, { ...(bgUrl ? { backgroundUrl: bgUrl } : {}), ...(coverUrl ? { coverUrl } : {}) });
         } catch {
-          showToast('No se pudo subir el fondo; puedes ponerlo dentro de la sala.', 'error');
+          showToast('No se pudo subir la foto; puedes cambiarla dentro de la sala.', 'error');
         }
       }
       trackMission('m-live', 1);
@@ -193,6 +198,11 @@ export default function GoLiveScreen() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const chooseCover = async () => {
+    const uri = await pickImage();
+    if (uri) setCoverUri(uri);
   };
 
   const chooseBg = async () => {
@@ -222,9 +232,9 @@ export default function GoLiveScreen() {
         {/* Cabecera igual a la de la sala, pero editable: toca la foto para poner el fondo y escribe el título. */}
         <View style={styles.header}>
           <View style={styles.hostPill}>
-            <Pressable onPress={chooseBg} onLongPress={() => setBgUri(null)} style={styles.cover} accessibilityRole="button" accessibilityLabel="Elegir fondo de la sala">
+            <Pressable onPress={chooseCover} onLongPress={() => setCoverUri(null)} style={styles.cover} accessibilityRole="button" accessibilityLabel="Elegir la foto de portada de la sala">
               <View style={styles.coverClip}>
-                {bgUri || host?.avatarUrl ? <Image source={{ uri: bgUri ?? host?.avatarUrl ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+                {coverUri || host?.avatarUrl ? <Image source={{ uri: coverUri ?? host?.avatarUrl ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
               </View>
               <View style={styles.camBadge}>
                 <Ionicons name="camera" size={10} color="#fff" />
@@ -262,6 +272,10 @@ export default function GoLiveScreen() {
           <Pressable onPress={() => setIsPrivate((v) => !v)} style={[styles.chip, isPrivate && styles.chipOn]} accessibilityRole="switch" accessibilityState={{ checked: isPrivate }}>
             <Ionicons name={isPrivate ? 'lock-closed' : 'lock-open'} size={13} color={isPrivate ? '#2A1A00' : '#fff'} />
             <Text style={[styles.chipText, isPrivate && { color: '#2A1A00' }]}>{isPrivate ? 'Privada' : 'Pública'}</Text>
+          </Pressable>
+          <Pressable onPress={chooseBg} onLongPress={() => setBgUri(null)} style={[styles.chip, bgUri && styles.chipOn]} accessibilityRole="button" accessibilityLabel="Elegir fondo de la sala (mantén presionado para quitarlo)">
+            <Ionicons name="image" size={13} color={bgUri ? '#2A1A00' : '#fff'} />
+            <Text style={[styles.chipText, bgUri && { color: '#2A1A00' }]}>{bgUri ? 'Fondo ✓' : 'Fondo'}</Text>
           </Pressable>
           {isPrivate ? (
             <TextInput

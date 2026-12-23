@@ -250,6 +250,7 @@ export const updateRoomConfig = async (
     game?: RoomGameState;
     seatTheme?: SeatThemeState;
     backgroundUrl?: string | null;
+    coverUrl?: string;
     allowPhotos?: boolean;
     pkPunishments?: string[] | null;
   },
@@ -267,6 +268,7 @@ export const updateRoomConfig = async (
       ...(patch.announcement !== undefined ? { announcement: patch.announcement } : {}),
       ...(patch.isPkActive !== undefined ? { is_pk_active: patch.isPkActive } : {}),
       ...(patch.backgroundUrl !== undefined ? { background_url: patch.backgroundUrl } : {}),
+      ...(patch.coverUrl ? { cover_url: patch.coverUrl } : {}),
       ...(patch.allowPhotos !== undefined ? { allow_photos: patch.allowPhotos } : {}),
       ...(patch.pkPunishments !== undefined ? { pk_punishments: patch.pkPunishments } : {}),
       ...(patch.seatTheme
@@ -344,6 +346,15 @@ export const fetchSeats = async (room: Room): Promise<Seat[]> => {
 
 /** Persiste un asiento (fuente de verdad para quien entra tarde a la sala). */
 /** Guarda si el micrófono y la cámara de un asiento están encendidos (lo ven la sala rival en el PK y quien entra después). */
+/** El anfitrión avisa que sigue en la sala y cuántas personas hay. */
+export const sendRoomHeartbeat = async (roomId: string, viewers: number): Promise<void> => {
+  if (!supabase) return;
+  await supabase.rpc('room_heartbeat', { p_room: roomId, p_viewers: viewers }).then(
+    () => undefined,
+    () => undefined,
+  );
+};
+
 export const persistSeatMedia = async (roomId: string, seatIndex: number, userId: string, micOn: boolean, cameraOn: boolean): Promise<void> => {
   if (!supabase) return;
   await supabase.from('room_seats').update({ mic_on: micOn, camera_on: cameraOn, updated_at: new Date().toISOString() }).eq('room_id', roomId).eq('seat_index', seatIndex).eq('user_id', userId);
