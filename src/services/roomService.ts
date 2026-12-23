@@ -74,7 +74,8 @@ const mapAccountHost = (row: RoomRow, hostId: string): PublicUser => ({
 const roomFromRow = (row: RoomRow, moderatorIds: string[] = [], bannedUserIds: string[] = []): Room => ({
   id: row.id,
   title: row.title,
-  coverUrl: resolveCover(row.cover_url),
+  // La foto del cuadro de la sala es la misma que su fondo (si tiene uno puesto).
+  coverUrl: row.background_url ? row.background_url : resolveCover(row.cover_url),
   mode: row.mode,
   host: mapHost(row),
   kind: row.kind ?? 'normal',
@@ -268,6 +269,8 @@ export const updateRoomConfig = async (
       ...(patch.announcement !== undefined ? { announcement: patch.announcement } : {}),
       ...(patch.isPkActive !== undefined ? { is_pk_active: patch.isPkActive } : {}),
       ...(patch.backgroundUrl !== undefined ? { background_url: patch.backgroundUrl } : {}),
+      // Fondo nuevo = portada nueva (quedan sincronizadas en la lista de salas).
+      ...(patch.backgroundUrl ? { cover_url: patch.backgroundUrl } : {}),
       ...(patch.coverUrl ? { cover_url: patch.coverUrl } : {}),
       ...(patch.allowPhotos !== undefined ? { allow_photos: patch.allowPhotos } : {}),
       ...(patch.pkPunishments !== undefined ? { pk_punishments: patch.pkPunishments } : {}),
