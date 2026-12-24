@@ -43,15 +43,17 @@ const toPublic = (p: ProfileLite | ProfileLite[] | null): PublicUser => {
 
 let mockMoments = [...MOCK_MOMENTS];
 
-export const fetchMoments = async (): Promise<Moment[]> => {
+export const fetchMoments = async (authorId?: string): Promise<Moment[]> => {
   const { hiddenIds, blockedIds } = appStore.getState();
   const visible = (m: Moment) => !hiddenIds.includes(m.author.id) && !blockedIds.includes(m.author.id);
-  if (!supabase) return mockMoments.filter(visible);
+  if (!supabase) return mockMoments.filter((m) => visible(m) && (!authorId || m.author.id === authorId));
 
   const { data: auth } = await supabase.auth.getUser();
-  const { data, error } = await supabase
+  let query = supabase
     .from('moments')
-    .select(`id, text, image_url, likes_count, created_at, author:profiles(${PROFILE_FIELDS}), moment_likes(user_id), moment_comments(id, text, created_at, author:profiles(${PROFILE_FIELDS}))`)
+    .select(`id, text, image_url, likes_count, created_at, author:profiles(${PROFILE_FIELDS}), moment_likes(user_id), moment_comments(id, text, created_at, author:profiles(${PROFILE_FIELDS}))`);
+  if (authorId) query = query.eq('author_id', authorId);
+  const { data, error } = await query
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) throw error;
@@ -468,4 +470,38 @@ export const fetchConnections = async (userId: string): Promise<{ followers: Pub
   ]);
   const map = (rows: unknown) => ((rows ?? []) as { user: ProfileLite | ProfileLite[] | null }[]).filter((r) => r.user).map((r) => toPublic(r.user));
   return { followers: map(a.data), following: map(b.data) };
+};
+
+// ======================== Estadísticas del perfil ========================
+
+export interface ProfileStats {
+  followers: number;
+  following: number;
+  likes: number;
+  visits: number;
+  xp: number;
+  level: number;
+  roomId: string | null;
+}
+
+export const fetchProfileStats = async (userId: string): Promise<ProfileStats | null> => {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('profile_stats', { p_user: userId });
+  if (error || !data) return null;
+  const d = data as { followers: number; following: number; likes: number; visits: number; xp: number; level: number; room_id: string | null };
+  return {
+    followers: Number(d.followers),
+    following: Number(d.following),
+    likes: Number(d.likes),
+    visits: Number(d.visits),
+    xp: Number(d.xp),
+    level: Number(d.level),
+    roomId: d.room_id,
+  };
+};
+
+/** Cuenta una visita al perfil de otra persona (una por día y visitante). */
+export const recordProfileVisit = async (ownerId: string): Promise<void> => {
+  if (!supabase) return;
+  await supabase.rpc('record_profile_visit', { p_owner: ownerId });
 };

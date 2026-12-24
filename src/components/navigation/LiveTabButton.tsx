@@ -1,114 +1,63 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 /**
- * Botón central para iniciar un LIVE: anillo de colores que gira, centro de cristal
- * rojo-magenta con cámara, brillo y etiqueta "LIVE" con punto rojo que late.
+ * Botón central para iniciar un LIVE: círculo morado-magenta con "+" blanco,
+ * aro de neón brillante y un halo suave que late.
  */
 export const LiveTabButton = ({ focused }: { focused?: boolean }) => {
-  const spin = useRef(new Animated.Value(0)).current;
   const beat = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const s = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: true }));
     const b = Animated.loop(
       Animated.sequence([
-        Animated.timing(beat, { toValue: 1, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(beat, { toValue: 0, duration: 650, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        Animated.timing(beat, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(beat, { toValue: 0, duration: 0, useNativeDriver: true }),
+        Animated.delay(500),
       ]),
     );
-    s.start();
     b.start();
-    return () => {
-      s.stop();
-      b.stop();
-    };
-  }, [spin, beat]);
+    return () => b.stop();
+  }, [beat]);
 
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const halo = beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] });
-  const haloOpacity = beat.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
-  const dot = beat.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] });
+  const scale = beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.28] });
+  const opacity = beat.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] });
 
   return (
     <View style={styles.wrap} pointerEvents="none">
-      {/* Halo que late. */}
-      <Animated.View style={[styles.halo, { opacity: haloOpacity, transform: [{ scale: halo }] }]} />
-
-      {/* Anillo de colores girando. */}
-      <View style={styles.ring}>
-        <Animated.View style={[styles.spinner, { transform: [{ rotate }] }]}>
-          <LinearGradient
-            colors={['#FFD86B', '#FF3D7F', '#A855F7', '#22D3EE', '#FFD86B']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
-
-        {/* Centro de cristal. */}
-        <LinearGradient colors={['#FF5A7A', '#E01E8C', '#7C1FD1']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={[styles.core, focused && styles.coreFocused]}>
-          <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.6 }} style={styles.shine} />
-          <Ionicons name="videocam" size={27} color="#fff" style={styles.icon} />
-          <Ionicons name="sparkles" size={11} color="#FFE7A0" style={styles.sparkle} />
+      <Animated.View style={[styles.halo, { opacity, transform: [{ scale }] }]} />
+      <View style={[styles.ring, focused && styles.ringFocused]}>
+        <LinearGradient colors={['#F0ABFC', '#C026D3', '#6B21A8']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.core}>
+          <LinearGradient colors={['rgba(255,255,255,0.45)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.6 }} style={styles.shine} />
+          <Ionicons name="add" size={36} color="#fff" style={styles.plus} />
         </LinearGradient>
       </View>
-
-      {/* Etiqueta LIVE. */}
-      <LinearGradient colors={['#FF4D4D', '#D90452']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.badge}>
-        <Animated.View style={[styles.dot, { opacity: dot }]} />
-        <Text style={styles.badgeText}>LIVE</Text>
-      </LinearGradient>
     </View>
   );
 };
 
-const SIZE = 64;
+const SIZE = 66;
 const styles = StyleSheet.create({
-  wrap: { width: 80, height: 84, marginTop: -26, alignItems: 'center' },
-  halo: { position: 'absolute', top: 0, width: SIZE, height: SIZE, borderRadius: SIZE / 2, backgroundColor: '#FF3D7F' },
+  wrap: { width: 80, height: 80, marginTop: -30, alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', width: SIZE, height: SIZE, borderRadius: SIZE / 2, backgroundColor: '#D946EF' },
   ring: {
     width: SIZE,
     height: SIZE,
     borderRadius: SIZE / 2,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#FF2E88',
-    shadowOpacity: 0.75,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 12,
+    padding: 5,
+    backgroundColor: 'rgba(46,16,101,0.9)',
+    borderWidth: 2.5,
+    borderColor: '#D946EF',
+    shadowColor: '#D946EF',
+    shadowOpacity: 0.9,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 14,
   },
-  spinner: { position: 'absolute', width: SIZE * 1.5, height: SIZE * 1.5 },
-  core: {
-    width: SIZE - 8,
-    height: SIZE - 8,
-    borderRadius: (SIZE - 8) / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.45)',
-  },
-  coreFocused: { borderColor: '#FFE7A0', borderWidth: 2 },
-  shine: { position: 'absolute', top: 0, left: 6, right: 6, height: '55%', borderTopLeftRadius: 40, borderTopRightRadius: 40 },
-  icon: { textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
-  sparkle: { position: 'absolute', top: 10, right: 12 },
-  badge: {
-    marginTop: -11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 2.5,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    elevation: 13,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' },
-  badgeText: { color: '#fff', fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  ringFocused: { borderColor: '#F5D0FE' },
+  core: { flex: 1, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  shine: { position: 'absolute', top: 0, left: 4, right: 4, height: '55%', borderTopLeftRadius: 40, borderTopRightRadius: 40 },
+  plus: { textShadowColor: 'rgba(0,0,0,0.3)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
 });

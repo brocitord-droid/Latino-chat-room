@@ -3466,3 +3466,38 @@ grant execute on function public.call_start(uuid) to authenticated;
 grant execute on function public.call_answer(uuid, boolean) to authenticated;
 grant execute on function public.call_tick(uuid) to authenticated;
 grant execute on function public.call_end(uuid) to authenticated;
+
+-- 32. Perfil: visitas y estadísticas (seguidores, me gusta, visitas, experiencia, sala abierta).
+create table if not exists public.profile_visits (
+  owner_id   uuid not null references public.profiles (id) on delete cascade,
+  visitor_id uuid not null references public.profiles (id) on delete cascade,
+  day        date not null default current_date,
+  primary key (owner_id, visitor_id, day)
+);
+alter table public.profile_visits enable row level security;
+revoke all on public.profile_visits from anon, authenticated;
+
+create or replace function public.record_profile_visit(p_owner uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or p_owner is null or p_owner = auth.uid() then return; end if;
+  insert into public.profile_visits (owner_id, visitor_id) values (p_owner, auth.uid()) on conflict do nothing;
+end $$;
+
+create or replace function public.profile_stats(p_user uuid) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'followers', coalesce(p.followers_count, 0),
+    'following', coalesce(p.following_count, 0),
+    'likes', (select coalesce(sum(likes_count), 0) from public.moments where author_id = p_user),
+    'visits', (select count(*) from public.profile_visits where owner_id = p_user),
+    'xp', coalesce(p.xp, 0),
+    'level', coalesce(p.level, 1),
+    'room_id', (select id from public.rooms where host_id = p_user and not is_closed order by created_at desc limit 1)
+  ) from public.profiles p where p.id = p_user
+$$;
+
+revoke all on function public.record_profile_visit(uuid) from public, anon;
+revoke all on function public.profile_stats(uuid) from public, anon;
+grant execute on function public.record_profile_visit(uuid) to authenticated;
+grant execute on function public.profile_stats(uuid) to authenticated;

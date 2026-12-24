@@ -3,14 +3,14 @@ import { ProfileHero } from '@/components/profile/ProfileCovers';
 import { fetchProfileExtras } from '@/services/authService';
 import { shownId } from '@/constants/profileId';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ReportModal } from '@/components/profile/ReportModal';
 import { Avatar, Button, CountryFlag, EmptyState, GlassView, LevelBadge, ListRow, Screen, VipBadge, showToast, IconButton } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { block, unblock } from '@/services/moderationService';
-import { fetchPublicUser, followUser, sendCoupleRequest } from '@/services/socialService';
+import { fetchPublicUser, followUser, recordProfileVisit, sendCoupleRequest } from '@/services/socialService';
 import { addNotification, toggleFollow, unhideUser, useApp } from '@/store/appStore';
 import { colors, typography } from '@/theme';
 import { HIDDEN_AVATAR } from '@/utils';
@@ -25,6 +25,9 @@ export default function UserProfileScreen() {
   const couple = useApp((s) => s.couple);
   const user = useAsync(() => fetchPublicUser(userId), [userId]);
   const extras = useAsync(() => fetchProfileExtras(userId), [userId]);
+  useEffect(() => {
+    void recordProfileVisit(userId).catch(() => undefined);
+  }, [userId]);
   const [reporting, setReporting] = useState(false);
 
   if (user.loading) return <Screen back title="Perfil"><View /></Screen>;
