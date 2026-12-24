@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
 
 type MciName = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -184,9 +184,14 @@ export const glyphFor = (emoji: string | undefined): [MciName, string] => {
  * Muestra el icono que corresponde a un emoji. Sirve dentro de un <Text> (se alinea con el texto)
  * o solo. El tamaño sale de `size` o, si no, del fontSize del estilo.
  */
+/** Estos dos se quedan como emoji (monedas y diamantes de la app). */
+const KEEP_EMOJI = new Set(['🪙', '💎']);
+
 export const Glyph = ({ e, size, color, style }: { e?: string; size?: number; color?: string; style?: StyleProp<TextStyle> }) => {
-  const [name, tint] = glyphFor(e);
   const flat = StyleSheet.flatten(style) ?? {};
   const s = size ?? (typeof flat.fontSize === 'number' ? flat.fontSize : 16);
+  const key = e?.replace(/[\u{FE0F}\u{200D}]/gu, '');
+  if (key && KEEP_EMOJI.has(key)) return <Text style={[style, { fontSize: s * 0.92 }]}>{key}</Text>;
+  const [name, tint] = glyphFor(e);
   return <MaterialCommunityIcons name={name} size={s} color={color ?? tint} style={style} />;
 };
