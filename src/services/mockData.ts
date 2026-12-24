@@ -39,7 +39,7 @@ export const createGuestProfile = (id: string): UserProfile => ({
   displayName: `Latino${id.slice(-4).toUpperCase()}`,
   handle: `@latino${id.slice(-4).toLowerCase()}`,
   avatarUrl: avatarFor(id),
-  bio: '¡Hola! Soy nuevo en LATINO CHAT ROOM ✨',
+  bio: '¡Hola! Soy nuevo en LATINO CHAT ROOM',
   country: 'MX',
   language: 'es',
   gender: 'other',
@@ -57,14 +57,14 @@ export const createGuestProfile = (id: string): UserProfile => ({
 });
 
 const TITLES: [string, RoomMode, string[]][] = [
-  ['🎤 Karaoke Latino', 'multi_audio', ['Karaoke', 'Música']],
-  ['💜 Charla y Amistad', 'multi_audio', ['Charla', 'Amistad']],
-  ['🔥 PK Night', 'vertical_live', ['PK', 'Fiesta']],
-  ['📸 Cámaras Abiertas', 'multi_camera', ['Charla']],
-  ['👑 Sala Real Dorada', 'multi_audio', ['Fiesta', 'Música']],
-  ['🎮 Gamers LATAM', 'multi_camera', ['Gaming']],
-  ['💃 Bachata en Vivo', 'vertical_live', ['Música']],
-  ['❤️ Buscando CP', 'multi_audio', ['Citas', 'Amistad']],
+  ['Karaoke Latino', 'multi_audio', ['Karaoke', 'Música']],
+  ['Charla y Amistad', 'multi_audio', ['Charla', 'Amistad']],
+  ['PK Night', 'vertical_live', ['PK', 'Fiesta']],
+  ['Cámaras Abiertas', 'multi_camera', ['Charla']],
+  ['Sala Real Dorada', 'multi_audio', ['Fiesta', 'Música']],
+  ['Gamers LATAM', 'multi_camera', ['Gaming']],
+  ['Bachata en Vivo', 'vertical_live', ['Música']],
+  ['Buscando CP', 'multi_audio', ['Citas', 'Amistad']],
 ];
 
 export const MOCK_ROOMS: Room[] = TITLES.map(([title, mode, tags], i) => {
@@ -82,7 +82,7 @@ export const MOCK_ROOMS: Room[] = TITLES.map(([title, mode, tags], i) => {
     isLocked: false,
     isPkActive: i === 2,
     createdAt: new Date(Date.now() - i * 3_600_000).toISOString(),
-    announcement: 'Bienvenidos 💛 Respeta a todos. Prohibido el spam y pedir dinero.',
+    announcement: 'Bienvenidos Respeta a todos. Prohibido el spam y pedir dinero.',
     seatCount,
     moderatorIds: [MOCK_USERS[(i + 1) % MOCK_USERS.length].id],
     bannedUserIds: [],
@@ -135,20 +135,20 @@ export const MOCK_MOMENTS: Moment[] = MOCK_USERS.slice(0, 8).map((author, i) => 
   id: `moment-${i + 1}`,
   author,
   text: [
-    '¡Qué noche tan increíble en la sala Karaoke Latino! 🎤✨',
-    'Buscando amigos para charlar por las noches 💜',
-    'Gracias a todos por los regalos en mi PK 🏆',
-    'Nuevo marco dorado desbloqueado 👑',
-    'Domingo de bachata, ¿quién se apunta? 💃',
-    'Mi familia subió a nivel 5 🎉',
-    'Atardecer desde mi ventana 🌅',
+    '¡Qué noche tan increíble en la sala Karaoke Latino!',
+    'Buscando amigos para charlar por las noches',
+    'Gracias a todos por los regalos en mi PK',
+    'Nuevo marco dorado desbloqueado',
+    'Domingo de bachata, ¿quién se apunta?',
+    'Mi familia subió a nivel 5',
+    'Atardecer desde mi ventana',
     'Hoy transmito a las 9 pm, ¡los espero!',
   ][i],
   imageUrl: i % 2 === 0 ? coverFor(`moment-${i}`) : null,
   likes: 12 + i * 9,
   likedByMe: false,
   comments: [
-    { id: `c-${i}-1`, author: MOCK_USERS[(i + 3) % MOCK_USERS.length], text: '¡Me encanta! 😍', createdAt: new Date(Date.now() - 600_000).toISOString() },
+    { id: `c-${i}-1`, author: MOCK_USERS[(i + 3) % MOCK_USERS.length], text: '¡Me encanta!', createdAt: new Date(Date.now() - 600_000).toISOString() },
   ],
   createdAt: new Date(Date.now() - i * 5_400_000).toISOString(),
 }));
@@ -156,14 +156,14 @@ export const MOCK_MOMENTS: Moment[] = MOCK_USERS.slice(0, 8).map((author, i) => 
 export const MOCK_CONVERSATIONS: Conversation[] = MOCK_USERS.slice(1, 7).map((peer, i) => ({
   id: `conv-${peer.id}`,
   peer,
-  lastMessage: ['¡Hola! ¿Cómo estás?', 'Gracias por el regalo 💖', '¿Vienes a mi sala?', 'Jajaja 😂', 'Buenas noches 🌙', '¿Hacemos PK mañana?'][i],
+  lastMessage: ['¡Hola! ¿Cómo estás?', 'Gracias por el regalo', '¿Vienes a mi sala?', 'Jajaja', 'Buenas noches', '¿Hacemos PK mañana?'][i],
   lastMessageAt: new Date(Date.now() - i * 1_800_000).toISOString(),
   unread: i % 3 === 0 ? 2 : 0,
 }));
 
 export const mockMessagesFor = (conversationId: string, peerId: string, meId: string): DirectMessage[] => [
-  { id: `${conversationId}-1`, conversationId, senderId: peerId, text: '¡Hola! Te vi en la sala de karaoke 🎤', createdAt: new Date(Date.now() - 3_600_000).toISOString() },
-  { id: `${conversationId}-2`, conversationId, senderId: meId, text: '¡Hola! Sí, estuvo genial 😄', createdAt: new Date(Date.now() - 3_500_000).toISOString() },
+  { id: `${conversationId}-1`, conversationId, senderId: peerId, text: '¡Hola! Te vi en la sala de karaoke', createdAt: new Date(Date.now() - 3_600_000).toISOString() },
+  { id: `${conversationId}-2`, conversationId, senderId: meId, text: '¡Hola! Sí, estuvo genial', createdAt: new Date(Date.now() - 3_500_000).toISOString() },
   { id: `${conversationId}-3`, conversationId, senderId: peerId, text: '¿Vienes esta noche?', createdAt: new Date(Date.now() - 3_400_000).toISOString() },
 ];
 
@@ -180,24 +180,24 @@ export const MOCK_AGENCIES: Agency[] = [
 ];
 
 export const MOCK_NOTIFICATIONS: AppNotification[] = [
-  { id: 'n1', kind: 'gift', title: 'Regalo recibido', body: 'Camila te envió 💎 Diamante x1', read: false, createdAt: new Date(Date.now() - 300_000).toISOString(), actor: MOCK_USERS[2] },
+  { id: 'n1', kind: 'gift', title: 'Regalo recibido', body: 'Camila te envió Diamante x1', read: false, createdAt: new Date(Date.now() - 300_000).toISOString(), actor: MOCK_USERS[2] },
   { id: 'n2', kind: 'follow', title: 'Nuevo seguidor', body: 'Mateo empezó a seguirte', read: false, createdAt: new Date(Date.now() - 3_600_000).toISOString(), actor: MOCK_USERS[3] },
   { id: 'n3', kind: 'like', title: 'Me gusta', body: 'A Lucía le gustó tu Momento', read: true, createdAt: new Date(Date.now() - 7_200_000).toISOString(), actor: MOCK_USERS[6] },
-  { id: 'n4', kind: 'system', title: 'Arcón diario', body: 'Tu arcón diario está listo para abrir 🎁', read: true, createdAt: new Date(Date.now() - 86_400_000).toISOString() },
-  { id: 'n5', kind: 'invite', title: 'Invitación a sala', body: 'Valentina te invitó a 🎤 Karaoke Latino', read: true, createdAt: new Date(Date.now() - 90_000_000).toISOString(), actor: MOCK_USERS[0], link: '/room/room-1' },
+  { id: 'n4', kind: 'system', title: 'Arcón diario', body: 'Tu arcón diario está listo para abrir', read: true, createdAt: new Date(Date.now() - 86_400_000).toISOString() },
+  { id: 'n5', kind: 'invite', title: 'Invitación a sala', body: 'Valentina te invitó a Karaoke Latino', read: true, createdAt: new Date(Date.now() - 90_000_000).toISOString(), actor: MOCK_USERS[0], link: '/room/room-1' },
 ];
 
 export const BOT_CHAT_LINES = [
-  '¡Hola a todos! 👋',
-  'Qué buena música 🎶',
+  '¡Hola a todos!',
+  'Qué buena música',
   '¿De dónde son?',
   'Saludos desde México 🇲🇽',
   'Saludos desde Colombia 🇨🇴',
-  'Jajaja 😂',
-  '¡Vamos con el PK! 🔥',
+  'Jajaja',
+  '¡Vamos con el PK!',
   'Hello everyone!',
   'Olá pessoal!',
-  'Me encanta esta sala 💜',
-  '¿Alguien quiere ser mi CP? 😅',
-  '¡Gracias por el regalo! 🙏',
+  'Me encanta esta sala',
+  '¿Alguien quiere ser mi CP?',
+  '¡Gracias por el regalo!',
 ];

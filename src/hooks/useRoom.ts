@@ -399,7 +399,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
           roomId: room.id,
           kind: 'image',
           user: me,
-          text: '📷 Foto',
+          text: 'Foto',
           imageUrl,
           language: 'es',
           createdAt: Date.now(),
@@ -418,7 +418,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
           roomId: room.id,
           kind: 'sticker',
           user: me,
-          text: '🏷️ Sticker',
+          text: 'Sticker',
           imageUrl: url,
           language: 'es',
           createdAt: Date.now(),
@@ -442,7 +442,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         }
         await broadcast({ type: 'room_style', backgroundUrl: url, by: me });
         void updateRoomConfig(room.id, { backgroundUrl: url });
-        return { ok: true, error: url ? 'Fondo de la sala actualizado 🖼️' : 'Fondo quitado' };
+        return { ok: true, error: url ? 'Fondo de la sala actualizado' : 'Fondo quitado' };
       },
 
       setAllowPhotos: async (allow: boolean) => {
@@ -966,7 +966,7 @@ const useRoomActions = ({ stateRef, meRef, broadcast, myRole, canConfigure, play
         const r = await joinTable(t.sessionId, t.entry, gameInfoOf(room.game.gameId!).name);
         if (!r.ok) return { ok: false, error: r.error };
         await broadcast({ type: 'game_join', sessionId: t.sessionId, user: me });
-        return { ok: true, error: t.entry ? `Te uniste: pagaste ${t.entry} 🪙 de entrada` : 'Te uniste a la mesa' };
+        return { ok: true, error: t.entry ? `Te uniste: pagaste ${t.entry} monedas de entrada` : 'Te uniste a la mesa' };
       },
 
       leaveGameTable: async () => {

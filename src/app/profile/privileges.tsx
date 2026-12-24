@@ -5,6 +5,7 @@ import { Button, GlassView, Screen } from '@/components/ui';
 import { VIP_PLANS, vipRank } from '@/constants/catalog';
 import { useApp } from '@/store/appStore';
 import { colors, typography } from '@/theme';
+import { Glyph } from '@/components/ui/Glyph';
 
 const LEVEL_PRIVILEGES = [
   { level: 1, perk: 'Chat en salas y Momentos' },
@@ -26,7 +27,7 @@ export default function PrivilegesScreen() {
         <Text style={typography.h3}>Por nivel (eres Lv.{user.level})</Text>
         {LEVEL_PRIVILEGES.map((p) => (
           <View key={p.level} style={styles.row}>
-            <Text style={[styles.icon, { color: user.level >= p.level ? colors.success : colors.textMuted }]}>{user.level >= p.level ? '✓' : '🔒'}</Text>
+            <Glyph e={user.level >= p.level ? '✅' : '🔒'} style={styles.icon} color={user.level >= p.level ? colors.success : colors.textMuted} />
             <Text style={[typography.body, user.level < p.level && { color: colors.textMuted }]}>
               Lv.{p.level} · {p.perk}
             </Text>
@@ -39,7 +40,7 @@ export default function PrivilegesScreen() {
         return (
           <GlassView key={plan.tier} padded variant={unlocked ? 'gold' : 'default'} style={{ gap: 6 }}>
             <Text style={[typography.h3, { color: plan.color }]}>
-              {unlocked ? '✓ ' : '🔒 '}
+              {unlocked ? '✓ ' : <><Glyph e="🔒" size={12} />{' '}</>}
               {plan.name}
             </Text>
             {plan.perks.map((perk) => (

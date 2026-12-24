@@ -10,6 +10,7 @@ import type { ChannelStatus } from '@/services/realtimeService';
 import { colors, radius } from '@/theme/dark';
 import type { ConnectionState, Room, SeatInvite, TopDonor } from '@/types';
 import { formatNumber } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
 // ======================== Cabecera de la sala ========================
 
@@ -106,7 +107,7 @@ export const EntranceBanner = ({ entrance, onDone }: { entrance: EntranceBannerD
         {entrance.imageUrl ? (
           <Image source={{ uri: entrance.imageUrl }} style={{ width: 54, height: 54 }} resizeMode="contain" />
         ) : (
-          <Text style={styles.entranceEmoji}>{entrance.emoji}</Text>
+          <Glyph e={entrance.emoji} style={styles.entranceEmoji} />
         )}
         <Image source={{ uri: entrance.user.avatarUrl }} style={styles.entranceAvatar} />
         <Text style={styles.entranceText} numberOfLines={1}>
@@ -124,7 +125,7 @@ export const InvitePrompt = ({ invite, onAccept, onDecline }: { invite: SeatInvi
   return (
     <GlassView padded variant="gold" style={styles.invite}>
       <Text style={styles.inviteText}>
-        🎤 {invite.from.displayName} te invita a subir al asiento {invite.seatIndex + 1}
+        <Glyph e="🎤" /> {invite.from.displayName} te invita a subir al asiento {invite.seatIndex + 1}
       </Text>
       <View style={styles.inviteRow}>
         <Button title="Ahora no" variant="ghost" small onPress={() => onDecline(invite)} />

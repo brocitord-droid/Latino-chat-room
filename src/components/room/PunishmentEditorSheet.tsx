@@ -34,7 +34,7 @@ export const PunishmentEditorSheet = ({
     const r = await onSave(list);
     setSaving(false);
     if (r.ok) {
-      showToast(list ? '🎡 Ruleta guardada' : 'Ruleta normal restablecida', 'success');
+      showToast(list ? 'Ruleta guardada' : 'Ruleta normal restablecida', 'success');
       onClose();
     } else showToast(r.error ?? 'No se pudo guardar', 'error');
   };
@@ -53,7 +53,7 @@ export const PunishmentEditorSheet = ({
             style={styles.input}
             value={t}
             onChangeText={(v) => setItems((prev) => prev.map((x, j) => (j === i ? v.slice(0, MAX_PUNISHMENT_CHARS) : x)))}
-            placeholder="Ej.: Canta una canción 🎤"
+            placeholder="Ej.: Canta una canción"
             placeholderTextColor={colors.textMuted}
             maxLength={MAX_PUNISHMENT_CHARS}
           />

@@ -29,7 +29,7 @@ export const REPORTS_ANNOUNCEMENT =
   'Reporta aquí lo que no funciona. Toca "Dejar un reporte": solo el equipo lo ve. Para denunciar a una persona usa su ficha.';
 
 export const REPORTS_WELCOME =
-  '👋 Bienvenido a Reportes y ayuda. Cuéntanos qué intentaste hacer, qué viste en la pantalla y a qué hora pasó. Así lo arreglamos más rápido 💛';
+  'Bienvenido a Reportes y ayuda. Cuéntanos qué intentaste hacer, qué viste en la pantalla y a qué hora pasó. Así lo arreglamos más rápido';
 
 /** Portada "Palacio" (se guarda como `house://palacio` en la base de datos). */
 export const PALACE_COVER_TOKEN = 'house://palacio';

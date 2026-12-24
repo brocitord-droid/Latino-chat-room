@@ -7,6 +7,7 @@ import { PK_DURATIONS } from '@/constants/catalog';
 import { invitePk, listPkRooms } from '@/services/pkService';
 import { colors, radius } from '@/theme/dark';
 import type { RoomSummary } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 /** El anfitrión elige una sala abierta y le envía la invitación de PK (el otro anfitrión acepta o rechaza). */
 export const PkInviteSheet = ({ visible, onClose, roomId, onSent, onCustomize }: { visible: boolean; onClose: () => void; roomId: string; onSent: () => void; onCustomize?: () => void }) => {
@@ -25,7 +26,7 @@ export const PkInviteSheet = ({ visible, onClose, roomId, onSent, onCustomize }:
     const err = await invitePk(roomId, r.id, duration);
     setBusy(null);
     if (err) return showToast(err, 'error');
-    showToast(`⚔️ Invitación enviada a ${r.title}. Esperando respuesta…`, 'success');
+    showToast(`Invitación enviada a ${r.title}. Esperando respuesta…`, 'success');
     onSent();
     onClose();
   };
@@ -40,7 +41,7 @@ export const PkInviteSheet = ({ visible, onClose, roomId, onSent, onCustomize }:
       </View>
       {onCustomize ? (
         <Pressable onPress={onCustomize} style={styles.custom} accessibilityRole="button">
-          <Text style={styles.customText}>🎡 Personalizar ruleta de castigo</Text>
+          <Text style={styles.customText}><Glyph e="🎡" /> Personalizar ruleta de castigo</Text>
         </Pressable>
       ) : null}
       {rooms === null ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 20 }} /> : null}
@@ -53,12 +54,12 @@ export const PkInviteSheet = ({ visible, onClose, roomId, onSent, onCustomize }:
               {r.title}
             </Text>
             <Text style={styles.sub} numberOfLines={1}>
-              {r.host.displayName} · 👥 {r.viewerCount}
-              {r.pkStreak ? ` · 🔥 ${r.pkStreak} seguidos` : ''}
+              {r.host.displayName} · <Glyph e="👥" /> {r.viewerCount}
+              {r.pkStreak ? ` · ${r.pkStreak} seguidos` : ''}
             </Text>
           </View>
           <Pressable disabled={busy !== null} onPress={() => void invite(r)} style={styles.btn} accessibilityRole="button" accessibilityLabel={`Retar a ${r.title}`}>
-            {busy === r.id ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.btnText}>⚔️ Retar</Text>}
+            {busy === r.id ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.btnText}><Glyph e="⚔" /> Retar</Text>}
           </Pressable>
         </View>
       ))}

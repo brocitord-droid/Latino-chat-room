@@ -6,10 +6,10 @@ export type VideoFilter = 'all' | 'live' | 'music';
 
 /** Transmisiones sugeridas fijas (se muestran al instante; el servidor actualiza miniatura e ID si cambió). */
 export const SUGGESTED_VIDEOS: VideoItem[] = [
-  { videoId: 'jfKfPfyJRdk', title: 'lofi hip hop radio 📚 beats to relax/study to', channel: 'Lofi Girl', thumbnail: 'https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg', durationText: 'EN VIVO', durationSec: 0, isLive: true },
-  { videoId: '4xDzrJKXOOY', title: 'synthwave radio 🌌 beats to chill/game to', channel: 'Lofi Girl', thumbnail: 'https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg', durationText: 'EN VIVO', durationSec: 0, isLive: true },
-  { videoId: '', title: 'Jazz cálido en vivo ☕', channel: 'Radio de jazz', thumbnail: '', durationText: 'EN VIVO', durationSec: 0, isLive: true },
-  { videoId: '', title: 'La Tierra desde la Estación Espacial 🌍', channel: 'NASA', thumbnail: '', durationText: 'EN VIVO', durationSec: 0, isLive: true },
+  { videoId: 'jfKfPfyJRdk', title: 'lofi hip hop radio beats to relax/study to', channel: 'Lofi Girl', thumbnail: 'https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg', durationText: 'EN VIVO', durationSec: 0, isLive: true },
+  { videoId: '4xDzrJKXOOY', title: 'synthwave radio beats to chill/game to', channel: 'Lofi Girl', thumbnail: 'https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg', durationText: 'EN VIVO', durationSec: 0, isLive: true },
+  { videoId: '', title: 'Jazz cálido en vivo', channel: 'Radio de jazz', thumbnail: '', durationText: 'EN VIVO', durationSec: 0, isLive: true },
+  { videoId: '', title: 'La Tierra desde la Estación Espacial', channel: 'NASA', thumbnail: '', durationText: 'EN VIVO', durationSec: 0, isLive: true },
 ];
 
 // ---------------- Demo (sin backend) ----------------

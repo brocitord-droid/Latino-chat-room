@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { supabase } from '@/services/supabase';
 import { colors, radius } from '@/theme';
+import { Glyph } from '@/components/ui/Glyph';
 
 /** Súper chat: aviso que el equipo manda desde el panel web a todas las salas. */
 export const SuperChatBanner = () => {
@@ -43,7 +44,7 @@ export const SuperChatBanner = () => {
         <View style={styles.row}>
           <Image source={require('../../assets/logo-256.webp')} style={styles.logo} />
           <View style={{ flex: 1, gap: 3 }}>
-            <Text style={styles.tag}>📢 SÚPER CHAT · EQUIPO OFICIAL</Text>
+            <Text style={styles.tag}><Glyph e="📢" /> SÚPER CHAT · EQUIPO OFICIAL</Text>
             <Text style={styles.text}>{msg}</Text>
           </View>
         </View>

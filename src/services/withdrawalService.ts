@@ -44,14 +44,14 @@ export const myWithdrawals = async (): Promise<WithdrawalRequest[]> => {
 
 export const requestWithdrawal = async (diamonds: number, method: WithdrawMethod, account: string): Promise<{ ok: true; usd: number } | { ok: false; error: string }> => {
   if (!supabase) return { ok: false, error: 'Los retiros solo funcionan con la cuenta conectada al servidor.' };
-  if (!Number.isInteger(diamonds) || diamonds < WITHDRAW_MIN) return { ok: false, error: `El mínimo es ${WITHDRAW_MIN.toLocaleString()} 💎.` };
+  if (!Number.isInteger(diamonds) || diamonds < WITHDRAW_MIN) return { ok: false, error: `El mínimo es ${WITHDRAW_MIN.toLocaleString()} diamantes.` };
   if (account.trim().length < 4) return { ok: false, error: 'Escribe tu cuenta para recibir el pago.' };
   const { data, error } = await supabase.rpc('request_withdrawal', { p_diamonds: diamonds, p_method: method, p_account: account.trim() });
   if (error) {
     const m = error.message;
     if (m.includes('insufficient_diamonds')) return { ok: false, error: 'No tienes suficientes diamantes.' };
     if (m.includes('pending_exists')) return { ok: false, error: 'Ya tienes un retiro pendiente. Espera a que el equipo lo revise.' };
-    if (m.includes('min_2000')) return { ok: false, error: `El mínimo es ${WITHDRAW_MIN.toLocaleString()} 💎.` };
+    if (m.includes('min_2000')) return { ok: false, error: `El mínimo es ${WITHDRAW_MIN.toLocaleString()} diamantes.` };
     return { ok: false, error: 'No se pudo enviar la solicitud.' };
   }
   return { ok: true, usd: Number((data as { usd: number }).usd) };

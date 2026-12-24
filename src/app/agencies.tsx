@@ -7,6 +7,7 @@ import { applyToAgency, fetchAgencies } from '@/services/socialService';
 import { useApp } from '@/store/appStore';
 import { colors, typography } from '@/theme';
 import type { Agency } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 export default function AgenciesScreen() {
   const profile = useApp((s) => s.user);
@@ -40,13 +41,13 @@ export default function AgenciesScreen() {
               Las agencias te ayudan a crecer, organizar PK y cobrar los diamantes que recibes como regalos.
             </Text>
             {application ? (
-              <Text style={styles.status}>Estado de tu solicitud: {application.status === 'pending' ? '⏳ Pendiente' : '✅ Aprobada'}</Text>
+              <Text style={styles.status}>Estado de tu solicitud: {application.status === 'pending' ? 'Pendiente' : 'Aprobada'}</Text>
             ) : null}
           </GlassView>
         }
         renderItem={({ item }) => (
           <GlassView padded style={styles.card}>
-            <Text style={styles.logo}>{item.logo}</Text>
+            <Glyph e={item.logo} style={styles.logo} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={typography.bodyBold}>{item.name}</Text>
               <Text style={typography.caption}>{item.description}</Text>

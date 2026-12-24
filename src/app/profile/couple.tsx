@@ -9,6 +9,7 @@ import { MOCK_USERS } from '@/services/mockData';
 import { isMockBackend } from '@/services/supabase';
 import { appStore, useApp } from '@/store/appStore';
 import { radius, typography } from '@/theme';
+import { Glyph } from '@/components/ui/Glyph';
 
 export default function CoupleScreen() {
   const user = useApp((s) => s.user);
@@ -20,7 +21,7 @@ export default function CoupleScreen() {
   const accept = () => {
     if (!pending) return;
     appStore.setState({ couple: { partner: pending, since: new Date().toISOString(), intimacy: 0, level: 1 }, pendingCoupleFrom: null });
-    showToast(`¡Ahora eres CP de ${pending.displayName}! 💞`, 'success');
+    showToast(`¡Ahora eres CP de ${pending.displayName}!`, 'success');
   };
 
   const simulateRequest = () => {
@@ -38,12 +39,12 @@ export default function CoupleScreen() {
       <LinearGradient colors={['#D946EF', '#8B5CF6', '#F5C542']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         <View style={styles.pair}>
           <Avatar uri={me.avatarUrl} size={72} frameId={me.frameId} />
-          <Text style={styles.heart}>💞</Text>
+          <Glyph e="💞" style={styles.heart} />
           {couple ? (
             <Avatar uri={couple.partner.avatarUrl} size={72} frameId={couple.partner.frameId} />
           ) : (
             <View style={styles.emptyPartner}>
-              <Text style={{ fontSize: 30 }}>❔</Text>
+              <Glyph e="❔" style={{ fontSize: 30 }} />
             </View>
           )}
         </View>
@@ -59,7 +60,7 @@ export default function CoupleScreen() {
 
       {pending ? (
         <GlassView padded variant="gold" style={{ gap: 10 }}>
-          <Text style={typography.bodyBold}>💌 {pending.displayName} quiere ser tu CP</Text>
+          <Text style={typography.bodyBold}><Glyph e="💌" /> {pending.displayName} quiere ser tu CP</Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button small variant="ghost" title="Rechazar" onPress={() => appStore.setState({ pendingCoupleFrom: null })} />
             <Button small title="Aceptar" onPress={accept} />

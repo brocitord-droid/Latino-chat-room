@@ -29,7 +29,7 @@ export const ScreenSharePanel = ({ state, meId, isHost, onApprove, onDeny, onSto
     return (
       <GlassView padded variant="gold" style={styles.request}>
         <Text style={styles.text}>
-          {isHost ? `🖥️ ${state.userName} quiere compartir su pantalla` : '⏳ Esperando permiso del anfitrión para compartir pantalla…'}
+          {isHost ? `${state.userName} quiere compartir su pantalla` : 'Esperando permiso del anfitrión para compartir pantalla…'}
         </Text>
         {isHost ? (
           <View style={styles.row}>

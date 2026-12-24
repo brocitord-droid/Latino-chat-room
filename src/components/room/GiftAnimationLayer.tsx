@@ -7,6 +7,7 @@ import { colors } from '@/theme/dark';
 import type { GiftAnimation, GiftEvent } from '@/types';
 
 import { GiftIcon } from './GiftIcon';
+import { Glyph } from '@/components/ui/Glyph';
 
 interface GiftAnimationLayerProps {
   queue: GiftEvent[];
@@ -382,7 +383,7 @@ const RisingEmoji = ({ x, size, delay, rise, emoji, from, to }: { x: number; siz
         },
       ]}
     >
-      {emoji}
+      <Glyph e={emoji} size={size} />
     </Animated.Text>
   );
 };
@@ -501,7 +502,7 @@ const Twinkle = ({ x, y, delay, size, char }: { x: number; y: number; delay: num
         { left: x, top: y, fontSize: size, color: colors.goldLight, opacity: t, transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1.2] }) }] },
       ]}
     >
-      {char}
+      <Glyph e={char} size={size} />
     </Animated.Text>
   );
 };

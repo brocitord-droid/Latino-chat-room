@@ -14,6 +14,7 @@ import { GiftCountPill } from '@/components/room/GiftCounter';
 import { colors } from '@/theme/dark';
 import { HIDDEN_AVATAR } from '@/utils';
 import type { Seat, SeatThemeState } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 interface SeatGridProps {
   seats: Seat[];
@@ -213,7 +214,7 @@ const SeatItem = ({ seat, volume, size, isHost, isModerator, theme, shape = 'cir
       </View>
       {!user && shape === 'heart' ? null : (
         <Text style={[styles.name, isHost && { color: colors.gold }]} numberOfLines={1}>
-          {user ? (hidden ? 'Usuario oculto' : `${isModerator ? '🛡️' : ''}${user.displayName}`) : `${seat.index + 1}`}
+          {user ? (hidden ? 'Usuario oculto' : <>{isModerator ? <><Glyph e="🛡" size={11} /> </> : null}{user.displayName}</>) : `${seat.index + 1}`}
         </Text>
       )}
     </PressableScale>
@@ -251,7 +252,7 @@ const ReactionFloat = ({ emoji }: { emoji: string }) => {
         },
       ]}
     >
-      {emoji}
+      <Glyph e={emoji} size={20} />
     </Animated.Text>
   );
 };
@@ -276,7 +277,7 @@ const FlyingEmoji = ({ from, to, emoji }: { from: Point; to: Point; emoji: strin
         },
       ]}
     >
-      {emoji}
+      <Glyph e={emoji} size={28} />
     </Animated.Text>
   );
 };

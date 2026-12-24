@@ -11,3 +11,4 @@ export * from './GlassIcon';
 export * from './ConfirmDialog';
 export * from './IconMenu';
 export * from './AppAlert';
+export * from './Glyph';

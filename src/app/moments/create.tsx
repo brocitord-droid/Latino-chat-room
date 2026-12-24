@@ -21,7 +21,7 @@ export default function CreateMomentScreen() {
     setLoading(true);
     try {
       await publishMoment({ author: toPublicUser(profile), text: text.trim(), localImageUri: image });
-      showToast('¡Momento publicado! ✨', 'success');
+      showToast('¡Momento publicado!', 'success');
       router.back();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'No se pudo publicar', 'error');

@@ -11,6 +11,7 @@ import { RgbGlow } from './RgbGlow';
 import { useApp } from '@/store/appStore';
 import { colors } from '@/theme/dark';
 import type { RoomVideo } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 interface NativeWebViewHandle {
   injectJavaScript: (script: string) => void;
@@ -335,7 +336,7 @@ export const RoomVideoPlayer = ({ roomId, video, canControl }: { roomId: string;
               ) : null}
               <View style={styles.bottomRow}>
                 <Text style={styles.time}>{live ? '' : `${formatClock(shownT)} / ${duration ? formatClock(duration) : '--:--'}`}</Text>
-                {!canControl ? <Text style={styles.syncNote}>🔗 Sincronizado</Text> : null}
+                {!canControl ? <Text style={styles.syncNote}><Glyph e="🔗" /> Sincronizado</Text> : null}
                 <View style={{ flex: 1 }} />
                 {live ? <Ctl icon="radio" label="Al día" text="Al día" onPress={() => { poke(); cmd({ t: 'live' }); }} /> : null}
                 <Ctl icon="remove" label="Bajar volumen" onPress={() => { poke(); setVolume((v) => Math.max(0, Math.round((v - 0.2) * 10) / 10)); }} />

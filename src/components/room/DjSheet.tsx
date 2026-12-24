@@ -27,7 +27,7 @@ export const DjSheet = ({ visible, onClose, dj, me, djUser, onBecomeDj, onLeaveD
   const progress = track ? Math.min(1, dj.positionSec / track.durationSec) : 0;
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="🎧 DJ de la sala">
+    <Sheet visible={visible} onClose={onClose} title="DJ de la sala">
       <View style={styles.now}>
         <Text style={styles.label}>{djUser ? `DJ: ${djUser.displayName}` : 'Nadie está pinchando'}</Text>
         <Text style={styles.title} numberOfLines={1}>

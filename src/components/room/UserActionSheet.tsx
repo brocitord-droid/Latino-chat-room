@@ -144,8 +144,8 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
           {[
             ['Seguidores', c?.followers],
             ['Siguiendo', c?.following],
-            ['Recibido 💎', c?.received],
-            ['Enviado 🪙', c?.sent],
+            ['Recibido', c?.received],
+            ['Enviado', c?.sent],
           ].map(([label, value]) => (
             <View key={String(label)} style={styles.stat}>
               <Text style={styles.statNum}>{value == null ? '—' : formatNumber(Number(value))}</Text>
@@ -184,7 +184,7 @@ export const UserActionSheet = ({ visible, onClose, user, seat, seats, meId, myR
             <Text style={styles.sectionTitle}>Interacción entre asientos</Text>
             <View style={styles.chips}>
               {SEAT_INTERACTIONS.map((i) => (
-                <Chip key={i.emoji} label={`${i.emoji} ${i.label}`} onPress={run(() => actions.interact(seat.index, i.emoji))} />
+                <Chip key={i.emoji} glyph={i.emoji} label={i.label} onPress={run(() => actions.interact(seat.index, i.emoji))} />
               ))}
             </View>
           </View>

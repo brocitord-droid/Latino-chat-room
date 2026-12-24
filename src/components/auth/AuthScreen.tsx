@@ -43,7 +43,7 @@ export const AuthScreen = () => {
     try {
       const r = await fn();
       if (!r.ok) setNotice({ text: r.error, info: r.info });
-      else if ('profile' in r) showToast(`¡Bienvenido, ${r.profile.displayName}! 💛`, 'success');
+      else if ('profile' in r) showToast(`¡Bienvenido, ${r.profile.displayName}!`, 'success');
       return r;
     } catch {
       setNotice({ text: 'Algo salió mal. Inténtalo otra vez.' });

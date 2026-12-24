@@ -104,7 +104,7 @@ export default function UserProfileScreen() {
                     void sendCoupleRequest(u.id)
                       .then(() => {
                         addNotification({ kind: 'couple', title: 'Solicitud de CP enviada', body: `Esperando respuesta de ${u.displayName}` });
-                        showToast('Solicitud de CP enviada 💞', 'success');
+                        showToast('Solicitud de CP enviada', 'success');
                       })
                       .catch((e) => showToast(String(e), 'error'))
             }

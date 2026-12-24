@@ -11,6 +11,7 @@ import type { SeatLayout, SeatShape } from '@/constants/seatLayouts';
 import { emptySeat } from '@/services/roomService';
 import { colors } from '@/theme/dark';
 import type { PublicUser, RoomMode, Seat } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 const noop = () => undefined;
 
@@ -96,11 +97,11 @@ export const RoomPreview = ({
         <View style={styles.chat}>
           <View style={[styles.bubble, { backgroundColor: 'rgba(120,60,200,0.5)' }]}>
             <Text style={styles.bubbleText} numberOfLines={2}>
-              📢 {announcement || 'Bienvenidos'}
+              <Glyph e="📢" /> {announcement || 'Bienvenidos'}
             </Text>
           </View>
           <View style={[styles.bubble, { backgroundColor: 'rgba(245,197,66,0.2)' }]}>
-            <Text style={[styles.bubbleText, { color: colors.goldLight }]}>👋 {host?.displayName ?? 'Tú'} entró a la sala</Text>
+            <Text style={[styles.bubbleText, { color: colors.goldLight }]}><Glyph e="👋" /> {host?.displayName ?? 'Tú'} entró a la sala</Text>
           </View>
         </View>
         {/* Barra de controles */}

@@ -14,6 +14,7 @@ import { useApp } from '@/store/appStore';
 import { colors, radius, typography } from '@/theme';
 import { formatNumber } from '@/utils';
 import type { Gender } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 export default function EditProfileScreen() {
   const user = useApp((s) => s.user);
@@ -58,7 +59,7 @@ export default function EditProfileScreen() {
     setIdBusy(false);
     if (!r.ok) return showToast(r.error, 'error');
     setNewId('');
-    showToast(r.cost > 0 ? `¡Listo! Tu nuevo ID es ${idClean} (−${formatNumber(r.cost)} 🪙)` : `¡Listo! Tu nuevo ID es ${idClean}`, 'success');
+    showToast(r.cost > 0 ? `¡Listo! Tu nuevo ID es ${idClean} (−${formatNumber(r.cost)} monedas)` : `¡Listo! Tu nuevo ID es ${idClean}`, 'success');
   };
   const confirmBuy = () => {
     if (!isValidDisplayId(idClean)) return showToast('El ID debe tener de 4 a 10 letras o números, sin espacios.', 'error');
@@ -186,18 +187,18 @@ export default function EditProfileScreen() {
           ].map(([l, p]) => (
             <View key={String(l)} style={styles.price}>
               <Text style={styles.priceLabel}>{l}</Text>
-              <Text style={styles.priceValue}>🪙 {formatNumber(Number(p))}</Text>
+              <Text style={styles.priceValue}><Glyph e="🪙" /> {formatNumber(Number(p))}</Text>
             </View>
           ))}
         </View>
         <Button
-          title={isValidDisplayId(idClean) ? (idPrice > 0 ? `Cambiar ID · 🪙 ${formatNumber(idPrice)}` : 'Cambiar ID · Gratis') : 'Cambiar ID'}
+          title={isValidDisplayId(idClean) ? (idPrice > 0 ? `Cambiar ID · ${formatNumber(idPrice)} monedas` : 'Cambiar ID · Gratis') : 'Cambiar ID'}
           disabled={!isValidDisplayId(idClean) || (idPrice > coins)}
           loading={idBusy}
           onPress={confirmBuy}
         />
         <Text style={typography.tiny}>
-          {isTeamFree ? 'Como parte del equipo, cambiar tu ID es gratis.' : `Tienes 🪙 ${formatNumber(coins)}. El cobro se hace al confirmar y no se devuelve.`}
+          {isTeamFree ? 'Como parte del equipo, cambiar tu ID es gratis.' : `Tienes ${formatNumber(coins)} monedas. El cobro se hace al confirmar y no se devuelve.`}
         </Text>
       </GlassView>
     </Screen>

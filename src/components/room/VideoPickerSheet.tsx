@@ -127,7 +127,7 @@ export const VideoPickerSheet = ({
     const err = await setRoomVideo(roomId, chosen, seats, roomSeatCount, meId);
     setBusyId(null);
     if (err) return showToast(err, 'error');
-    showToast('🎬 Video puesto para toda la sala', 'success');
+    showToast('Video puesto para toda la sala', 'success');
     onClose();
   };
 

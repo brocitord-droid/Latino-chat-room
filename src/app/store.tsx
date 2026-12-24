@@ -10,6 +10,7 @@ import { useApp } from '@/store/appStore';
 import { colors, typography } from '@/theme';
 import type { StoreItem } from '@/types';
 import { cameraFrameImage, isCameraFrameRef } from '@/constants/cameraFrames';
+import { Glyph } from '@/components/ui/Glyph';
 
 export default function StoreScreen() {
   const coins = useApp((s) => s.wallet.coins);
@@ -62,15 +63,15 @@ export default function StoreScreen() {
                 <Image source={{ uri: item.imageUrl }} style={{ width: 56, height: 56 }} contentFit="contain" />
               ) : item.color ? (
                 <View style={{ backgroundColor: item.color, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <Text style={{ color: '#fff', fontWeight: '800' }}>¡Hola! 💬</Text>
+                  <Text style={{ color: '#fff', fontWeight: '800' }}>¡Hola! <Glyph e="💬" /></Text>
                 </View>
               ) : (
-                <Text style={styles.emoji}>{item.emoji}</Text>
+                <Glyph e={item.emoji} style={styles.emoji} />
               )}
               <Text style={typography.bodyBold} numberOfLines={1}>
                 {item.name}
               </Text>
-              <Text style={styles.price}>{owned(item) ? '✓ Comprado' : `🪙 ${item.priceCoins.toLocaleString()}`}</Text>
+              <Text style={styles.price}>{owned(item) ? '✓ Comprado' : `${item.priceCoins.toLocaleString()} monedas`}</Text>
               <Text style={typography.tiny}>{item.durationDays} días</Text>
             </GlassView>
           </Pressable>

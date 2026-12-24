@@ -10,6 +10,7 @@ import { useApp } from '@/store/appStore';
 import { colors, radius, typography } from '@/theme';
 import type { VipTier } from '@/types';
 import { showToast } from '@/components/ui';
+import { Glyph } from '@/components/ui/Glyph';
 
 export default function VipScreen() {
   const current = useApp((s) => s.user?.vipTier ?? 'none');
@@ -29,7 +30,7 @@ export default function VipScreen() {
           setLoading(true);
           const result = await purchaseVip(selected);
           setLoading(false);
-          if (result.ok) showToast(`¡Ahora eres ${plan.name}! 👑`, 'success');
+          if (result.ok) showToast(`¡Ahora eres ${plan.name}!`, 'success');
           else showToast(result.error, 'error');
         },
       },
@@ -49,7 +50,7 @@ export default function VipScreen() {
         end={{ x: 1, y: 1 }}
         style={styles.hero}
       >
-        <Text style={styles.heroEmoji}>{isSvip ? '💎' : '👑'}</Text>
+        <Glyph e={isSvip ? '💎' : '👑'} style={styles.heroEmoji} />
         <Text style={[styles.heroTitle, isSvip && { color: '#2A1A00' }]}>{plan.name}</Text>
         <Text style={[styles.heroSub, isSvip && { color: '#4A3200' }]}>
           {plan.priceCoins.toLocaleString()} monedas · {plan.durationDays} días
@@ -60,7 +61,7 @@ export default function VipScreen() {
         <Text style={typography.h3}>Beneficios</Text>
         {plan.perks.map((perk) => (
           <View key={perk} style={styles.perk}>
-            <Text style={{ color: plan.color }}>✦</Text>
+            <Glyph e="✦" style={{ color: plan.color }} />
             <Text style={typography.body}>{perk}</Text>
           </View>
         ))}

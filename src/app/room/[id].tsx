@@ -59,6 +59,7 @@ import { useRtcState } from '@/hooks/useRtcState';
 import { TEXTURES } from '@/constants/textures';
 import { colors, radius, ForceDarkPalette } from '@/theme/dark';
 import type { ChatMessage, PkState, PublicUser, RoomRole, Seat } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 type SheetName =
   | 'gift'
@@ -349,7 +350,7 @@ function RoomScreen() {
       return;
     }
     void actions.takeSeat(seat.index).then((ok) =>
-      ok ? showToast(`Te subiste al asiento ${seat.index + 1} 🎙️`, 'success') : showToast('No se pudo tomar el asiento (¿permiso de micrófono?)', 'error'),
+      ok ? showToast(`Te subiste al asiento ${seat.index + 1}`, 'success') : showToast('No se pudo tomar el asiento (¿permiso de micrófono?)', 'error'),
     );
   };
   // Mantener presionado: moderadores bloquean o invitan en asientos vacíos.
@@ -508,8 +509,8 @@ function RoomScreen() {
               onExit={() => setViewSession(null)}
               onResult={(winnerId) =>
                 void actions.finishGameTable(winnerId).then((paid) => {
-                  if (winnerId === me.id) showToast(paid ? `¡Ganaste ${paid.toLocaleString()} 🪙! 🏆` : '¡Ganaste! 🏆', 'success');
-                  else if (winnerId === null && paid) showToast(`Empate: te devolvimos ${paid.toLocaleString()} 🪙`, 'info');
+                  if (winnerId === me.id) showToast(paid ? `¡Ganaste ${paid.toLocaleString()} monedas!` : '¡Ganaste!', 'success');
+                  else if (winnerId === null && paid) showToast(`Empate: te devolvimos ${paid.toLocaleString()} monedas`, 'info');
                 })
               }
               sendMp={(e) => void actions.sendGameMp(e)}
@@ -524,7 +525,7 @@ function RoomScreen() {
             <View style={styles.chatTabs}>
               {(['room', 'global'] as const).map((t) => (
                 <Pressable key={t} onPress={() => setChatTab(t)} style={[styles.chatTab, chatTab === t && styles.chatTabOn]} accessibilityRole="tab" accessibilityState={{ selected: chatTab === t }}>
-                  <Text style={[styles.chatTabText, chatTab === t && styles.chatTabTextOn]}>{t === 'room' ? 'Sala' : '🌐 Global'}</Text>
+                  <Text style={[styles.chatTabText, chatTab === t && styles.chatTabTextOn]}>{t === 'room' ? 'Sala' : <><Glyph e="🌐" size={13} /> Global</>}</Text>
                   {t === 'global' && globalChat.unread > 0 && chatTab !== 'global' ? <View style={styles.chatDot} /> : null}
                 </Pressable>
               ))}
@@ -552,7 +553,7 @@ function RoomScreen() {
             <View style={styles.diceBar}>
               <Image source={require('../../../assets/logo-256.webp')} style={styles.funLogo} />
               <Text style={styles.diceBarText} numberOfLines={2}>
-                {diceMode ? 'Dados 🎲 · toca un asiento o Tirar' : mySeat ? 'Ruleta 000–999 🎰' : 'Ruleta 000–999 · súbete a un asiento'}
+                {diceMode ? 'Dados · toca un asiento o Tirar' : mySeat ? 'Ruleta 000–999' : 'Ruleta 000–999 · súbete a un asiento'}
               </Text>
               <PressableScale
                 onPress={() => void (diceMode ? actions.rollDice(mySeat?.index ?? 0) : actions.spinRoulette()).then(toast)}
@@ -751,7 +752,7 @@ function RoomScreen() {
             subtitle: m === 'dice' ? '2 dados 3D desde los asientos' : 'Número al azar del 000 al 999',
             onPress: () => {
               if (!canModerate) {
-                showToast(funMode === m ? (m === 'dice' ? 'Toca un asiento o Tirar 🎲' : 'Súbete a un asiento y toca Girar 🎰') : 'Solo el anfitrión puede activarlo', 'info');
+                showToast(funMode === m ? (m === 'dice' ? 'Toca un asiento o Tirar' : 'Súbete a un asiento y toca Girar') : 'Solo el anfitrión puede activarlo', 'info');
                 return;
               }
               void actions.setFunMode(funMode === m ? 'none' : m).then(toast);
@@ -786,7 +787,7 @@ function RoomScreen() {
             onPress: () => {
               const next = (beautyLevel + 1) % 4;
               updateSettings({ beautyLevel: next });
-              showToast(next ? `Filtro de belleza: ${['', 'bajo', 'medio', 'alto'][next]} ✨` : 'Filtro de belleza apagado', 'info');
+              showToast(next ? `Filtro de belleza: ${['', 'bajo', 'medio', 'alto'][next]}` : 'Filtro de belleza apagado', 'info');
             },
           },
           {
@@ -905,7 +906,7 @@ function RoomScreen() {
         visible={sheet === 'seatTheme'}
         onClose={() => setSheet(null)}
         appliedId={room.seatTheme.id}
-        onApply={(id) => void actions.applySeatTheme(id).then((r) => toast(r.ok ? { ok: true, error: 'Tema de asientos aplicado 🎨' } : r))}
+        onApply={(id) => void actions.applySeatTheme(id).then((r) => toast(r.ok ? { ok: true, error: 'Tema de asientos aplicado' } : r))}
       />
       <GamePickerSheet
         key={`${activeGame.gameId}-${activeGame.openedAt}`}

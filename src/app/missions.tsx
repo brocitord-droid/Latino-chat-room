@@ -5,6 +5,7 @@ import { Button, GlassView, Screen, SectionTitle, showToast } from '@/components
 import { canClaimDailyChest, claimDailyChest } from '@/services/economyService';
 import { claimMission, useApp } from '@/store/appStore';
 import { colors, gradients, radius, typography } from '@/theme';
+import { Glyph } from '@/components/ui/Glyph';
 
 export default function MissionsScreen() {
   const missions = useApp((s) => s.missions);
@@ -14,7 +15,7 @@ export default function MissionsScreen() {
   return (
     <Screen back title="Misiones" scroll>
       <LinearGradient colors={gradients.royal} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.chest}>
-        <Text style={styles.chestTitle}>🎁 Arcón diario</Text>
+        <Text style={styles.chestTitle}><Glyph e="🎁" /> Arcón diario</Text>
         <Text style={styles.chestSub}>Entra cada día para aumentar tu racha. ¡El día 7 da el premio mayor!</Text>
         <View style={styles.days}>
           {chest.rewards.map((reward, i) => {
@@ -23,7 +24,7 @@ export default function MissionsScreen() {
             return (
               <View key={i} style={[styles.day, claimed && styles.dayClaimed, isNext && styles.dayNext]}>
                 <Text style={styles.dayLabel}>Día {i + 1}</Text>
-                <Text style={styles.dayEmoji}>{i === 6 ? '💰' : claimed ? '✅' : '🪙'}</Text>
+                <Glyph e={i === 6 ? '💰' : claimed ? '✅' : '🪙'} style={styles.dayEmoji} />
                 <Text style={styles.dayReward}>{reward}</Text>
               </View>
             );
@@ -34,7 +35,7 @@ export default function MissionsScreen() {
           disabled={!ready}
           onPress={() => {
             const reward = claimDailyChest();
-            if (reward) showToast(`+${reward} monedas 🪙`, 'success');
+            if (reward) showToast(`+${reward} monedas`, 'success');
           }}
         />
       </LinearGradient>
@@ -55,7 +56,7 @@ export default function MissionsScreen() {
                       <View style={[styles.fill, { width: `${(m.progress / m.target) * 100}%` }]} />
                     </View>
                     <Text style={typography.tiny}>
-                      {m.progress}/{m.target} · 🪙 {m.reward}
+                      {m.progress}/{m.target} · <Glyph e="🪙" /> {m.reward}
                     </Text>
                   </View>
                   <Button
@@ -65,7 +66,7 @@ export default function MissionsScreen() {
                     disabled={!done || m.claimed}
                     onPress={() => {
                       const reward = claimMission(m.id);
-                      if (reward) showToast(`+${reward} monedas 🪙`, 'success');
+                      if (reward) showToast(`+${reward} monedas`, 'success');
                     }}
                   />
                 </GlassView>

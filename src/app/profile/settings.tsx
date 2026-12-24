@@ -33,7 +33,8 @@ export default function SettingsScreen() {
           {(['dark', 'light'] as const).map((m) => (
             <Chip
               key={m}
-              label={m === 'dark' ? '🌙 Modo oscuro' : '☀️ Modo claro'}
+              glyph={m === 'dark' ? '🌙' : '☀'}
+              label={m === 'dark' ? 'Modo oscuro' : 'Modo claro'}
               active={THEME_MODE === m}
               onPress={() => {
                 if (THEME_MODE === m) return;
@@ -138,7 +139,7 @@ export default function SettingsScreen() {
             void (async () => {
               try {
                 await Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]);
-                showToast('Caché eliminada 🧹', 'success');
+                showToast('Caché eliminada', 'success');
               } catch {
                 showToast('No se pudo eliminar la caché', 'error');
               }

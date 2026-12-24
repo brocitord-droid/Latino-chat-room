@@ -50,7 +50,7 @@ export default function NotificationsScreen() {
                 onPress={async () => {
                   const status = await requestPermission('notifications');
                   updateSettings({ notificationsEnabled: status === 'granted' });
-                  if (status === 'granted') void notifyLocal('LATINO CHAT ROOM', '¡Notificaciones activadas! 🔔');
+                  if (status === 'granted') void notifyLocal('LATINO CHAT ROOM', '¡Notificaciones activadas!');
                 }}
               />
             </GlassView>

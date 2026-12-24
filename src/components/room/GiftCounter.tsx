@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { formatNumber } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
 /** Totales de regalos por usuario. null = el contador está apagado en esta sala. */
 export const GiftCounterContext = createContext<Record<string, number> | null>(null);
@@ -13,7 +14,7 @@ export const GiftCountPill = ({ userId, style }: { userId: string; style?: Style
   return (
     <View pointerEvents="none" style={[styles.pill, style]}>
       <Text style={styles.text} numberOfLines={1}>
-        💗 {formatNumber(totals[userId] ?? 0)}
+        <Glyph e="💗" /> {formatNumber(totals[userId] ?? 0)}
       </Text>
     </View>
   );

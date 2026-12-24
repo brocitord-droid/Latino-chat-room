@@ -11,6 +11,7 @@ import { colors, radius } from '@/theme/dark';
 import type { GameId } from '@/types';
 
 import { GameWebView, type GameWebViewHandle } from './GameWebView';
+import { Glyph } from '@/components/ui/Glyph';
 
 interface GamePanelProps {
   roomId: string;
@@ -68,7 +69,7 @@ export const GamePanel = ({ roomId, gameId, entries, minimized, closedByHost, on
     if (!closedByHost || handlingHostClose.current) return;
     handlingHostClose.current = true;
     void bridge.refundOpenEntry().then((refund) => {
-      showToast(refund > 0 ? `El anfitrión cerró o cambió el juego. Te devolvimos ${refund} 🪙` : 'El anfitrión cerró o cambió el juego', 'info');
+      showToast(refund > 0 ? `El anfitrión cerró o cambió el juego. Te devolvimos ${refund} monedas` : 'El anfitrión cerró o cambió el juego', 'info');
       exitRef.current();
     });
   }, [closedByHost, bridge]);
@@ -85,7 +86,7 @@ export const GamePanel = ({ roomId, gameId, entries, minimized, closedByHost, on
     <View style={[styles.wrap, minimized && styles.hidden]} pointerEvents={minimized ? 'none' : 'auto'}>
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={1}>
-          {info.emoji} {info.name}
+          <Glyph e={info.emoji} size={16} /> {info.name}
         </Text>
         <CoinAmount amount={coins.toLocaleString()} size={12} />
         <Pressable onPress={onMinimize} hitSlop={8} style={styles.iconBtn} accessibilityLabel="Minimizar juego">

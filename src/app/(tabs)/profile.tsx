@@ -16,6 +16,7 @@ import { colors, spacing } from '@/theme';
 import { usePalette } from '@/theme/palette';
 import type { Moment } from '@/types';
 import { formatNumber, timeAgo } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
 type Tab = 'moments' | 'achievements' | 'menu';
 const XP_PER_LEVEL = 1000;
@@ -61,7 +62,7 @@ export default function ProfileScreen() {
     await Clipboard.setStringAsync(String(id));
     showToast('ID copiado', 'success');
   };
-  const share = () => void Share.share({ message: `¡Sígueme en Latino Chat Room! 💜 ${user.displayName} · ID ${id}` });
+  const share = () => void Share.share({ message: `¡Sígueme en Latino Chat Room! ${user.displayName} · ID ${id}` });
   const openMyRoom = () => {
     if (stats?.roomId) void enterRoom(stats.roomId);
     else router.push('/live');
@@ -107,7 +108,7 @@ export default function ProfileScreen() {
         <View style={styles.headInfo}>
           <View style={styles.nameRow}>
             <Text style={[styles.name, { color: pal.text }]} numberOfLines={1}>{user.displayName}</Text>
-            {isVip ? <Text style={styles.crown}>👑</Text> : null}
+            {isVip ? <Glyph e="👑" style={styles.crown} /> : null}
             {user.officialBadge || user.teamRole ? <Ionicons name="checkmark-circle" size={20} color="#EC4899" /> : null}
           </View>
           <View style={styles.idRow}>
@@ -132,12 +133,12 @@ export default function ProfileScreen() {
           <LevelBadge level={level} />
           {user.officialBadge ? (
             <View style={styles.pillBadge}>
-              <Text style={styles.pillText}>{user.officialBadge === 'oficial' ? '✅ Oficial' : user.officialBadge === 'agencia' ? `🏢 ${user.agencyName ?? 'Agencia'}` : '🎧 CS'}</Text>
+              <Text style={styles.pillText}><Glyph e={user.officialBadge === 'oficial' ? '✅' : user.officialBadge === 'agencia' ? '🏢' : '🎧'} size={12} /> {user.officialBadge === 'oficial' ? 'Oficial' : user.officialBadge === 'agencia' ? user.agencyName ?? 'Agencia' : 'CS'}</Text>
             </View>
           ) : null}
           {user.supportBadge ? (
             <View style={styles.pillBadge}>
-              <Text style={styles.pillText}>🎧 Atención al cliente</Text>
+              <Text style={styles.pillText}><Glyph e="🎧" /> Atención al cliente</Text>
             </View>
           ) : null}
           {badges.map((b) => (
@@ -160,7 +161,7 @@ export default function ProfileScreen() {
       {/* Nivel y experiencia. */}
       <Pressable onPress={() => router.push('/profile/privileges')}>
         <LinearGradient colors={['rgba(217,70,239,0.16)', 'rgba(91,33,182,0.12)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.levelCard}>
-          <Text style={styles.levelCrown}>👑</Text>
+          <Glyph e="👑" style={styles.levelCrown} />
           <View style={{ flex: 1, gap: 8 }}>
             <View style={styles.levelTop}>
               <Text style={[styles.levelTitle, { color: pal.text }]}>Nivel {level}</Text>
@@ -179,7 +180,7 @@ export default function ProfileScreen() {
       {/* Diamantes y monedas. */}
       <View style={[styles.walletCard, { borderColor: 'rgba(96,165,250,0.35)' }]}>
         <Pressable style={styles.walletHalf} onPress={() => router.push('/wallet')} accessibilityLabel="Diamantes">
-          <Text style={styles.walletIcon}>💎</Text>
+          <Glyph e="💎" style={styles.walletIcon} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.walletValue, { color: pal.text }]} numberOfLines={1} adjustsFontSizeToFit>{wallet.diamonds.toLocaleString()}</Text>
             <Text style={[styles.walletLabel, { color: pal.textSecondary }]}>Diamantes</Text>
@@ -188,7 +189,7 @@ export default function ProfileScreen() {
         </Pressable>
         <View style={[styles.walletSep, { backgroundColor: pal.glassBorder }]} />
         <Pressable style={styles.walletHalf} onPress={() => router.push('/wallet')} accessibilityLabel="Monedas">
-          <Text style={styles.walletIcon}>🪙</Text>
+          <Glyph e="🪙" style={styles.walletIcon} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.walletValue, { color: pal.text }]} numberOfLines={1} adjustsFontSizeToFit>{wallet.coins.toLocaleString()}</Text>
             <Text style={[styles.walletLabel, { color: pal.textSecondary }]}>Monedas</Text>
@@ -248,7 +249,7 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
           {moments.length === 0 ? (
-            <Text style={[styles.empty, { color: pal.textMuted }]}>Todavía no has publicado nada. ¡Comparte tu primer momento! ✨</Text>
+            <Text style={[styles.empty, { color: pal.textMuted }]}>Todavía no has publicado nada. ¡Comparte tu primer momento! <Glyph e="✨" /></Text>
           ) : (
             moments.map((m) => <MomentCard key={m.id} moment={m} />)
           )}
@@ -280,7 +281,7 @@ export default function ProfileScreen() {
         <>
           <Pressable onPress={() => router.push('/vip')}>
             <LinearGradient colors={['#7C3AED', '#C026D3']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.vip}>
-              <Text style={styles.vipText}>👑 {isVip ? `Eres ${user.vipTier.toUpperCase()}` : 'Hazte VIP / SVIP'}</Text>
+              <Text style={styles.vipText}><Glyph e="👑" /> {isVip ? `Eres ${user.vipTier.toUpperCase()}` : 'Hazte VIP / SVIP'}</Text>
               <Text style={styles.vipSub}>{vipExpiresAt ? `Vence ${new Date(vipExpiresAt).toLocaleDateString()}` : 'Marcos, entradas y regalos exclusivos'}</Text>
             </LinearGradient>
           </Pressable>
@@ -329,17 +330,17 @@ const MomentCard = ({ moment }: { moment: Moment }) => {
         <Avatar uri={moment.author.avatarUrl} size={42} frameId={moment.author.frameId} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.postName, { color: pal.text }]} numberOfLines={1}>
-            {moment.author.displayName} {moment.author.vipTier !== 'none' ? '👑' : ''}
+            {moment.author.displayName} {moment.author.vipTier !== 'none' ? <Glyph e="👑" size={15} /> : null}
           </Text>
-          <Text style={[styles.postTime, { color: pal.textMuted }]}>{timeAgo(moment.createdAt)} · 🌐</Text>
+          <Text style={[styles.postTime, { color: pal.textMuted }]}>{timeAgo(moment.createdAt)} · <Glyph e="🌐" /></Text>
         </View>
       </View>
       {moment.text ? <Text style={[styles.postText, { color: pal.text }]}>{moment.text}</Text> : null}
       {moment.imageUrl ? <Image source={{ uri: moment.imageUrl }} style={styles.postImage} contentFit="cover" transition={200} /> : null}
       <View style={styles.postActions}>
-        <Text style={[styles.postAction, { color: pal.textSecondary }]}>{moment.likedByMe ? '❤️' : '🤍'} {moment.likes}</Text>
-        <Text style={[styles.postAction, { color: pal.textSecondary }]}>💬 {moment.comments.length}</Text>
-        <Pressable onPress={() => void Share.share({ message: moment.text || 'Mira mi momento en Latino Chat Room 💜' })} hitSlop={6}>
+        <Text style={[styles.postAction, { color: pal.textSecondary }]}><Glyph e={moment.likedByMe ? '❤' : '🤍'} size={15} /> {moment.likes}</Text>
+        <Text style={[styles.postAction, { color: pal.textSecondary }]}><Glyph e="💬" /> {moment.comments.length}</Text>
+        <Pressable onPress={() => void Share.share({ message: moment.text || 'Mira mi momento en Latino Chat Room' })} hitSlop={6}>
           <Text style={[styles.postAction, { color: pal.textSecondary }]}>↗ Compartir</Text>
         </Pressable>
       </View>

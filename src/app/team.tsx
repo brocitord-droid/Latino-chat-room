@@ -22,6 +22,7 @@ import {
 import { useApp } from '@/store/appStore';
 import { colors, radius } from '@/theme';
 import { timeAgo } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
 type Tab = 'reportes' | 'denuncias';
 
@@ -124,7 +125,7 @@ export default function TeamPanelScreen() {
                     <Text style={styles.time}>{timeAgo(item.createdAt)}</Text>
                   </View>
                   <Text style={styles.desc}>{item.description}</Text>
-                  {item.reference ? <Text style={styles.ref}>📎 {item.reference}</Text> : null}
+                  {item.reference ? <Text style={styles.ref}><Glyph e="📎" /> {item.reference}</Text> : null}
                   <View style={styles.cardFoot}>
                     <Avatar uri={item.author.avatarUrl} size={22} />
                     <Text style={styles.author} numberOfLines={1}>
@@ -155,7 +156,7 @@ export default function TeamPanelScreen() {
               <FadeIn index={index}>
                 <View style={[styles.card, open && styles.cardPending]}>
                   <View style={styles.cardHead}>
-                    <Text style={styles.cat}>🚩 {reason?.label}</Text>
+                    <Text style={styles.cat}><Glyph e="🚩" /> {reason?.label}</Text>
                     <Text style={styles.time}>{timeAgo(item.createdAt)}</Text>
                   </View>
                   <PressableScale style={styles.person} onPress={() => router.push(`/user/${item.reported.id}`)}>
@@ -181,7 +182,7 @@ export default function TeamPanelScreen() {
                       </PressableScale>
                     </>
                   ) : (
-                    <Text style={styles.reviewed}>{item.status === 'actioned' ? '⛔ Suspendido' : '✓ Descartada'}</Text>
+                    <Text style={styles.reviewed}>{item.status === 'actioned' ? 'Suspendido' : '✓ Descartada'}</Text>
                   )}
                 </View>
               </FadeIn>

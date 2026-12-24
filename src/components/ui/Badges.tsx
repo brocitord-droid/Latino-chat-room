@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { VIP_PLANS } from '@/constants/catalog';
 import { colors, gradients } from '@/theme';
 import type { VipTier } from '@/types';
+import { Glyph } from './Glyph';
 
 export const LevelBadge = ({ level }: { level: number }) => (
   <LinearGradient
@@ -22,7 +23,7 @@ export const VipBadge = ({ tier }: { tier: VipTier }) => {
   const isSvip = tier.startsWith('svip');
   return (
     <View style={[styles.badge, { backgroundColor: isSvip ? colors.gold : colors.purple }]}>
-      <Text style={[styles.text, { color: isSvip ? '#2A1A00' : '#fff' }]}>{isSvip ? '💎' : '✦'} {plan?.name ?? tier.toUpperCase()}</Text>
+      <Text style={[styles.text, { color: isSvip ? '#2A1A00' : '#fff' }]}><Glyph e={isSvip ? '💎' : '👑'} size={11} color={isSvip ? '#2A1A00' : '#fff'} /> {plan?.name ?? tier.toUpperCase()}</Text>
     </View>
   );
 };

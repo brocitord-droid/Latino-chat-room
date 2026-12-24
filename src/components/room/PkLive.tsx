@@ -52,7 +52,7 @@ export const PkVoiceControls = ({ match, side, onChanged }: { match: PkMatch; si
         onPress={() =>
           match.voice === 'on' || match.voice === mine
             ? void run(pkVoice(match.id, 'stop'), 'Voz con el rival cortada')
-            : void run(pkVoice(match.id, 'request'), '🎙️ Solicitud de voz enviada')
+            : void run(pkVoice(match.id, 'request'), 'Solicitud de voz enviada')
         }
         style={[styles.btn, match.voice === 'on' && styles.on]}
         accessibilityRole="button"
@@ -61,7 +61,7 @@ export const PkVoiceControls = ({ match, side, onChanged }: { match: PkMatch; si
         <Ionicons name={voiceIcon} size={16} color="#fff" />
       </Pressable>
       <Pressable
-        onPress={() => void run(pkMute(match.id, !muted), muted ? '🔊 Vuelves a oír al rival' : '🔇 Rival silenciado en tu sala')}
+        onPress={() => void run(pkMute(match.id, !muted), muted ? 'Vuelves a oír al rival' : 'Rival silenciado en tu sala')}
         style={[styles.btn, muted && styles.muted]}
         accessibilityRole="button"
         accessibilityLabel={muted ? 'Volver a oír al rival' : 'Silenciar al rival en mi sala'}

@@ -25,6 +25,7 @@ import { useApp } from '@/store/appStore';
 import { colors, radius, typography } from '@/theme';
 import type { Family } from '@/types';
 import { formatNumber } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
 const BADGES = ['🦁', '🐺', '🦅', '🐉', '🦄', '🌶️', '🔥', '💜'];
 
@@ -47,11 +48,11 @@ const FamilyPhoto = ({ family, uri, size = 56 }: { family?: Pick<Family, 'photoU
       {source ? (
         <Image source={{ uri: source }} style={{ width: size, height: size }} />
       ) : (
-        <Text style={{ fontSize: size * 0.52 }}>{family?.badge ?? '👨‍👩‍👧'}</Text>
+        <Glyph e={family?.badge ?? '👥'} size={size * 0.52} />
       )}
       {source && family?.badge ? (
         <View style={styles.photoBadge}>
-          <Text style={{ fontSize: size * 0.24 }}>{family.badge}</Text>
+          <Glyph e={family.badge} size={size * 0.24} />
         </View>
       ) : null}
     </View>
@@ -123,7 +124,7 @@ export default function FamiliesScreen() {
       }
       setCreating(false);
       resetCreate();
-      showToast(`¡Familia "${result.family.name}" creada! 🎉`, 'success');
+      showToast(`¡Familia "${result.family.name}" creada!`, 'success');
       void families.reload();
     });
   };
@@ -149,7 +150,7 @@ export default function FamiliesScreen() {
         return;
       }
       setEditing(null);
-      showToast(cost > 0 ? `Nombre cambiado (−${cost.toLocaleString()} 🪙)` : 'Familia actualizada', 'success');
+      showToast(cost > 0 ? `Nombre cambiado (−${cost.toLocaleString()} monedas)` : 'Familia actualizada', 'success');
       void families.reload();
     };
     if (cost > 0) {
@@ -188,7 +189,7 @@ export default function FamiliesScreen() {
                       {item.name}
                     </Text>
                     <Text style={typography.caption}>
-                      Nv. {item.level} · {item.memberCount}/{item.maxMembers} miembros · 🔥 {formatNumber(item.weeklyContribution)}
+                      Nv. {item.level} · {item.memberCount}/{item.maxMembers} miembros · <Glyph e="🔥" /> {formatNumber(item.weeklyContribution)}
                     </Text>
                   </View>
                   {isLeader ? (
@@ -237,7 +238,7 @@ export default function FamiliesScreen() {
           <View style={styles.badges}>
             {BADGES.map((b) => (
               <PressableScale key={b} onPress={() => setBadge(b)} haptic="select" style={[styles.badgeOption, badge === b && styles.badgeActive]}>
-                <Text style={{ fontSize: 26 }}>{b}</Text>
+                <Glyph e={b} size={28} />
               </PressableScale>
             ))}
           </View>
@@ -246,10 +247,10 @@ export default function FamiliesScreen() {
             <CoinAmount amount={FAMILY_CREATE_COST.toLocaleString()} />
           </View>
           <Text style={typography.tiny}>
-            Tu saldo: {coins.toLocaleString()} 🪙. El primer cambio de nombre es gratis; después cada cambio cuesta {FAMILY_RENAME_COST.toLocaleString()} 🪙.
+            Tu saldo: {coins.toLocaleString()} <Glyph e="🪙" />. El primer cambio de nombre es gratis; después cada cambio cuesta {FAMILY_RENAME_COST.toLocaleString()} <Glyph e="🪙" />.
           </Text>
           <Button
-            title={`Pagar ${FAMILY_CREATE_COST.toLocaleString()} 🪙 y crear`}
+            title={`Pagar ${FAMILY_CREATE_COST.toLocaleString()} monedas y crear`}
             onPress={create}
             loading={busy}
             disabled={coins < FAMILY_CREATE_COST || name.trim().length < 3}
@@ -268,19 +269,19 @@ export default function FamiliesScreen() {
                 {editing.nameChanges < FAMILY_FREE_RENAMES ? 'Primer cambio de nombre: gratis' : `Cambios de nombre hechos: ${editing.nameChanges}`}
               </Text>
               <Text style={[styles.costTag, editCost > 0 && { color: colors.gold }]}>
-                {editRenaming ? (editCost > 0 ? `🪙 ${editCost.toLocaleString()}` : 'Gratis') : renameCost(editing) > 0 ? `Próximo: 🪙 ${FAMILY_RENAME_COST.toLocaleString()}` : 'Gratis'}
+                {editRenaming ? (editCost > 0 ? `${editCost.toLocaleString()} monedas` : 'Gratis') : renameCost(editing) > 0 ? `Próximo: ${FAMILY_RENAME_COST.toLocaleString()} monedas` : 'Gratis'}
               </Text>
             </View>
             <TextField label="Descripción" value={editDescription} onChangeText={setEditDescription} maxLength={120} multiline />
             <View style={styles.badges}>
               {BADGES.map((b) => (
                 <PressableScale key={b} onPress={() => setEditBadge(b)} haptic="select" style={[styles.badgeOption, editBadge === b && styles.badgeActive]}>
-                  <Text style={{ fontSize: 26 }}>{b}</Text>
+                  <Glyph e={b} size={28} />
                 </PressableScale>
               ))}
             </View>
             <Button
-              title={editCost > 0 ? `Guardar y pagar ${editCost.toLocaleString()} 🪙` : 'Guardar cambios'}
+              title={editCost > 0 ? `Guardar y pagar ${editCost.toLocaleString()} monedas` : 'Guardar cambios'}
               onPress={saveEdit}
               loading={busy}
               disabled={editCost > coins}

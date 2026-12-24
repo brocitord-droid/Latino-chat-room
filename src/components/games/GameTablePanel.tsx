@@ -11,6 +11,7 @@ import { colors, radius } from '@/theme/dark';
 import type { GameId, GameTable, PublicUser } from '@/types';
 
 import { GameWebView, type GameWebViewHandle } from './GameWebView';
+import { Glyph } from '@/components/ui/Glyph';
 
 interface Props {
   gameId: GameId;
@@ -138,8 +139,8 @@ export const GameTablePanel = ({ gameId, table, me, presentIds, minimized, onMin
     <View style={[styles.wrap, minimized && styles.hidden]} pointerEvents={minimized ? 'none' : 'auto'}>
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={1}>
-          {info.emoji} {info.name} · {myIndex >= 0 ? 'juegas' : 'viendo'}
-          {table.entry ? ` · bote ${potPrize(table.entry, table.players.length).toLocaleString()} 🪙` : ''}
+          <Glyph e={info.emoji} size={15} /> {info.name} · {myIndex >= 0 ? 'juegas' : 'viendo'}
+          {table.entry ? ` · bote ${potPrize(table.entry, table.players.length).toLocaleString()} monedas` : ''}
         </Text>
         <Pressable onPress={onMinimize} hitSlop={8} style={styles.iconBtn} accessibilityLabel="Minimizar juego">
           <Ionicons name="chevron-down" size={16} color={colors.text} />

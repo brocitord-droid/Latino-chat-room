@@ -7,6 +7,7 @@ import { Avatar, Button, Chip, Sheet } from '@/components/ui';
 import { ENTRY_OPTIONS, GAMES, GAME_LOGOS, PLAYER_OPTIONS, gameInfo, potPrize } from '@/constants/games';
 import { colors, radius, typography } from '@/theme/dark';
 import type { GameId, PublicUser, RoomGameState } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 // ======================== Mesa del juego (debajo de los asientos) ========================
 
@@ -37,18 +38,18 @@ export const GameLobby = ({ game, meId, seated, canManage, viewing, onJoin, onLe
 
   const subtitle =
     t.status === 'lobby'
-      ? `${t.players.length}/${t.maxPlayers} jugadores · ${t.entry ? `entrada ${t.entry.toLocaleString()} 🪙 · premio ${potPrize(t.entry, t.maxPlayers).toLocaleString()} 🪙` : 'gratis'}`
+      ? `${t.players.length}/${t.maxPlayers} jugadores · ${t.entry ? `entrada ${t.entry.toLocaleString()} monedas · premio ${potPrize(t.entry, t.maxPlayers).toLocaleString()} monedas` : 'gratis'}`
       : t.status === 'playing'
         ? `Partida en curso · ${t.players.map((p) => p.displayName).join(', ')}`
         : winner
-          ? `🏆 Ganó ${winner.displayName}`
-          : '🤝 Terminó en empate';
+          ? `Ganó ${winner.displayName}`
+          : 'Terminó en empate';
 
   return (
     <View style={styles.lobbyWrap}>
       <LinearGradient colors={['rgba(139,92,246,0.92)', 'rgba(217,70,239,0.82)', 'rgba(245,197,66,0.85)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.lobby}>
         <View style={styles.lobbyTop}>
-          <Text style={styles.bannerEmoji}>{info.emoji}</Text>
+          <Glyph e={info.emoji} style={styles.bannerEmoji} />
           <View style={{ flex: 1 }}>
             <Text style={styles.bannerTitle} numberOfLines={1}>
               Mesa de {info.name}
@@ -77,7 +78,7 @@ export const GameLobby = ({ game, meId, seated, canManage, viewing, onJoin, onLe
             ) : full ? (
               <Text style={styles.hint}>Mesa llena</Text>
             ) : seated ? (
-              <ActionPill label={t.entry ? `Unirse · ${t.entry.toLocaleString()} 🪙` : 'Unirse'} onPress={onJoin} />
+              <ActionPill label={t.entry ? `Unirse · ${t.entry.toLocaleString()} monedas` : 'Unirse'} onPress={onJoin} />
             ) : (
               <Text style={styles.hint}>Sube a un asiento para unirte</Text>
             )
@@ -129,7 +130,7 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
 
   if (!canManage) {
     return (
-      <Sheet visible={visible} onClose={onClose} title="🎮 Juegos de la sala">
+      <Sheet visible={visible} onClose={onClose} title="Juegos de la sala">
         <Text style={typography.body}>
           {game.gameId
             ? `Hay una mesa de ${gameInfo(game.gameId).name}. Sube a un asiento y toca "Unirse" debajo de los asientos.`
@@ -141,7 +142,7 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
   }
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="🎮 Abrir mesa de juego" scroll maxHeight="48%">
+    <Sheet visible={visible} onClose={onClose} title="Abrir mesa de juego" scroll maxHeight="48%">
       <View style={{ gap: 8 }}>
         <View style={styles.games}>
           {GAMES.map((g) => (
@@ -159,7 +160,7 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
         </View>
         {/* Jugadores y entrada en una sola fila deslizable cada una, para que el panel quede pequeño. */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-          <Text style={styles.label}>👥</Text>
+          <Glyph e="👥" style={styles.label} />
           {options.map((n) => (
             <Chip key={n} label={`${n}`} active={count === n} onPress={() => setPlayers(n)} />
           ))}
@@ -167,18 +168,18 @@ export const GamePickerSheet = ({ visible, onClose, game, canManage, onOpenTable
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           <Text style={styles.label}>Entrada</Text>
           {ENTRY_OPTIONS.map((v) => (
-            <Chip key={v} label={v ? `${v.toLocaleString()} 🪙` : 'Gratis'} active={entry === v} onPress={() => setEntry(v)} />
+            <Chip key={v} label={v ? `${v.toLocaleString()} monedas` : 'Gratis'} active={entry === v} onPress={() => setEntry(v)} />
           ))}
         </ScrollView>
         {hasHands ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-            <Text style={styles.label}>👀 Espectadores ven {selected === 'uno' ? 'las cartas' : 'las fichas'}</Text>
+            <Text style={styles.label}><Glyph e="👀" /> Espectadores ven {selected === 'uno' ? 'las cartas' : 'las fichas'}</Text>
             <Chip label="No" active={!showHands} onPress={() => setShowHands(false)} />
             <Chip label="Sí" active={showHands} onPress={() => setShowHands(true)} />
           </ScrollView>
         ) : null}
         <Text style={styles.note} numberOfLines={2}>
-          {entry ? `Premio: ${potPrize(entry, count).toLocaleString()} 🪙 · ` : ''}Se unen los que están sentados; tú decides cuándo empieza.
+          {entry ? `Premio: ${potPrize(entry, count).toLocaleString()} monedas · ` : ''}Se unen los que están sentados; tú decides cuándo empieza.
         </Text>
         <Button
           title={game.table && game.table.status !== 'cancelled' ? 'Abrir mesa nueva' : 'Abrir mesa'}

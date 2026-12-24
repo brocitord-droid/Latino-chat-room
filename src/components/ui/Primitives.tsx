@@ -7,6 +7,7 @@ import { colors, radius, spacing, typography, usePalette } from '@/theme';
 import type { IconName } from './Button';
 import { GlassView } from './Glass';
 import { PressableScale } from './Motion';
+import { Glyph } from './Glyph';
 
 export const SectionTitle = ({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) => {
   const pal = usePalette();
@@ -85,11 +86,14 @@ export const TextField = (props: TextInputProps & { label?: string }) => {
   );
 };
 
-export const Chip = ({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) => {
+export const Chip = ({ label, active, onPress, glyph }: { label: string; active?: boolean; onPress?: () => void; glyph?: string }) => {
   const pal = usePalette();
   return (
   <PressableScale onPress={onPress} scaleTo={0.92} haptic="select" style={[styles.chip, { backgroundColor: pal.glass, borderColor: pal.glassBorder }, active && styles.chipActive]} accessibilityRole="button" accessibilityState={{ selected: active }}>
-    <Text style={[styles.chipText, { color: pal.textSecondary }, active && styles.chipTextActive]}>{label}</Text>
+    <Text style={[styles.chipText, { color: pal.textSecondary }, active && styles.chipTextActive]}>
+      {glyph ? <><Glyph e={glyph} size={14} />{' '}</> : null}
+      {label}
+    </Text>
   </PressableScale>
   );
 };
@@ -107,7 +111,7 @@ export const EmptyState = ({ icon = 'sparkles', title, subtitle }: { icon?: Icon
 
 export const CoinAmount = ({ amount, kind = 'coins', size = 15 }: { amount: number | string; kind?: 'coins' | 'diamonds'; size?: number }) => (
   <Text style={{ fontSize: size, fontWeight: '800', color: kind === 'coins' ? colors.gold : colors.info }}>
-    {kind === 'coins' ? '🪙' : '💎'} {amount}
+    <Glyph e={kind === 'coins' ? '🪙' : '💎'} size={size + 1} /> {amount}
   </Text>
 );
 

@@ -13,12 +13,13 @@ import { isMockBackend } from '@/services/supabase';
 import { useApp } from '@/store/appStore';
 import { colors, radius, typography } from '@/theme';
 import type { RoomMode } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
-const FILTERS: { id: RoomMode | 'all'; label: string }[] = [
-  { id: 'all', label: '🔥 Popular' },
-  { id: 'multi_audio', label: '🎙️ Voz' },
-  { id: 'multi_camera', label: '📹 Cámaras' },
-  { id: 'vertical_live', label: '📱 LIVE' },
+const FILTERS: { id: RoomMode | 'all'; label: string; glyph: string }[] = [
+  { id: 'all', label: 'Popular', glyph: '🔥' },
+  { id: 'multi_audio', label: 'Voz', glyph: '🎙' },
+  { id: 'multi_camera', label: 'Cámaras', glyph: '📹' },
+  { id: 'vertical_live', label: 'LIVE', glyph: '📱' },
 ];
 
 const greeting = (): string => {
@@ -62,7 +63,7 @@ export default function RoomsScreen() {
           <View style={{ gap: 12 }}>
             <View style={styles.brandRow}>
               <Text style={[styles.greeting, { flex: 1 }]} numberOfLines={1}>
-                {greeting()}, {userName} 👋
+                {greeting()}, {userName} <Glyph e="👋" />
               </Text>
               <PressableScale onPress={() => router.push('/wallet')} style={styles.wallet} accessibilityRole="button" accessibilityLabel={`Billetera: ${coins} monedas`}>
                 <CoinAmount amount={coins.toLocaleString()} />
@@ -72,10 +73,10 @@ export default function RoomsScreen() {
             <EventBanners />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {FILTERS.map((f) => (
-                <Chip key={f.id} label={f.label} active={filter === f.id} onPress={() => setFilter(f.id)} />
+                <Chip key={f.id} glyph={f.glyph} label={f.label} active={filter === f.id} onPress={() => setFilter(f.id)} />
               ))}
-              <Chip label="👨‍👩‍👧 Familias" onPress={() => router.push('/families')} />
-              <Chip label="🏢 Agencias" onPress={() => router.push('/agencies')} />
+              <Chip glyph="👥" label="Familias" onPress={() => router.push('/families')} />
+              <Chip glyph="🏢" label="Agencias" onPress={() => router.push('/agencies')} />
             </ScrollView>
           </View>
         }

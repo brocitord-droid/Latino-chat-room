@@ -24,6 +24,7 @@ import { coverFor } from '@/utils';
 import { DriftingLayer } from '@/components/room/DriftingLayer';
 import { TEXTURES } from '@/constants/textures';
 import type { RoomMode, Seat } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const noop = () => undefined;
@@ -169,7 +170,7 @@ export default function GoLiveScreen() {
         seatCount: count,
         tags: ['Charla'],
         host: toPublicUser(profile),
-        announcement: '¡Bienvenidos! Respeta a todos 💛',
+        announcement: '¡Bienvenidos! Respeta a todos',
         seatLayout: effLayout,
         seatShape: shape,
         cameraLayout: camDesign,
@@ -298,10 +299,10 @@ export default function GoLiveScreen() {
         {/* El chat aparece aquí, debajo de los asientos: nunca queda tapado. */}
         <View pointerEvents="none" style={styles.chat}>
           <View style={styles.bubble}>
-            <Text style={styles.bubbleText} numberOfLines={1}>📢 ¡Bienvenidos! Respeta a todos 💛</Text>
+            <Text style={styles.bubbleText} numberOfLines={1}><Glyph e="📢" /> ¡Bienvenidos! Respeta a todos <Glyph e="💛" /></Text>
           </View>
           <View style={styles.bubble}>
-            <Text style={[styles.bubbleText, { color: colors.goldLight }]} numberOfLines={1}>👋 {host?.displayName ?? 'Tú'} entró a la sala</Text>
+            <Text style={[styles.bubbleText, { color: colors.goldLight }]} numberOfLines={1}><Glyph e="👋" /> {host?.displayName ?? 'Tú'} entró a la sala</Text>
           </View>
         </View>
 

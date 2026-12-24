@@ -69,7 +69,7 @@ export const SeatThemeList = ({ appliedId, canApply, onApply }: SeatThemeListPro
                     ? 'Gratis'
                     : expiry
                       ? `Tuyo hasta el ${formatDate(expiry)}`
-                      : `🪙 ${theme.priceCoins.toLocaleString()} · ${theme.durationDays} días`}
+                      : `${theme.priceCoins.toLocaleString()} monedas · ${theme.durationDays} días`}
               </Text>
             </View>
             <View style={styles.actions}>
@@ -106,7 +106,7 @@ export const SeatThemeSheet = ({
   appliedId: SeatThemeId;
   onApply: (id: SeatThemeId) => void;
 }) => (
-  <Sheet visible={visible} onClose={onClose} title="🎨 Tema de asientos" maxHeight="85%" scroll>
+  <Sheet visible={visible} onClose={onClose} title="Tema de asientos" maxHeight="85%" scroll>
     <SeatThemeList appliedId={appliedId} canApply onApply={onApply} />
   </Sheet>
 );

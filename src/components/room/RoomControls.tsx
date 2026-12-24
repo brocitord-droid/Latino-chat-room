@@ -106,7 +106,7 @@ export const RoomControls = ({
           ref={inputRef}
           value={text}
           onChangeText={setText}
-          placeholder={globalPrice != null ? `Mensaje global · ${globalPrice} 🪙` : replyTo ? `Responder a ${replyTo.user?.displayName ?? ''}…` : 'Di algo…'}
+          placeholder={globalPrice != null ? `Mensaje global · ${globalPrice} monedas` : replyTo ? `Responder a ${replyTo.user?.displayName ?? ''}…` : 'Di algo…'}
           placeholderTextColor={colors.textMuted}
           style={styles.input}
           returnKeyType="send"

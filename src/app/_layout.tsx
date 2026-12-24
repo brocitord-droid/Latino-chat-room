@@ -72,7 +72,7 @@ export default function RootLayout() {
     const handle = (url: string | null) => {
       if (!isOAuthCallbackUrl(url)) return;
       void completeOAuthFromUrl(url).then((r) => {
-        if (r.ok) showToast(`¡Bienvenido, ${r.profile.displayName}! 💛`, 'success');
+        if (r.ok) showToast(`¡Bienvenido, ${r.profile.displayName}!`, 'success');
         else if (!r.info) showToast(r.error, 'error');
       });
     };

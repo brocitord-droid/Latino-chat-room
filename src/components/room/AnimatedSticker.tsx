@@ -1,9 +1,10 @@
 import { useAudioPlayer } from 'expo-audio';
 import { Image } from 'expo-image';
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 
 import type { Sticker } from '@/constants/catalog';
+import { Glyph } from '@/components/ui/Glyph';
 
 /**
  * Pegatina de asiento. Las de dragón son animaciones con fondo 100 % transparente (WebP animado)
@@ -19,7 +20,11 @@ export const AnimatedSticker = ({ sticker, size, frame }: { sticker: Sticker; si
   }, [scale]);
 
   if (!sticker.animation) {
-    return <Animated.Text style={[styles.emoji, { transform: [{ scale }] }]}>{sticker.emoji}</Animated.Text>;
+    return (
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Glyph e={sticker.emoji} style={styles.emoji} />
+      </Animated.View>
+    );
   }
   // Figura completa (9:16), un poco más grande que el asiento y centrada sobre él.
   // En multi-cámara la pegatina se centra en el recuadro de la cámara; en audio, sobre la foto del asiento (size + 14 con su aro).
@@ -58,7 +63,7 @@ export const StickerThumb = ({ sticker, size }: { sticker: Sticker; size: number
   sticker.poster ? (
     <Image source={sticker.poster} recyclingKey={sticker.id} cachePolicy="memory" style={{ width: ((size * 9) / 16) * 1.25, height: size * 1.25 }} contentFit="contain" />
   ) : (
-    <Text style={{ fontSize: size * 0.6 }}>{sticker.emoji}</Text>
+    <Glyph e={sticker.emoji} style={{ fontSize: size * 0.6 }} />
   );
 
 const styles = StyleSheet.create({

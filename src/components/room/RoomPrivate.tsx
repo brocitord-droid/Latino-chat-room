@@ -115,7 +115,7 @@ export const RoomPasswordSheet = ({
     setBusy(false);
     if (!r.ok) return showToast(r.error ?? 'No se pudo guardar.', 'error');
     onChanged(!!next);
-    showToast(next ? `🔒 Sala privada. Contraseña: ${next}` : '🔓 La sala ahora es pública', 'success');
+    showToast(next ? `Sala privada. Contraseña: ${next}` : 'La sala ahora es pública', 'success');
     onClose();
   };
 

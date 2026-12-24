@@ -8,7 +8,7 @@ import { TypedEmitter } from '@/utils/emitter';
 import { BOT_CHAT_LINES, MOCK_USERS } from './mockData';
 import { supabase } from './supabase';
 
-const BOT_REPLY_LINES = ['¡Jaja, totalmente! 😂', '¡Bienvenido! 💜', 'Sí, de acuerdo contigo 👍', '¿En serio? Cuéntame más 👀', '¡Qué buena onda! ✨', 'Jajaja me encanta 🔥'];
+const BOT_REPLY_LINES = ['¡Jaja, totalmente!', '¡Bienvenido!', 'Sí, de acuerdo contigo', '¿En serio? Cuéntame más', '¡Qué buena onda!', 'Jajaja me encanta'];
 
 export type ChannelStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 

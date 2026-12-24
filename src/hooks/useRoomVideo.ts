@@ -37,8 +37,8 @@ export const useRoomVideo = (
         if (v) cb.current(v.seatCount, null, v);
         return;
       }
-      if (v) cb.current(v.seatCount, prevId ? `🎬 Nuevo video: ${v.title}` : `🎬 La sala pasó al modo video: ${v.title}`, v);
-      else cb.current(before?.prevSeatCount ?? null, '🎙️ Se quitó el video: la sala volvió a ser sala de voz', null);
+      if (v) cb.current(v.seatCount, prevId ? `Nuevo video: ${v.title}` : `La sala pasó al modo video: ${v.title}`, v);
+      else cb.current(before?.prevSeatCount ?? null, 'Se quitó el video: la sala volvió a ser sala de voz', null);
     };
     void fetchRoomVideo(roomId).then(apply);
     const off = subscribeRoomVideo(roomId, apply);

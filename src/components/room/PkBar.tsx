@@ -8,6 +8,7 @@ import { useCountdown } from '@/hooks/useCountdown';
 import { colors, gradients } from '@/theme/dark';
 import type { PkState, PublicUser } from '@/types';
 import { formatDuration, formatNumber } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
 interface PkBarProps {
   pk: PkState;
@@ -35,16 +36,16 @@ export const PkBar = ({ pk, host, ourStreak = 0, theirStreak = 0 }: PkBarProps) 
       <View style={styles.headerRow}>
         <View style={styles.side2}>
           <Image source={{ uri: host.avatarUrl }} style={styles.avatar} />
-          {ourStreak > 0 ? <Text style={styles.streak}>🔥{ourStreak}</Text> : null}
+          {ourStreak > 0 ? <Text style={styles.streak}><Glyph e="🔥" />{ourStreak}</Text> : null}
         </View>
         <View style={styles.center}>
-          <Text style={styles.vs}>⚔️ PK</Text>
+          <Text style={styles.vs}><Glyph e="⚔" /> PK</Text>
           <Text style={styles.timer}>
             {pk.phase === 'matching' ? 'Buscando rival…' : pk.phase === 'fighting' ? formatDuration(remaining) : pk.phase === 'punishment' ? 'Castigo' : 'Fin'}
           </Text>
         </View>
         <View style={styles.side2}>
-          {theirStreak > 0 ? <Text style={styles.streak}>🔥{theirStreak}</Text> : null}
+          {theirStreak > 0 ? <Text style={styles.streak}><Glyph e="🔥" />{theirStreak}</Text> : null}
           {pk.opponentHost ? <Image source={{ uri: pk.opponentHost.avatarUrl }} style={[styles.avatar, { borderColor: '#F43F5E' }]} /> : <View style={styles.avatar} />}
         </View>
       </View>
@@ -60,8 +61,8 @@ export const PkBar = ({ pk, host, ourStreak = 0, theirStreak = 0 }: PkBarProps) 
       </View>
       {pk.phase === 'punishment' || pk.phase === 'ended' ? (
         <Text style={styles.result}>
-          {pk.winner === 'us' ? '🏆 ¡Victoria!' : pk.winner === 'them' ? '😢 Derrota' : '🤝 Empate'}
-          {pk.punishment ? `  ·  Castigo: ${pk.punishment}` : ''}
+          {pk.winner === 'us' ? '¡Victoria!' : pk.winner === 'them' ? 'Derrota' : 'Empate'}
+          {pk.punishment ? ` · Castigo: ${pk.punishment}` : ''}
         </Text>
       ) : null}
     </View>

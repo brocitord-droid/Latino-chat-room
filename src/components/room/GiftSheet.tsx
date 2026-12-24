@@ -9,11 +9,12 @@ import { colors, radius } from '@/theme/dark';
 
 import { GiftIcon } from './GiftIcon';
 import type { Gift, GiftCategory, PublicUser } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 const CATEGORIES: { id: GiftCategory; label: string }[] = [
   { id: 'popular', label: 'Popular' },
   { id: 'comida', label: 'Comida' },
-  { id: 'navidad', label: '🎄 Navidad' },
+  { id: 'navidad', label: 'Navidad' },
   { id: 'pais', label: 'Latino' },
   { id: 'lujo', label: 'Lujo' },
   { id: 'vip', label: 'VIP' },
@@ -93,7 +94,7 @@ export const GiftSheet = ({ visible, onClose, recipients, defaultRecipientId, on
               <Text style={styles.giftName} numberOfLines={1}>
                 {item.name}
               </Text>
-              <Text style={styles.giftPrice}>🪙 {item.price}</Text>
+              <Text style={styles.giftPrice}><Glyph e="🪙" /> {item.price}</Text>
               {item.vipOnly ? <Text style={styles.vipTag}>{item.vipOnly.toUpperCase()}</Text> : null}
             </Pressable>
           );

@@ -12,6 +12,7 @@ import { leaveMinimizedRoomFor } from '@/services/roomNavigation';
 import { fetchPublicUser } from '@/services/socialService';
 import { useApp } from '@/store/appStore';
 import type { PublicUser } from '@/types';
+import { Glyph } from '@/components/ui/Glyph';
 
 /** Aviso de videollamada entrante (en cualquier pantalla): verde para contestar, rojo para rechazar. */
 export const IncomingCallHost = () => {
@@ -84,7 +85,7 @@ export const IncomingCallHost = () => {
         <Avatar uri={caller?.avatarUrl ?? ''} size={52} frameId={caller?.frameId} />
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>{caller?.displayName ?? 'Alguien'}</Text>
-          <Text style={styles.sub}>📹 Videollamada entrante · ganas 💎</Text>
+          <Text style={styles.sub}><Glyph e="📹" /> Videollamada entrante · ganas <Glyph e="💎" /></Text>
         </View>
         <Pressable onPress={() => void respond(false)} style={styles.btn} accessibilityLabel="Rechazar">
           <LinearGradient colors={['#F87171', '#DC2626']} style={styles.btnFill}>

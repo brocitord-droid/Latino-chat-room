@@ -10,6 +10,7 @@ import { colors, radius } from '@/theme/dark';
 import { CAMERA_COUNTS, seatCountLabel } from '@/constants/cameraLayouts';
 import type { AudioSeatCount, PresenceMember, PublicUser, Room, RoomMode, RoomRole, Seat, TopDonor } from '@/types';
 import { formatNumber } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
 // ======================== Asiento vacío ========================
 
@@ -88,7 +89,7 @@ export const MembersSheet = ({ visible, onClose, members, roleOf, seatedIds, pic
                 <LevelBadge level={item.user.level} />
                 <VipBadge tier={item.user.vipTier} />
                 <RoleBadge role={roleOf(item.user.id)} />
-                {seatedIds.includes(item.user.id) ? <Text style={styles.seated}>🎤 En asiento</Text> : null}
+                {seatedIds.includes(item.user.id) ? <Text style={styles.seated}><Glyph e="🎤" /> En asiento</Text> : null}
               </View>
             </View>
             {pickMode ? <Text style={styles.invite}>Invitar</Text> : null}
@@ -102,7 +103,7 @@ export const MembersSheet = ({ visible, onClose, members, roleOf, seatedIds, pic
 // ======================== Top donantes ========================
 
 export const TopDonorsSheet = ({ visible, onClose, donors, onSelect }: { visible: boolean; onClose: () => void; donors: TopDonor[]; onSelect: (u: PublicUser) => void }) => (
-  <Sheet visible={visible} onClose={onClose} title="🏆 Top donantes" maxHeight="75%">
+  <Sheet visible={visible} onClose={onClose} title="Top donantes" maxHeight="75%">
     <FlatList
       data={donors}
       keyExtractor={(d) => d.user.id}
@@ -142,7 +143,7 @@ export const ExpressionSheet = ({
   return (
     <Sheet visible={visible} onClose={onClose} title="Expresiones" scroll maxHeight="58%" gray>
       {!seated ? <Text style={styles.info}>Las pegatinas y reacciones son exclusivas para usuarios sentados. ¡Súbete a un asiento!</Text> : null}
-      <Text style={styles.label}>Pegatinas animadas con sonido 🔊</Text>
+      <Text style={styles.label}>Pegatinas animadas con sonido <Glyph e="🔊" /></Text>
       <View style={styles.grid}>
         {SEAT_STICKERS.map((s) => {
           const locked = !meetsVip(vipTier, s.vipOnly);
@@ -157,7 +158,7 @@ export const ExpressionSheet = ({
               style={[styles.sticker, (!seated || locked) && { opacity: 0.4 }]}
             >
               <StickerThumb sticker={s} size={54} />
-              <Text style={styles.stickerLabel}>{locked ? '🔒 VIP' : s.label}</Text>
+              <Text style={styles.stickerLabel}>{locked ? 'VIP' : s.label}</Text>
             </Pressable>
           );
         })}
@@ -166,7 +167,7 @@ export const ExpressionSheet = ({
       <View style={styles.reactions}>
         {REACTIONS.map((r) => (
           <Pressable key={r} disabled={!seated} onPress={() => { onReaction(r); onClose(); }} style={[styles.reaction, !seated && { opacity: 0.4 }]}>
-            <Text style={{ fontSize: 26 }}>{r}</Text>
+            <Glyph e={r} size={28} />
           </Pressable>
         ))}
       </View>
@@ -214,9 +215,9 @@ export const RoomSettingsSheet = ({
           <>
             <Text style={styles.label}>Modo de transmisión</Text>
             <View style={styles.row}>
-              <Chip label="🎙️ Multi-audio" active={mode === 'multi_audio'} onPress={() => setMode('multi_audio')} />
-              <Chip label="📹 Multi-cámara" active={mode === 'multi_camera'} onPress={() => setMode('multi_camera')} />
-              <Chip label="📱 Live vertical" active={mode === 'vertical_live'} onPress={() => setMode('vertical_live')} />
+              <Chip label="Multi-audio" active={mode === 'multi_audio'} onPress={() => setMode('multi_audio')} />
+              <Chip label="Multi-cámara" active={mode === 'multi_camera'} onPress={() => setMode('multi_camera')} />
+              <Chip label="Live vertical" active={mode === 'vertical_live'} onPress={() => setMode('vertical_live')} />
             </View>
             {mode !== 'vertical_live' ? (
               <>
@@ -239,7 +240,7 @@ export const RoomSettingsSheet = ({
         ) : (
           <Text style={styles.label}>Sala de la casa: solo el dueño y la administración oficial cambian asientos, forma, fondo y anuncio. Tú puedes moderar el chat y los asientos.</Text>
         )}
-        {!canClose ? <Text style={styles.label}>🏠 Esta sala es fija de la casa: siempre está abierta.</Text> : null}
+        {!canClose ? <Text style={styles.label}><Glyph e="🏠" /> Esta sala es fija de la casa: siempre está abierta.</Text> : null}
         {isHost && canClose ? <Button title="Cerrar sala para todos" variant="danger" icon="power" onPress={onCloseRoom} /> : null}
       </View>
     </Sheet>

@@ -9,6 +9,7 @@ import { colors, radius } from '@/theme/dark';
 import type { ChatMessage, PublicUser } from '@/types';
 
 import { GiftIcon } from './GiftIcon';
+import { Glyph } from '@/components/ui/Glyph';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
@@ -164,7 +165,7 @@ const ChatRow = ({
       ) : (
         <Text style={[styles.text, message.kind === 'gift' && styles.giftText]}>{message.text}</Text>
       )}
-      {message.translatedText ? <Text style={styles.translated}>🌐 {message.translatedText}</Text> : null}
+      {message.translatedText ? <Text style={styles.translated}><Glyph e="🌐" /> {message.translatedText}</Text> : null}
     </Pressable>
   );
 };

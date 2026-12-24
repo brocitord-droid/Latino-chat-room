@@ -92,7 +92,7 @@ if(!p){p=document.createElement('p');p.className='prize';box.querySelector('h2')
 p.textContent=a<0?'No se pudo pagar el premio: avisa a soporte':a>0?`+${fmtN(a)} monedas`:entry?'Perdiste la entrada':''}
 {
 const $=id=>document.getElementById(id);
-const GL={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'},NM={K:'rey',Q:'reina',R:'torre',B:'alfil',N:'caballo',P:'peón'};
+const GL={K:'♚\uFE0E',Q:'♛\uFE0E',R:'♜\uFE0E',B:'♝\uFE0E',N:'♞\uFE0E',P:'♟\uFE0E'},NM={K:'rey',Q:'reina',R:'torre',B:'alfil',N:'caballo',P:'peón'};
 const VAL={P:100,N:320,B:330,R:500,Q:900,K:0};
 const N8=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]],DG=[[-1,-1],[-1,1],[1,-1],[1,1]],OR=[[-1,0],[1,0],[0,-1],[0,1]],AL=DG.concat(OR);
 const rc=s=>[s>>3,s&7],sq=(r,c)=>r*8+c,on=(r,c)=>r>=0&&r<8&&c>=0&&c<8;

@@ -8,6 +8,7 @@ import { CountryFlag, PressableScale } from '@/components/ui';
 import { colors, gradients, radius } from '@/theme';
 import type { RoomSummary } from '@/types';
 import { formatNumber } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
 const MODE_LABEL: Record<RoomSummary['mode'], { label: string; icon: 'mic' | 'videocam' | 'phone-portrait' }> = {
   multi_audio: { label: 'Voz', icon: 'mic' },
@@ -43,12 +44,12 @@ export const RoomCard = ({ room, width }: { room: RoomSummary; width: number }) 
         )}
         {room.isHouse ? (
           <View style={styles.house}>
-            <Text style={styles.houseText}>🏠 Oficial</Text>
+            <Text style={styles.houseText}><Glyph e="🏠" /> Oficial</Text>
           </View>
         ) : null}
         {room.isPkActive ? (
           <View style={styles.pk}>
-            <Text style={styles.pkText}>⚔️ PK</Text>
+            <Text style={styles.pkText}><Glyph e="⚔" /> PK</Text>
           </View>
         ) : null}
       </View>

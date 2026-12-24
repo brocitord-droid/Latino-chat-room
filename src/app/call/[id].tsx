@@ -144,13 +144,13 @@ export default function CallScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.name} numberOfLines={1}>{peer?.displayName ?? '...'}</Text>
             <Text style={styles.sub}>
-              {active ? `🔴 ${fmt(elapsed)}` : isCaller ? 'Llamando…' : 'Conectando…'}
-              {call ? `  ·  🪙 ${call.pricePerMin}/min` : ''}
+              {active ? `${fmt(elapsed)}` : isCaller ? 'Llamando…' : 'Conectando…'}
+              {call ? ` · ${call.pricePerMin} monedas/min` : ''}
             </Text>
           </View>
           {call && active ? (
             <View style={styles.costPill}>
-              <Text style={styles.costText}>{isCaller ? `-${spent} 🪙` : `+${earned} 💎`}</Text>
+              <Text style={styles.costText}>{isCaller ? `-${spent} monedas` : `+${earned} diamantes`}</Text>
             </View>
           ) : null}
         </BlurView>

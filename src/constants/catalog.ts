@@ -164,14 +164,14 @@ export const DEFAULT_MISSIONS: Mission[] = [
 export const DAILY_CHEST_REWARDS = [10, 15, 20, 30, 40, 60, 120];
 
 export const PK_PUNISHMENTS = [
-  'Canta una canción 🎤',
-  'Baila 30 segundos 💃',
-  'Imita a un animal 🐔',
-  'Habla con acento 2 min 🗣️',
-  'Cuenta un chiste 😂',
-  'Pon una foto graciosa 📸',
-  'Haz 10 sentadillas 🏋️',
-  'Elogia al ganador 👑',
+  'Canta una canción',
+  'Baila 30 segundos',
+  'Imita a un animal',
+  'Habla con acento 2 min',
+  'Cuenta un chiste',
+  'Pon una foto graciosa',
+  'Haz 10 sentadillas',
+  'Elogia al ganador',
 ];
 
 export const PK_DURATIONS = [180, 300, 600] as const;

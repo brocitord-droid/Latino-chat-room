@@ -1,11 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
 import { Image } from 'expo-image';
-import { Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { FRAMES } from '@/constants/catalog';
 import { colors } from '@/theme';
 import type { FrameId } from '@/types';
+import { Glyph } from './Glyph';
 
 interface AvatarProps {
   uri: string;
@@ -75,7 +76,7 @@ export const Avatar = ({ uri, size = 48, frameId = 'none', speakingVolume = 0, s
         />
       ) : null}
       {showCrown || frame.crown ? (
-        <Text style={[styles.crown, { fontSize: size * 0.34, top: -size * 0.08 }]}>👑</Text>
+        <Glyph e="👑" style={[styles.crown, { fontSize: size * 0.34, top: -size * 0.08 }]} />
       ) : null}
     </View>
   );

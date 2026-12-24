@@ -11,10 +11,11 @@ import { isMockBackend } from '@/services/supabase';
 import { useApp } from '@/store/appStore';
 import { colors, radius, typography } from '@/theme';
 import { formatNumber } from '@/utils';
+import { Glyph } from '@/components/ui/Glyph';
 
-const KINDS: { id: RankingKind; label: string; unit: string }[] = [
-  { id: 'riqueza', label: '💰 Riqueza', unit: '🪙' },
-  { id: 'carisma', label: '✨ Carisma', unit: '💎' },
+const KINDS: { id: RankingKind; label: string; unit: string; glyph: string }[] = [
+  { id: 'riqueza', label: 'Riqueza', unit: '🪙', glyph: '💰' },
+  { id: 'carisma', label: 'Carisma', unit: '💎', glyph: '✨' },
 ];
 const PERIODS: { id: RankingPeriod; label: string }[] = [
   { id: 'dia', label: 'Hoy' },
@@ -44,7 +45,7 @@ export default function RankingScreen() {
           <View style={{ gap: 12 }}>
             <View style={styles.row}>
               {KINDS.map((k) => (
-                <Chip key={k.id} label={k.label} active={kind === k.id} onPress={() => setKind(k.id)} />
+                <Chip key={k.id} glyph={k.glyph} label={k.label} active={kind === k.id} onPress={() => setKind(k.id)} />
               ))}
             </View>
             <View style={styles.row}>
@@ -73,7 +74,7 @@ export default function RankingScreen() {
                         {entry.user.displayName}
                       </Text>
                       <Text style={styles.podiumScore}>
-                        {unit} {formatNumber(entry.score)}
+                        <Glyph e={unit} size={13} /> {formatNumber(entry.score)}
                       </Text>
                     </Pressable>
                   );
@@ -105,7 +106,7 @@ export default function RankingScreen() {
           <Text style={[typography.bodyBold, { flex: 1 }]} numberOfLines={1}>
             {me.displayName}
           </Text>
-          <Text style={styles.score}>{myEntry ? `${unit} ${formatNumber(myEntry.score)}` : 'Sin clasificar'}</Text>
+          <Text style={styles.score}>{myEntry ? <><Glyph e={unit} size={13} /> {formatNumber(myEntry.score)}</> : 'Sin clasificar'}</Text>
         </View>
       ) : null}
     </Screen>
@@ -135,7 +136,7 @@ const Row = ({ entry, unit, isMe }: { entry: RankingEntry; unit: string; isMe: b
       </View>
     </View>
     <Text style={styles.score}>
-      {unit} {formatNumber(entry.score)}
+      <Glyph e={unit} size={13} /> {formatNumber(entry.score)}
     </Text>
   </PressableScale>
 );

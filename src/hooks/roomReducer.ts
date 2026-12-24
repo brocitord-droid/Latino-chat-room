@@ -294,7 +294,7 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       return {
         ...state,
         room: { ...state.room, moderatorIds: [...ids] },
-        messages: pushMessage(state, system(roomId, `${userName(state, event.userId)} ${event.isModerator ? 'ahora es moderador 🛡️' : 'ya no es moderador'}`, 'moderation')),
+        messages: pushMessage(state, system(roomId, `${userName(state, event.userId)} ${event.isModerator ? 'ahora es moderador' : 'ya no es moderador'}`, 'moderation')),
       };
     }
 
@@ -305,14 +305,14 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       const prev = state.pk;
       const msgs: ChatMessage[] = [];
       if (prev.phase !== 'fighting' && event.state.phase === 'fighting') {
-        msgs.push(system(roomId, `⚔️ ¡Comienza el PK contra ${event.state.opponentHost?.displayName ?? 'la sala rival'}!`, 'pk'));
+        msgs.push(system(roomId, `¡Comienza el PK contra ${event.state.opponentHost?.displayName ?? 'la sala rival'}!`, 'pk'));
       }
       if (prev.phase === 'fighting' && event.state.phase === 'punishment') {
-        const result = event.state.winner === 'us' ? '¡Ganamos el PK! 🏆' : event.state.winner === 'them' ? 'Perdimos el PK 😢' : 'Empate en el PK 🤝';
+        const result = event.state.winner === 'us' ? '¡Ganamos el PK!' : event.state.winner === 'them' ? 'Perdimos el PK' : 'Empate en el PK';
         msgs.push(system(roomId, result, 'pk'));
       }
       if (event.state.punishment && event.state.punishment !== prev.punishment) {
-        msgs.push(system(roomId, `🎡 Castigo: ${event.state.punishment}`, 'pk'));
+        msgs.push(system(roomId, `Castigo: ${event.state.punishment}`, 'pk'));
       }
       return { ...state, pk: event.state, messages: msgs.reduce((acc, m) => [...acc, m].slice(-MAX_MESSAGES), state.messages) };
     }
@@ -330,13 +330,13 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       const t = event.state.table;
       const sameSession = prev.table && t && prev.table.sessionId === t.sessionId;
       let text: string | null;
-      if (!next) text = `🎮 ${event.by.displayName} cerró el juego de la sala`;
-      else if (!sameSession && t) text = `${gameInfo(next).emoji} ${event.by.displayName} abrió una mesa de ${gameInfo(next).name} para ${t.maxPlayers}${t.entry ? ` · entrada ${t.entry} 🪙` : ' · gratis'}. Sube a un asiento y toca "Unirse"`;
+      if (!next) text = `${event.by.displayName} cerró el juego de la sala`;
+      else if (!sameSession && t) text = `${gameInfo(next).emoji} ${event.by.displayName} abrió una mesa de ${gameInfo(next).name} para ${t.maxPlayers}${t.entry ? ` · entrada ${t.entry} monedas` : ' · gratis'}. Sube a un asiento y toca "Unirse"`;
       else if (t && prev.table?.status === 'lobby' && t.status === 'playing') text = `${gameInfo(next).emoji} ¡Empieza ${gameInfo(next).name}! Juegan: ${t.players.map((p) => p.displayName).join(', ')}`;
       else if (t && t.status === 'finished' && prev.table?.status !== 'finished') {
         const w = t.players.find((p) => p.id === t.winnerId);
-        text = w ? `🏆 ${w.displayName} ganó ${gameInfo(next).name}${t.entry ? ` y se lleva ${Math.floor(t.entry * t.players.length * 0.9)} 🪙` : ''}` : `🤝 ${gameInfo(next).name} terminó en empate${t.entry ? ': se devolvieron las entradas' : ''}`;
-      } else if (t && t.status === 'cancelled' && prev.table?.status !== 'cancelled') text = `🎮 ${event.by.displayName} cerró la mesa${t.entry ? ': se devolvieron las entradas' : ''}`;
+        text = w ? `${w.displayName} ganó ${gameInfo(next).name}${t.entry ? ` y se lleva ${Math.floor(t.entry * t.players.length * 0.9)} monedas` : ''}` : `${gameInfo(next).name} terminó en empate${t.entry ? ': se devolvieron las entradas' : ''}`;
+      } else if (t && t.status === 'cancelled' && prev.table?.status !== 'cancelled') text = `${event.by.displayName} cerró la mesa${t.entry ? ': se devolvieron las entradas' : ''}`;
       else text = null;
       const room = { ...state.room, game: event.state };
       return { ...state, room, messages: text ? pushMessage(state, system(roomId, text)) : state.messages };
@@ -350,7 +350,7 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       return {
         ...state,
         room: { ...state.room, game: { ...state.room.game, table } },
-        messages: pushMessage(state, system(roomId, `🙋 ${event.user.displayName} se unió a la mesa (${table.players.length}/${t.maxPlayers})`)),
+        messages: pushMessage(state, system(roomId, `${event.user.displayName} se unió a la mesa (${table.players.length}/${t.maxPlayers})`)),
       };
     }
 
@@ -378,9 +378,9 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       const info = gameInfo(r.gameId);
       const text =
         r.result === 'win'
-          ? `🏆 ${r.user.displayName} ganó en ${info.name}${r.prize ? ` y se llevó ${r.prize} 🪙` : ''}`
+          ? `${r.user.displayName} ganó en ${info.name}${r.prize ? ` y se llevó ${r.prize} monedas` : ''}`
           : r.result === 'draw'
-            ? `🤝 ${r.user.displayName} empató en ${info.name}`
+            ? `${r.user.displayName} empató en ${info.name}`
             : `${info.emoji} ${r.user.displayName} perdió una partida de ${info.name}`;
       return { ...state, messages: pushMessage(state, system(roomId, text, 'pk')) };
     }
@@ -427,7 +427,7 @@ const applyEvent = (state: RoomViewState, event: RoomEvent, meId: string): RoomV
       return {
         ...state,
         room: state.room ? { ...state.room, announcement: event.text } : state.room,
-        messages: pushMessage(state, system(roomId, `📢 ${event.text}`)),
+        messages: pushMessage(state, system(roomId, `${event.text}`)),
       };
 
     default:
@@ -448,7 +448,7 @@ export const roomReducer = (state: RoomViewState, action: RoomAction): RoomViewS
         seats: action.seats,
         messages: [
           ...action.messages,
-          system(action.room.id, `📢 ${action.room.announcement}`),
+          system(action.room.id, `${action.room.announcement}`),
           ...(action.room.kind === 'reports' ? [system(action.room.id, REPORTS_WELCOME)] : []),
         ].slice(-MAX_MESSAGES),
         donors: Object.fromEntries(action.donors.map((d) => [d.user.id, d])),

@@ -6,6 +6,7 @@ import { ENTRANCES, FRAMES } from '@/constants/catalog';
 import { saveProfile } from '@/services/authService';
 import { useApp } from '@/store/appStore';
 import { radius, typography } from '@/theme';
+import { Glyph } from '@/components/ui/Glyph';
 
 export default function EntranceScreen() {
   const user = useApp((s) => s.user);
@@ -34,9 +35,9 @@ export default function EntranceScreen() {
               }}
             >
               <GlassView padded variant={active ? 'gold' : 'default'} style={[styles.card, !owned && { opacity: 0.5 }]}>
-                <Text style={styles.emoji}>{e.emoji}</Text>
+                <Glyph e={e.emoji} style={styles.emoji} />
                 <Text style={typography.bodyBold}>{e.name}</Text>
-                <Text style={typography.tiny}>{active ? '✓ Equipada' : owned ? 'Toca para equipar' : '🔒 En tienda'}</Text>
+                <Text style={typography.tiny}>{active ? '✓ Equipada' : owned ? 'Toca para equipar' : 'En tienda'}</Text>
               </GlassView>
             </Pressable>
           );
@@ -63,7 +64,7 @@ export default function EntranceScreen() {
               <GlassView padded variant={active ? 'gold' : 'default'} style={[styles.card, !owned && { opacity: 0.5 }]}>
                 <Avatar uri={user.avatarUrl} size={52} frameId={f.id} />
                 <Text style={typography.bodyBold}>{f.name}</Text>
-                <Text style={typography.tiny}>{active ? '✓ Equipado' : owned ? 'Toca para equipar' : '🔒 En tienda'}</Text>
+                <Text style={typography.tiny}>{active ? '✓ Equipado' : owned ? 'Toca para equipar' : 'En tienda'}</Text>
               </GlassView>
             </Pressable>
           );

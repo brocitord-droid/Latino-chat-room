@@ -12,6 +12,7 @@ import {
 } from '@/constants/reports';
 import { submitHelpReport } from '@/services/helpReportService';
 import { colors, radius } from '@/theme/dark';
+import { Glyph } from '@/components/ui/Glyph';
 
 type Step = 1 | 2 | 3 | 'done';
 
@@ -75,7 +76,7 @@ export const HelpReportSheet = ({ visible, onClose }: { visible: boolean; onClos
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={c.label}
                 >
-                  <Text style={styles.catIcon}>{c.icon}</Text>
+                  <Glyph e={c.icon} style={styles.catIcon} />
                   <Text style={[styles.catLabel, on && styles.catLabelOn]}>{c.label}</Text>
                 </PressableScale>
               );
@@ -126,7 +127,7 @@ export const HelpReportSheet = ({ visible, onClose }: { visible: boolean; onClos
           </Text>
           <View style={styles.summary}>
             <Text style={styles.summaryTitle}>
-              {current?.icon} {current?.label}
+              <Glyph e={current?.icon} size={14} /> {current?.label}
             </Text>
             <Text style={styles.summaryText} numberOfLines={3}>
               {description.trim()}
