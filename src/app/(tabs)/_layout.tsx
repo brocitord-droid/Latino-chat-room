@@ -5,9 +5,10 @@ import { Tabs } from 'expo-router/js-tabs';
 import { Platform, StyleSheet, View, useWindowDimensions, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PulseRing, tapFeedback, type IconName } from '@/components/ui';
+import { LiveTabButton } from '@/components/navigation/LiveTabButton';
+import { tapFeedback, type IconName } from '@/components/ui';
 import { useApp } from '@/store/appStore';
-import { colors, gradients, shadows } from '@/theme';
+import { colors } from '@/theme';
 
 /** Icono de pestaña: versión rellena + halo dorado cuando está activa. */
 const icon =
@@ -73,15 +74,8 @@ export default function TabsLayout() {
         name="live"
         options={{
           title: 'LIVE',
-          tabBarLabelStyle: { fontSize: 11, fontWeight: '900', color: colors.gold },
-          tabBarIcon: () => (
-            <View style={styles.liveWrap}>
-              <PulseRing size={56} color={colors.magenta} />
-              <LinearGradient colors={gradients.royal} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.live}>
-                <Ionicons name="radio" size={26} color="#fff" />
-              </LinearGradient>
-            </View>
-          ),
+          tabBarLabel: () => null,
+          tabBarIcon: ({ focused }) => <LiveTabButton focused={focused} />,
         }}
       />
       <Tabs.Screen
@@ -125,6 +119,4 @@ const styles = StyleSheet.create({
   topLine: { position: 'absolute', left: 24, right: 24, top: 0, height: 1 },
   iconWrap: { alignItems: 'center', justifyContent: 'center', width: 44, height: 30 },
   activeGlow: { position: 'absolute', width: 40, height: 28, borderRadius: 14, backgroundColor: 'rgba(245,197,66,0.16)' },
-  liveWrap: { marginTop: -22, borderRadius: 30, ...shadows.goldGlow },
-  live: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.goldLight },
 });
